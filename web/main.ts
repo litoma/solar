@@ -896,14 +896,15 @@ function renderBatteryRangeAndReserve(
   capKwh: number,
   mode: number | null | undefined,
   reserveMap: Record<number, number> | undefined,
-): void {
+  soc: number | null,
+): { minSocPct: number; minKwh: number } {
   const modeKey = typeof mode === "number" && Number.isFinite(mode) ? Math.trunc(mode) : 1;
   const rawPct = reserveMap?.[modeKey] ?? reserveMap?.[1] ?? 10;
   const minSocPct = Math.max(0, Math.min(100, rawPct));
   const minKwh = (capKwh * minSocPct) / 100;
 
   const minEl = el<HTMLElement>("val-batt-min");
-  minEl.textContent = `MIN ${minKwh.toFixed(1)} kWh`;
+  minEl.textContent = `MIN ${minSocPct}% (${minKwh.toFixed(1)} kWh)`;
   const modeName = BATTERY_MODE_NAMES[modeKey] ?? `MODE ${modeKey}`;
   minEl.title = `放電下限 ${minSocPct}% (${modeName})`;
 
@@ -911,11 +912,11 @@ function renderBatteryRangeAndReserve(
 
   const reserveEl = document.getElementById("val-batt-reserve") as HTMLElement | null;
   if (reserveEl) {
-    reserveEl.style.width = `${minSocPct}%`;
-    reserveEl.classList.toggle("is-zero", minSocPct <= 0);
-    reserveEl.classList.toggle("is-full", minSocPct >= 100);
+    const reserveWidthPct = soc !== null ? Math.min(soc, minSocPct) : 0;
+    reserveEl.style.width = `${reserveWidthPct}%`;
     reserveEl.title = `放電下限 ${minSocPct}% (${minKwh.toFixed(1)} kWh / ${modeName})`;
   }
+  return { minSocPct, minKwh };
 }
 
 function renderDashboard(data: DashboardResponse): void {
@@ -930,6 +931,7 @@ function renderDashboard(data: DashboardResponse): void {
     cfg.batteryCapacityKwh,
     data.latest?.mode,
     cfg.batteryReservePctByMode,
+    null,
   );
 
   const statusPill = el("ef-status-pill");
@@ -1178,7 +1180,12 @@ function renderDashboard(data: DashboardResponse): void {
     typeof latest.batt_kwh === "number" && latest.batt_kwh >= 0
       ? latest.batt_kwh
       : (capKwh * soc) / 100;
-  renderBatteryRangeAndReserve(capKwh, latest.mode, cfg.batteryReservePctByMode);
+  const { minKwh } = renderBatteryRangeAndReserve(
+    capKwh,
+    latest.mode,
+    cfg.batteryReservePctByMode,
+    soc,
+  );
 
   let battStateLabel = "IDLE";
   if (battCharging) battStateLabel = "CHARGING";
@@ -1198,10 +1205,11 @@ function renderDashboard(data: DashboardResponse): void {
   battBar.style.width = `${soc}%`;
   battBar.classList.toggle("is-full", soc >= 100);
 
-  // 推定残り時間 EST (残量kWh ÷ 使用電力useKw)
+  // 推定残り時間 EST (実質放電可能残量 (storedKwh - minKwh) ÷ 使用電力)
+  const usableKwh = Math.max(0, storedKwh - minKwh);
   const refPowerKw = useKw > 0.02 ? useKw : displayBattKw > 0.02 ? displayBattKw : 0;
   if (refPowerKw > 0) {
-    const hrs = storedKwh / refPowerKw;
+    const hrs = usableKwh / refPowerKw;
     const h = Math.floor(hrs);
     const m = Math.floor((hrs - h) * 60);
     el("val-batt-est").textContent = `EST ${h}h ${String(m).padStart(2, "0")}m`;

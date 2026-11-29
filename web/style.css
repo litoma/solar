@@ -978,6 +978,7 @@ body {
   top: 0;
   bottom: 0;
   height: 100%;
+  z-index: 0;
   background: linear-gradient(90deg, #7e72a8 0%, #9b8ec7 100%);
   border-radius: 0;
   transition: width 0.4s ease;
@@ -995,20 +996,8 @@ body {
   height: 100%;
   z-index: 1;
   pointer-events: none;
-  background: repeating-linear-gradient(
-    -45deg,
-    rgba(18, 17, 25, 0.36),
-    rgba(18, 17, 25, 0.36) 4px,
-    rgba(251, 221, 132, 0.14) 4px,
-    rgba(251, 221, 132, 0.14) 8px
-  );
-  border-right: 1.5px solid rgba(251, 221, 132, 0.78);
+  background: linear-gradient(90deg, #4a3970 0%, #594685 100%);
   transition: width 0.4s ease;
-}
-
-.ef-batt-bar-reserve.is-zero,
-.ef-batt-bar-reserve.is-full {
-  border-right: none;
 }
 
 .ef-batt-bar-text {
@@ -3498,6 +3487,11 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   .pv-model-pill {
     font-size: 8.8px;
     padding: 0.5px 3.5px;
+  }
+
+  .ef-batt-bottom,
+  .ef-batt-est {
+    font-size: 12px;
   }
 }
 
