@@ -1,7 +1,7 @@
 /**
  * PVストリング健全性評価・Canadian Solar 30年出力保証モニタリングモジュール
  *
- * 保証条件 (TOPHiKu モジュール用保証書 CT-S-WA-100031 / 保証管理番号 CSJ-CS2026101487):
+ * 保証条件 (TOPHiKu モジュール用保証規約 CT-S-WA-100031):
  *   - 保証開始日: 2026-10-28 (暦年ベース: 開始日〜365日目、うるう年は366日目)
  *   - 製品保証: 25年間
  *   - 出力保証: 30年間 (Year 1 >= 99.0%, Year 2〜30 年次最大劣化 0.4%/年, Year 30末 >= 87.4%)
@@ -15,7 +15,6 @@
 export type PvStringKey = "pv1" | "pv2" | "pv3" | "pv4";
 export type HealthStatus = "HEALTHY" | "WATCH" | "CHECK" | "COLLECTING";
 
-export const WARRANTY_ID = "CSJ-CS2026101487";
 export const WARRANTY_START_DATE = "2026-10-28";
 export const PRODUCT_WARRANTY_YEARS = 25;
 export const OUTPUT_WARRANTY_YEARS = 30;
@@ -152,6 +151,7 @@ export interface PvRelativePairHealth {
 
 export interface WarrantyYearPoint {
   year: number;
+  calendarYear: number;
   periodLabel: string;
   guaranteeFloorPct: number;
   measuredRetentionPct: number | null;
@@ -162,7 +162,6 @@ export interface WarrantyYearPoint {
 }
 
 export interface PvHealthPayload {
-  warrantyId: string;
   warrantyStartDate: string;
   productWarrantyYears: number;
   outputWarrantyYears: number;
@@ -707,6 +706,7 @@ export function evaluatePvHealth(params: {
 
     warrantyCurve.push({
       year: yr,
+      calendarYear: 2026 + (yr - 1),
       periodLabel: span.periodLabel,
       guaranteeFloorPct: floorPct,
       measuredRetentionPct: retPct,
@@ -743,7 +743,6 @@ export function evaluatePvHealth(params: {
   }
 
   return {
-    warrantyId: WARRANTY_ID,
     warrantyStartDate: WARRANTY_START_DATE,
     productWarrantyYears: PRODUCT_WARRANTY_YEARS,
     outputWarrantyYears: OUTPUT_WARRANTY_YEARS,

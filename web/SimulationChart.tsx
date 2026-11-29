@@ -285,16 +285,33 @@ function SimulationChartView({
             <span className="sim-summary-title">
               ANNUAL TOTAL (ACTUAL / ESTIMATED)
             </span>
-            <span className="ef-outline-badge sim-pct-badge">
+          </div>
+          <div className="sim-annual-top-row">
+            <div className="sim-summary-val">
+              {totalActualKwh.toLocaleString("ja-JP")}
+              <span className="sim-summary-sep">/</span>
+              <span className="sim-summary-target">
+                {ANNUAL_TOTAL_KWH.toLocaleString("ja-JP")} kWh
+              </span>
+            </div>
+            <span className="pv-health-floor-pill sim-annual-pct-pill">
               {totalPct.toFixed(1)}%
             </span>
           </div>
-          <div className="sim-summary-val">
-            {totalActualKwh.toLocaleString("ja-JP")}
-            <span className="sim-summary-sep">/</span>
-            <span className="sim-summary-target">
-              {ANNUAL_TOTAL_KWH.toLocaleString("ja-JP")} kWh
-            </span>
+          <div
+            className="pv-health-term-track"
+            role="progressbar"
+            aria-valuenow={Math.round(Math.min(100, Math.max(0, totalPct)))}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={`Achievement ${totalPct.toFixed(1)}%`}
+          >
+            <div
+              className="pv-health-term-fill"
+              style={{
+                width: `${Math.min(100, Math.max(totalPct, totalActualRaw > 0 ? 1.5 : 0)).toFixed(1)}%`,
+              }}
+            />
           </div>
 
           <div

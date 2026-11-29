@@ -1204,7 +1204,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  gap: 16px;
+  gap: 12px;
   padding-top: 2px;
   padding-bottom: 2px;
 }
@@ -1227,7 +1227,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   padding: 11px 14px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
 }
 
 .pv-guide-head {
@@ -1242,14 +1242,20 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   font-family: var(--font-mono);
   font-size: 11.5px;
   font-weight: 600;
-  color: #e4e7f0;
+  color: #f0f2f8;
   letter-spacing: 0.04em;
+}
+
+.pv-guide-lead {
+  font-size: 11.5px;
+  color: #c2c6d4;
+  line-height: 1.5;
 }
 
 .pv-guide-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
 }
 
 .pv-guide-pill {
@@ -1263,10 +1269,10 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   padding: 2px 7px;
 }
 
-.pv-guide-pill.is-green {
-  color: #4ade80;
-  border-color: rgba(74, 222, 128, 0.35);
-  background-color: rgba(74, 222, 128, 0.09);
+.pv-guide-pill.is-yellow {
+  color: #fbdd84;
+  border-color: rgba(251, 221, 132, 0.38);
+  background-color: rgba(251, 221, 132, 0.1);
 }
 
 .pv-guide-pill.is-cyan {
@@ -1275,63 +1281,104 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   background-color: rgba(56, 189, 248, 0.09);
 }
 
-.pv-guide-list {
-  list-style: none;
+.pv-guide-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pv-guide-kv {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+}
+
+.pv-guide-key {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: #e2e5ef;
+  background-color: #1c1e24;
+  border: 1px solid #373a46;
+  border-radius: 6px;
+  padding: 2px 7px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.pv-guide-val {
+  font-size: 11.5px;
+  color: #aeb2be;
+  line-height: 1.48;
+}
+
+.pv-guide-split-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pv-guide-subbox {
+  background-color: #1c1e24;
+  border: 1px solid #373a46;
+  border-radius: 10px;
+  padding: 9px 11px;
   display: flex;
   flex-direction: column;
   gap: 5px;
-  font-size: 11.5px;
-  color: #aeb2be;
-  line-height: 1.5;
 }
 
-.pv-guide-list strong {
-  color: #e2e5ef;
+.pv-guide-subbox.is-yellow {
+  border-color: rgba(251, 221, 132, 0.32);
+}
+
+.pv-guide-subbox.is-cyan {
+  border-color: rgba(56, 189, 248, 0.32);
+}
+
+.pv-guide-subbox-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
   font-weight: 600;
+  color: #e4e7f0;
 }
 
-.pv-guide-list code {
+.pv-guide-subbox-title {
   font-family: var(--font-mono);
   font-size: 10.5px;
-  color: #d5d9e6;
-  background-color: #1c1e24;
-  border: 1px solid #353844;
-  border-radius: 4px;
-  padding: 0 4px;
+  font-weight: 600;
+  color: #e4e7f0;
 }
 
-.pv-guide-body {
-  font-size: 11.5px;
-  color: #aeb2be;
-  line-height: 1.5;
-}
-
-.pv-guide-body strong {
-  color: #e2e5ef;
-}
-
-.pv-guide-raw-box {
-  margin-top: 2px;
-  padding: 8px 10px;
-  background-color: #191b20;
-  border: 1px solid #353844;
-  border-radius: 8px;
+.pv-guide-formula {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fbdd84;
+  background-color: #16181d;
+  border: 1px solid #2e313b;
+  border-radius: 6px;
+  padding: 4px 8px;
+  width: fit-content;
+}
+
+.pv-guide-subbox-text {
+  font-size: 11px;
+  color: #aeb2be;
   line-height: 1.45;
-  color: #7d8290;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
 }
 
 .pv-warranty-legend-bar {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
   flex-wrap: wrap;
-  gap: 12px;
-  padding-bottom: 2px;
+  gap: 14px;
+  padding-bottom: 4px;
 }
 
 .pv-specs-page {
@@ -1803,7 +1850,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   width: 12px;
   height: 2px;
   border-radius: 1px;
-  background-color: #4ade80;
+  background-color: #fbdd84;
 }
 
 .pv-health-leg-dot {
@@ -1820,7 +1867,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 }
 
 .pv-health-tooltip .sim-tooltip-dot.is-floor {
-  background-color: #4ade80;
+  background-color: #fbdd84;
 }
 
 .pv-health-tooltip .sim-tooltip-dot.is-meas {
@@ -2512,6 +2559,19 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   color: #c2b99f;
 }
 
+.sim-annual-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sim-annual-pct-pill {
+  font-size: 11px;
+  padding: 2px 8px;
+  flex-shrink: 0;
+}
+
 .sim-annual-main {
   display: flex;
   align-items: center;
@@ -2615,7 +2675,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 
 /* PV GENERATION 2ページ目: 年間 PV別・方位別 二重円グラフ */
 .pv-donut-card {
-  padding: 12px 10px;
+  padding: 8px 10px;
 }
 
 .pv-donut-wrap {
@@ -2629,7 +2689,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 .pv-donut-svg-stage {
   position: relative;
   width: 100%;
-  max-width: 560px;
+  max-width: 340px;
   margin: 0 auto;
 }
 
@@ -3341,7 +3401,11 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   }
 
   .pv-charts-page {
-    gap: 12px;
+    gap: 10px;
+  }
+
+  .pv-donut-svg-stage {
+    max-width: 310px;
   }
 
   .pv-guide-card {
@@ -3352,19 +3416,34 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
     font-size: 10.5px;
   }
 
-  .pv-guide-list,
-  .pv-guide-body {
+  .pv-guide-lead,
+  .pv-guide-val,
+  .pv-guide-subbox-text {
     font-size: 10.5px;
   }
 
-  .pv-guide-list code,
-  .pv-guide-raw-box {
-    font-size: 9px;
+  .pv-guide-kv {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+
+  .pv-guide-key {
+    width: fit-content;
+    font-size: 9.5px;
+  }
+
+  .pv-guide-split-grid {
+    grid-template-columns: 1fr;
   }
 
   .sim-summary-grid,
   .payback-kpi-grid {
     grid-template-columns: 1fr;
+  }
+
+  .sim-annual-pct-pill {
+    font-size: 10px;
+    padding: 2px 7px;
   }
 
   .sim-annual-main {

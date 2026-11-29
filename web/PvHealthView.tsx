@@ -15,7 +15,6 @@ import { PV_SERIES, type PvKey } from "./PvCharts";
 import {
   OUTPUT_WARRANTY_YEARS,
   PRODUCT_WARRANTY_YEARS,
-  WARRANTY_ID,
   WARRANTY_START_DATE,
   getWarrantyFloorPct,
   type HealthStatus,
@@ -59,6 +58,7 @@ function buildFallbackHealthPayload(): PvHealthPayload {
   for (let yr = 1; yr <= OUTPUT_WARRANTY_YEARS; yr++) {
     curve.push({
       year: yr,
+      calendarYear: 2026 + (yr - 1),
       periodLabel: `${2026 + yr - 1}/10`,
       guaranteeFloorPct: getWarrantyFloorPct(yr),
       measuredRetentionPct: null,
@@ -84,7 +84,6 @@ function buildFallbackHealthPayload(): PvHealthPayload {
   }));
 
   return {
-    warrantyId: WARRANTY_ID,
     warrantyStartDate: WARRANTY_START_DATE,
     productWarrantyYears: PRODUCT_WARRANTY_YEARS,
     outputWarrantyYears: OUTPUT_WARRANTY_YEARS,
@@ -117,7 +116,7 @@ function buildFallbackHealthPayload(): PvHealthPayload {
     strings,
     warrantyCurve: curve,
     tempCoeffPctPerC: -0.29,
-    calibrationNote: "Awaiting telemetry & Open-Meteo irradiance sync...",
+    calibrationNote: "",
   };
 }
 
@@ -132,7 +131,7 @@ function WarrantyCurveTooltip({ active, payload }: CurveTooltipProps) {
   return (
     <div className="sim-tooltip pv-health-tooltip">
       <div className="sim-tooltip-head">
-        <span>YEAR {pt.year} / 30</span>
+        <span>{pt.calendarYear} (YEAR {pt.year} / 30)</span>
         <span className="sim-tooltip-pct">{pt.periodLabel}–</span>
       </div>
       <div className="sim-tooltip-row">
@@ -197,11 +196,11 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
           <div className="pv-health-title-block">
             <div className="pv-health-card-kicker">OUTPUT WARRANTY &amp; PANEL HEALTH</div>
             <div className="pv-health-cert-line">
-              <span>ID {health.warrantyId}</span>
-              <span className="pv-health-dot-sep">·</span>
               <span>START {startFormatted}</span>
               <span className="pv-health-dot-sep">·</span>
               <span>{health.productWarrantyYears}YR PRODUCT</span>
+              <span className="pv-health-dot-sep">·</span>
+              <span>{health.outputWarrantyYears}YR OUTPUT</span>
             </div>
           </div>
           <span className={`pv-health-badge ${overallMeta.className}`}>
@@ -276,7 +275,7 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
         </div>
       </div>
 
-      {/* 中段: PV1-4 文字列別診断 + PV1 vs PV3 WEST同一面相対比較 */}
+      {/* 中段: PV1-4 ストリング別診断 + PV1 vs PV3 WEST同一面相対比較 */}
       <div className="pv-health-mid-grid">
         <div className="pv-spec-table-card pv-health-table-card">
           <table className="pv-spec-table pv-health-table">
@@ -413,9 +412,7 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
         aria-label="30-Year Output Warranty Curve"
       >
         <div className="summary-subpage-head">
-          <span className="summary-subpage-title">
-            30-YEAR OUTPUT WARRANTY CURVE (99.0% → 87.4%)
-          </span>
+          <span className="summary-subpage-title">30-YEAR OUTPUT WARRANTY CURVE</span>
         </div>
 
         <div className="sim-chart-box pv-health-chart-box">
@@ -431,15 +428,15 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
           </div>
 
           <div className="pv-health-chart-inner">
-            <ResponsiveContainer width="100%" height={182}>
+            <ResponsiveContainer width="100%" height={155}>
               <ComposedChart
                 data={health.warrantyCurve}
-                margin={{ top: 8, right: 10, left: -14, bottom: 0 }}
+                margin={{ top: 8, right: 12, left: -14, bottom: 0 }}
               >
                 <defs>
                   <linearGradient id="warrantyFloorFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#4ade80" stopOpacity={0.22} />
-                    <stop offset="100%" stopColor="#4ade80" stopOpacity={0.02} />
+                    <stop offset="0%" stopColor="#fbdd84" stopOpacity={0.22} />
+                    <stop offset="100%" stopColor="#fbdd84" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid
@@ -448,9 +445,9 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
                   vertical={false}
                 />
                 <XAxis
-                  dataKey="year"
-                  ticks={[1, 5, 10, 15, 20, 25, 30]}
-                  tickFormatter={(v) => `Y${v}`}
+                  dataKey="calendarYear"
+                  ticks={[2026, 2030, 2035, 2040, 2045, 2050, 2055]}
+                  tickFormatter={(v) => String(v)}
                   tick={{ fill: "#8f94a2", fontSize: 10, fontFamily: "JetBrains Mono" }}
                   axisLine={{ stroke: "#3c3f4a" }}
                   tickLine={false}
@@ -481,10 +478,10 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
                 <Line
                   type="monotone"
                   dataKey="guaranteeFloorPct"
-                  stroke="#4ade80"
+                  stroke="#fbdd84"
                   strokeWidth={2}
                   dot={false}
-                  activeDot={{ r: 4, fill: "#4ade80", stroke: "#18191d", strokeWidth: 1.5 }}
+                  activeDot={{ r: 4, fill: "#fbdd84", stroke: "#18191d", strokeWidth: 1.5 }}
                   isAnimationActive={false}
                 />
                 <Line
@@ -541,58 +538,92 @@ function PvHealthGuideView({ data }: { data: PvHealthPayload | null }) {
     <div className="pv-guide-stack">
       <div className="sim-summary-card pv-guide-card">
         <div className="pv-guide-head">
-          <span className="pv-guide-title">
-            パネル診断・判定ロジック解説（3ページ目）
-          </span>
+          <span className="pv-guide-title">1. 診断の目的と評価データ</span>
           <span className={`pv-health-mini-pill ${overallMeta.className}`}>
-            現在: {overallMeta.label} ({health.measuredValidDays}日)
+            {overallMeta.label} · 有効 {health.measuredValidDays}日
           </span>
         </div>
-        <ul className="pv-guide-list">
-          <li>
-            <strong>対象データの抽出:</strong> 推計補完日（<code>samples IS NULL</code>）や当日の途中経過を除き、1日の計測が十分揃った<strong>実測完了日（原則 900分以上）</strong>と Open-Meteo 日射データの突合日を評価します（3日未満は <code>COLLECTING / WAIT</code>）。
-          </li>
-          <li>
-            <strong>HEALTHY の総合条件:</strong> 各ストリング（<code>PV1〜PV4</code>）の PR%、西面ペア比較（<code>PV1 vs PV3</code>）、および年次出力保証下限の<strong>すべてで WATCH・CHECK がゼロ</strong>のとき <code>HEALTHY</code> と判定されます。
-          </li>
-        </ul>
+        <p className="pv-guide-lead">
+          気象データ（Open-Meteo）と系統ごとの実測値を毎日突き合わせ、パネルの不具合・汚れ・影の影響を早期に検知します。
+        </p>
+        <div className="pv-guide-kv-list">
+          <div className="pv-guide-kv">
+            <span className="pv-guide-key">対象データ</span>
+            <span className="pv-guide-val">
+              1日の記録が揃った実測完了日（900分以上）のみ評価し、推計補完日や当日は除外します（3日未満は WAIT）。
+            </span>
+          </div>
+          <div className="pv-guide-kv">
+            <span className="pv-guide-key">総合判定</span>
+            <span className="pv-guide-val">
+              全ストリングの PR%・西面比較（PV1 vs PV3）・保証下限のすべてで WATCH / CHECK がゼロのとき HEALTHY になります。
+            </span>
+          </div>
+        </div>
       </div>
 
       <div className="sim-summary-card pv-guide-card">
         <div className="pv-guide-head">
-          <span className="pv-guide-title">上段指標・ストリング診断表の用語と OK 基準</span>
+          <span className="pv-guide-title">2. 主な用語の意味</span>
         </div>
-        <ul className="pv-guide-list">
-          <li>
-            <strong>FLOOR (保証下限):</strong> 保証書 <code>{health.warrantyId}</code>（{health.warrantyStartDate.replace(/-/g, "/")}開始・製品25年 / 出力30年）に基づく下限値。1年目は <strong>99.0%</strong>、2〜30年目は年最大劣化 <strong>-0.4%/年</strong>（30年目末 <strong>87.4%</strong>）。
-          </li>
-          <li>
-            <strong>POA+TEMP PR / PR%:</strong> Open-Meteo の直達・散乱・全天日射量と外気温から、屋根勾配 <strong>30.54°</strong>・各方位の面内期待発電量（Hay-Daviesモデル＋入射角補正＋Rossセル温度推定・温度係数 <strong>-0.29%/°C</strong>）を算出し、<code>実測kWh ÷ 期待kWh × 100</code> を表示。
-          </li>
-          <li>
-            <strong>STATUS: OK となる閾値:</strong> 西・東面（<code>PV1 / PV2 / PV3</code>）は <strong>PR 68%以上</strong>で <code>OK</code>（55〜68% <code>WATCH</code> / 55%未満 <code>CHECK</code>）。北面（<code>PV4</code>）は冬季に直達光がほぼ当たらず散乱光主体・周辺遮蔽の影響が大きいため <strong>PR 50%以上</strong>で <code>OK</code>（38〜50% <code>WATCH</code> / 38%未満 <code>CHECK</code>）。
-          </li>
-          <li>
-            <strong>EST. STC OUTPUT / SIMULATED PACE:</strong> <code>EST. STC OUTPUT</code> は直流配線・ミスマッチ等の非パネル損失 5.5%（係数 0.945）を割り戻した STC換算推定出力、<code>SIMULATED PACE</code> はカナディアンソーラーの月次試算日割り値に対する実測ペース比です。
-          </li>
-          <li>
-            <strong>MEAS / POA と YIELD:</strong> 対象期間の <code>実測合計 / 面内期待合計 (kWh)</code> と、設備容量 1kW あたりの発電効率 <code>kWh/kWp</code> を示します。
-          </li>
-        </ul>
+        <div className="pv-guide-kv-list">
+          <div className="pv-guide-kv">
+            <span className="pv-guide-key">FLOOR</span>
+            <span className="pv-guide-val">
+              出力保証の下限値。1年目は 99.0%、2〜30年目は年 -0.4% ずつ下がり 30年目末で 87.4% です。
+            </span>
+          </div>
+          <div className="pv-guide-kv">
+            <span className="pv-guide-key">POA+TEMP PR</span>
+            <span className="pv-guide-val">
+              屋根勾配（30.54°）・各方位の面内日射とパネル温度（-0.29%/°C）から算出した理論値に対する達成率です。
+            </span>
+          </div>
+          <div className="pv-guide-kv">
+            <span className="pv-guide-key">EST. STC OUTPUT</span>
+            <span className="pv-guide-val">
+              実測 PR% から直流配線やミスマッチ等の非パネル損失（5.5%）を割り戻し、新品基準（STC）相当に換算した推定値です。
+            </span>
+          </div>
+          <div className="pv-guide-kv">
+            <span className="pv-guide-key">SIMULATED PACE</span>
+            <span className="pv-guide-val">
+              メーカー試算（CanaTARO 月次予測を日割り積算）に対する実際の発電ペース比です。
+            </span>
+          </div>
+          <div className="pv-guide-kv">
+            <span className="pv-guide-key">MEAS/POA · YIELD</span>
+            <span className="pv-guide-val">
+              期間合計の「実測 / 理論期待 (kWh)」と、パネル容量 1kW あたりの発電量（kWh/kWp）です。
+            </span>
+          </div>
+        </div>
       </div>
 
       <div className="sim-summary-card pv-guide-card">
         <div className="pv-guide-head">
-          <span className="pv-guide-title">WEST MATCHED-PLANE（PV1 vs PV3 相対比較）</span>
+          <span className="pv-guide-title">3. STATUS: OK と西面比較の基準</span>
         </div>
-        <ul className="pv-guide-list">
-          <li>
-            <strong>同一条件での直接比較:</strong> <code>PV1</code>（1.705kW）と <code>PV3</code>（1.395kW）は同じ<strong>西向き・30.54°勾配</strong>のため同じ日射・気温を受けます。天候・気象モデル誤差の影響を受けずに 1kWあたり発電量比 <code>(PV1÷1.705) ÷ (PV3÷1.395)</code> を監視できます。
-          </li>
-          <li>
-            <strong>判定バンド:</strong> パネル構成差・端部の影を考慮し <strong>85%〜115%</strong> を正常（<code>HEALTHY</code>）、75〜85% / 115〜125% を <code>WATCH</code>、それ以外を <code>CHECK</code> として部分影・汚れ・配線不良を早期検知します。
-          </li>
-        </ul>
+        <div className="pv-guide-kv-list">
+          <div className="pv-guide-kv">
+            <span className="pv-guide-key">東・西面 (PV1〜3)</span>
+            <span className="pv-guide-val">
+              PR 68%以上 で OK（55〜68% WATCH / 55%未満 CHECK）。
+            </span>
+          </div>
+          <div className="pv-guide-kv">
+            <span className="pv-guide-key">北面 (PV4)</span>
+            <span className="pv-guide-val">
+              冬は直達光がほぼ当たらず周囲遮蔽の影響も大きいため、PR 50%以上 で OK（38〜50% WATCH / 38%未満 CHECK）。
+            </span>
+          </div>
+          <div className="pv-guide-kv">
+            <span className="pv-guide-key">PV1 vs PV3</span>
+            <span className="pv-guide-val">
+              同じ西面・30.54°勾配同士で 1kWあたりの発電量を比較し、気象誤差を相殺。85%〜115% で正常です。
+            </span>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -600,63 +631,89 @@ function PvHealthGuideView({ data }: { data: PvHealthPayload | null }) {
 
 function WarrantyGuideView({ data }: { data: PvHealthPayload | null }) {
   const health = data ?? buildFallbackHealthPayload();
-  const isInitialPhase = health.measuredValidDays < 3;
-  const isCalibrating =
-    health.measuredValidDays >= 3 && health.measuredValidDays < 60;
-
-  const statusJa = isInitialPhase
-    ? `実測完了日と Open-Meteo 日射データの蓄積を待機中です（現在 ${health.measuredValidDays} / 3日以上）。`
-    : isCalibrating
-      ? `Year 1 の季節・環境ベースラインを計測中です（有効実測 ${health.measuredValidDays}日 / Open-Meteo POA+気温補正・PV1/PV3 西面比較が稼働中）。特に冬場は太陽高度が低く近隣の建物や地形の影（Horizon shading）の影響を受けやすいため、パネルが正常でも絶対 PR% や推定値が低めに出ることがあります。`
-      : `有効実測 ${health.measuredValidDays}日分のデータに基づき、Open-Meteo Hay-Davies 面内日射＋Rossセル温度補正（-0.29%/°C）でキャリブレーション済みです。`;
+  const statusSummary =
+    health.measuredValidDays < 3
+      ? `現在、有効な実測データを収集中です（${health.measuredValidDays} / 3日以上）。`
+      : health.measuredValidDays < 60
+        ? `1年目の基準値を計測中です（有効実測 ${health.measuredValidDays}日）。冬場は太陽高度が低く周囲の建物や地形の影が入りやすいため、120日未満での下振れでは異常判定にしません。`
+        : `有効実測 ${health.measuredValidDays}日分の気象データ（POA+気温補正）で評価中です。`;
 
   return (
     <div className="pv-guide-stack">
       <div className="sim-summary-card pv-guide-card">
         <div className="pv-guide-head">
-          <span className="pv-guide-title">
-            30年出力保証カーブ（2ページ目下部）の見方と解釈
-          </span>
+          <span className="pv-guide-title">1. グラフの目的と見方</span>
+          <div className="pv-guide-pills">
+            <span className="pv-guide-pill">YEAR {health.currentYear}/30</span>
+            <span className="pv-guide-pill is-yellow">
+              下限 {health.guaranteeFloorPct.toFixed(1)}%
+            </span>
+            <span className="pv-guide-pill is-cyan">
+              推定 {formatPct(health.arrayRetentionPct)}
+            </span>
+          </div>
         </div>
-        <div className="pv-guide-pills">
-          <span className="pv-guide-pill">
-            経過年: YEAR {health.currentYear} / {health.outputWarrantyYears}
-          </span>
-          <span className="pv-guide-pill is-green">
-            保証下限: {health.guaranteeFloorPct.toFixed(1)}%
-          </span>
-          <span className="pv-guide-pill is-cyan">
-            STC換算推定: {formatPct(health.arrayRetentionPct)}
-          </span>
-          <span className="pv-guide-pill">
-            POA+TEMP PR: {formatPct(health.arrayPrPct)}
-          </span>
+        <p className="pv-guide-lead">
+          30年保証（1年目 99.0% → 年-0.4% → 30年目 87.4%）の基準を実際のパネル出力が上回っているかを年次で確認します。
+        </p>
+        <div className="pv-guide-split-grid">
+          <div className="pv-guide-subbox is-yellow">
+            <div className="pv-guide-subbox-head">
+              <span className="pv-health-leg-line" />
+              <span>GUARANTEE FLOOR (黄線)</span>
+            </div>
+            <p className="pv-guide-subbox-text">
+              保証規約で定められた最低出力ライン。2026年の 99.0% から毎年 0.4% 下がり、2055年度に 87.4% になります。
+            </p>
+          </div>
+          <div className="pv-guide-subbox is-cyan">
+            <div className="pv-guide-subbox-head">
+              <span className="pv-health-leg-dot" />
+              <span>STC EST. RETENTION (青点)</span>
+            </div>
+            <p className="pv-guide-subbox-text">
+              実測から逆算した各年の推定維持率。2年目以降に保証下限を大きく下回ると赤点に変わります。
+            </p>
+          </div>
         </div>
-        <ul className="pv-guide-list">
-          <li>
-            <strong>緑の線（GUARANTEE FLOOR: 99.0% → 87.4%）:</strong> カナディアンソーラー保証書（<code>{health.warrantyId}</code>）に基づく公称出力下限ラインです。1年目は <strong>99.0%</strong>、2〜30年目は年最大劣化 <strong>-0.4%/年</strong>（30年目末 <strong>87.4%</strong>）を下回らないことを保証しています。
-          </li>
-          <li>
-            <strong>青い点（STC EST. RETENTION）の1年目の解釈:</strong> 1年目は前年データがないため、暫定的に <code>実測 PR% ÷ 0.945</code>（直流配線・ミスマッチ等の非パネル損失 5.5% 補正）を表示しています。Open-Meteo の日射モデルには近隣住宅・電柱・地形による朝夕の影が含まれないため、太陽高度が低い秋〜冬は<strong>新品でも緑線（99.0%）を下回って見える場合</strong>があります（120日未満の軽微な下振れは赤点・異常判定にしません）。
-          </li>
-          <li>
-            <strong>青い点（STC EST. RETENTION）の2年目以降の解釈:</strong> 1年目の実測日が <strong>60日以上</strong> 貯まると、1年目のこの家の実測 PR を <strong>99.5%基準</strong> に設定し、2年目以降は <code>(その年の実測 PR ÷ 1年目の実測 PR) × 99.5%</code> を表示します。これにより周囲の影などの固定誤差が相殺され、パネル自体の経年劣化（年 -0.4% 以内か）を高精度に監視できます（実測30日以上で保証下限を 2.0% 超下回ると赤点・<code>CHECK</code> になります）。
-          </li>
-        </ul>
       </div>
 
       <div className="sim-summary-card pv-guide-card">
         <div className="pv-guide-head">
-          <span className="pv-guide-title">現在のキャリブレーション状態と免責注記</span>
+          <span className="pv-guide-title">2. 推定維持率の計算方法と理由</span>
         </div>
-        <p className="pv-guide-body">{statusJa}</p>
-        <p className="pv-guide-body">
-          ※ 公式なメーカー保証判定は <strong>IEC 61215 / JIS C 61215</strong> に定める標準試験状態（STC）での測定により決定されます。本ダッシュボードの数値は気象データを用いた参考推定値です。
-        </p>
-        <div className="pv-guide-raw-box">
-          <div>{health.calibrationNote}</div>
-          <div>
-            * Advisory telemetry estimate only (Open-Meteo Hay-Davies POA + Ross cell temp + 94.5% DC BOS). Official Canadian Solar claims require IEC 61215 / JIS C 61215 STC testing.
+        <div className="pv-guide-split-grid">
+          <div className="pv-guide-subbox">
+            <div className="pv-guide-subbox-title">1年目（仮基準）</div>
+            <div className="pv-guide-formula">実測 PR% ÷ 0.945</div>
+            <p className="pv-guide-subbox-text">
+              比較する前年がないため、配線やミスマッチ等の直流ロス（5.5%）を割り戻して評価。周囲の影の影響も含むため、冬は99%未満に出ることがあります。
+            </p>
+          </div>
+          <div className="pv-guide-subbox">
+            <div className="pv-guide-subbox-title">2年目以降（前年比基準）</div>
+            <div className="pv-guide-formula">(当年 PR ÷ 1年目 PR) × 99.5%</div>
+            <p className="pv-guide-subbox-text">
+              1年目（60日以上蓄積後）を基準にすることで、近隣の建物や山の影を毎年相殺し、純粋な経年劣化だけを高精度に抽出します。
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="sim-summary-card pv-guide-card">
+        <div className="pv-guide-head">
+          <span className="pv-guide-title">3. 現在の状況と注意事項</span>
+        </div>
+        <div className="pv-guide-kv-list">
+          <div className="pv-guide-kv">
+            <span className="pv-guide-key">現在の状態</span>
+            <span className="pv-guide-val">{statusSummary}</span>
+          </div>
+          <div className="pv-guide-kv">
+            <span className="pv-guide-key">保証の基準</span>
+            <span className="pv-guide-val">
+              本表示は気象モデルを用いた参考値です。公式な出力保証の合否判定は IEC 61215 / JIS C 61215 の標準試験状態（STC）で決定されます。
+            </span>
           </div>
         </div>
       </div>
