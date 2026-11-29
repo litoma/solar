@@ -1313,6 +1313,52 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   line-height: 1.48;
 }
 
+.pv-guide-legend-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pv-guide-legend-row {
+  display: grid;
+  grid-template-columns: 158px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.pv-guide-legend-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #e4e7f0;
+  background-color: #1c1e24;
+  border: 1px solid #373a46;
+  border-radius: 6px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+
+.pv-guide-legend-tag.is-yellow {
+  color: #fbdd84;
+  border-color: rgba(251, 221, 132, 0.34);
+}
+
+.pv-guide-legend-tag.is-cyan {
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.34);
+}
+
+.pv-guide-calc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .pv-guide-split-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3408,8 +3454,13 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
     max-width: 310px;
   }
 
+  .pv-guide-stack {
+    gap: 7px;
+  }
+
   .pv-guide-card {
-    padding: 10px 11px;
+    padding: 9px 11px;
+    gap: 6px;
   }
 
   .pv-guide-title {
@@ -3420,6 +3471,17 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   .pv-guide-val,
   .pv-guide-subbox-text {
     font-size: 10.5px;
+    line-height: 1.4;
+  }
+
+  .pv-guide-legend-row {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+
+  .pv-guide-legend-tag {
+    width: fit-content;
+    font-size: 9px;
   }
 
   .pv-guide-kv {
@@ -3427,13 +3489,35 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
     gap: 3px;
   }
 
+  .pv-guide-kv-list.is-inline-mobile .pv-guide-kv {
+    grid-template-columns: 74px minmax(0, 1fr);
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .pv-guide-kv-list.is-inline-mobile .pv-guide-key {
+    width: 100%;
+    text-align: center;
+  }
+
   .pv-guide-key {
     width: fit-content;
-    font-size: 9.5px;
+    font-size: 9px;
   }
 
   .pv-guide-split-grid {
     grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .pv-guide-subbox {
+    padding: 7px 9px;
+    gap: 4px;
+  }
+
+  .pv-guide-formula {
+    font-size: 10px;
+    padding: 2px 6px;
   }
 
   .sim-summary-grid,

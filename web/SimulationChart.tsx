@@ -19,6 +19,7 @@ import {
 import {
   CANATARO_ANNUAL_TOTAL_KWH,
   CANATARO_BASE_SIMULATION,
+  getAnnualDegradationFactor,
 } from "./pvHealth";
 
 export interface MonthlySimItem {
@@ -214,6 +215,21 @@ function renderGenerationBar(rawProps: unknown): React.ReactElement {
   );
 }
 
+function getMonthlyPctColor(pct: number): string {
+  if (pct >= 100) {
+    // 100%を上回るほど深い緑 (視認性を保つため明度64%→38%で制御)
+    const t = Math.min(1, (pct - 100) / 35);
+    const l = Math.round(64 - 26 * t);
+    const s = Math.round(85 - 10 * t);
+    return `hsl(144, ${s}%, ${l}%)`;
+  }
+  // 100%を下回るほど深い赤 (視認性を保つため明度68%→42%で制御)
+  const t = Math.min(1, Math.max(0, 100 - pct) / 80);
+  const l = Math.round(68 - 26 * t);
+  const s = Math.round(92 - 14 * t);
+  return `hsl(353, ${s}%, ${l}%)`;
+}
+
 function SimulationChartView({
   selectedYear,
   currentYear,
@@ -235,9 +251,11 @@ function SimulationChartView({
 
   const annualPvTotals = aggregateAnnualPvTotals(pvMonthly, monthlyActualKwh);
   const data: MonthlySimItem[] = BASE_SIMULATION.map((b) => {
+    const degFactor = getAnnualDegradationFactor(selectedYear, b.month);
+    const estKwh = Math.round(b.estimatedKwh * degFactor);
     const actualRaw = Math.max(0, monthlyActualKwh[b.month] ?? 0);
     const actualRounded = Math.round(actualRaw);
-    const pct = b.estimatedKwh > 0 ? (actualRaw / b.estimatedKwh) * 100 : 0;
+    const pct = estKwh > 0 ? (actualRaw / estKwh) * 100 : 0;
     const { pv1, pv2, pv3, pv4 } = resolveMonthlyPvValues(
       pvByMonth.get(b.month),
       actualRaw,
@@ -247,24 +265,26 @@ function SimulationChartView({
       month: b.month,
       label: b.label,
       shortLabel: b.label,
-      estimatedKwh: b.estimatedKwh,
+      estimatedKwh: estKwh,
       actualKwh: actualRounded,
       actualExactKwh: actualRaw,
       pv1,
       pv2,
       pv3,
       pv4,
-      barMaxKwh: Math.max(b.estimatedKwh, actualRaw, actualRounded),
+      barMaxKwh: Math.max(estKwh, actualRaw, actualRounded),
       pct,
     };
   });
 
+  const annualEstimatedKwh = data.reduce((acc, d) => acc + d.estimatedKwh, 0);
   const totalActualRaw = Object.values(monthlyActualKwh).reduce(
     (acc, v) => acc + Math.max(0, v ?? 0),
     0,
   );
   const totalActualKwh = Math.round(totalActualRaw);
-  const totalPct = (totalActualRaw / ANNUAL_TOTAL_KWH) * 100;
+  const totalPct =
+    annualEstimatedKwh > 0 ? (totalActualRaw / annualEstimatedKwh) * 100 : 0;
 
   const maxBar = data.reduce((mx, d) => Math.max(mx, d.barMaxKwh), 0);
   const yMax = maxBar > 900 ? Math.ceil(maxBar / 100) * 100 : 900;
@@ -291,7 +311,7 @@ function SimulationChartView({
               {totalActualKwh.toLocaleString("ja-JP")}
               <span className="sim-summary-sep">/</span>
               <span className="sim-summary-target">
-                {ANNUAL_TOTAL_KWH.toLocaleString("ja-JP")} kWh
+                {annualEstimatedKwh.toLocaleString("ja-JP")} kWh
               </span>
             </div>
             <span className="pv-health-floor-pill sim-annual-pct-pill">
@@ -322,8 +342,13 @@ function SimulationChartView({
               <React.Fragment key={s.key}>
                 {idx > 0 ? <span className="sim-pv-plus">+</span> : null}
                 <span style={{ color: s.color }}>
-                  {annualPvTotals[s.key].toFixed(1)}{" "}
-                  <span className="sim-pv-plus">kWh</span>
+                  {annualPvTotals[s.key].toFixed(1)}
+                  {idx === PV_SERIES.length - 1 ? (
+                    <>
+                      {" "}
+                      <span className="sim-pv-plus">kWh</span>
+                    </>
+                  ) : null}
                 </span>
               </React.Fragment>
             ))}
@@ -475,6 +500,10 @@ function SimulationChartView({
                   ? "is-achieved"
                   : "is-below"
                 : "is-zero";
+          const dynamicColor =
+            !isZero && !isCurrent && isFinalized
+              ? getMonthlyPctColor(m.pct)
+              : undefined;
           return (
             <div
               key={m.month}
@@ -485,7 +514,10 @@ function SimulationChartView({
                 {m.actualKwh > 0 ? m.actualKwh : "0"}
                 <small>/{m.estimatedKwh}</small>
               </span>
-              <span className={`sim-month-pct ${pctStateClass}`}>
+              <span
+                className={`sim-month-pct ${pctStateClass}`}
+                style={dynamicColor ? { color: dynamicColor } : undefined}
+              >
                 {m.pct.toFixed(1)}%
               </span>
             </div>
@@ -494,7 +526,7 @@ function SimulationChartView({
       </div>
 
       <div className="sim-note">
-        Generation estimates by CanaTARO Ver2.46.0
+        Generation estimates by CanaTARO Ver2.46.0 (−0.4%/yr degradation)
       </div>
     </div>
   );

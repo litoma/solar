@@ -19,6 +19,7 @@ import {
 import {
   CANATARO_BASE_SIMULATION,
   WARRANTY_START_DATE,
+  getAnnualDegradationFactor,
 } from "./pvHealth";
 
 // 月別の推定発電量 (kWh)
@@ -398,7 +399,7 @@ function PaybackChartView({
       ? Math.max(0.4, Math.min(8.0, payback.totalBuyKwh / payback.activeDays))
       : 1.2;
 
-  // 指定した年月 (カレンダー基準) の想定回収メリット (設置初月は開始日〜月末の日割りを適用)
+  // 指定した年月 (カレンダー基準) の想定回収メリット (初月日割り・年-0.4%出力減衰を反映)
   const plannedMonthBenefitDetail = (
     calYear: number,
     calMonth: number,
@@ -411,7 +412,13 @@ function PaybackChartView({
       calYear === startYear && calMonth === startMonth && startDay > 1
         ? Math.max(0, daysInMonth - startDay + 1) / daysInMonth
         : 1;
-    const estGen = (MONTHLY_EST_KWH[calMonth] ?? 500) * monthFraction;
+    const degFactor = getAnnualDegradationFactor(
+      calYear,
+      calMonth,
+      startYear,
+      startMonth,
+    );
+    const estGen = (MONTHLY_EST_KWH[calMonth] ?? 500) * monthFraction * degFactor;
     const estSelf = estGen * selfRatio;
     const estSell = estGen * exportRatio;
     const estBuy = observedDailyBuyKwh * daysInMonth * monthFraction;
@@ -422,20 +429,33 @@ function PaybackChartView({
   const plannedMonthBenefitYen = (calYear: number, calMonth: number): number =>
     plannedMonthBenefitDetail(calYear, calMonth).totalYen;
 
-  // FIT年数基準での年間想定メリット (2ページ目 KPI表示用)
-  const annualBenefitForFitYear = (fitYear: number): number => {
-    const sellPrice = getSellPriceForYear(tiers, fitYear);
-    let annualYen = 0;
-    for (let m = 1; m <= 12; m++) {
-      const estGen = MONTHLY_EST_KWH[m] ?? 500;
-      const estSelf = estGen * selfRatio;
-      const estSell = estGen * exportRatio;
-      const estBuy = observedDailyBuyKwh * (DAYS_IN_MONTH[m] ?? 30);
-      annualYen +=
-        calcMonthlySelfBenefitYen(estBuy, estSelf, buyTariff) +
-        estSell * sellPrice;
+  // FIT期間範囲での年間平均想定メリット (2ページ目 KPI表示用・年-0.4%出力減衰を反映)
+  const annualBenefitForFitRange = (fitStartYr: number, fitEndYr: number): number => {
+    let totalYen = 0;
+    let totalMonths = 0;
+    for (let fy = fitStartYr; fy <= fitEndYr; fy++) {
+      const sellPrice = getSellPriceForYear(tiers, fy);
+      for (let mOff = 0; mOff < 12; mOff++) {
+        const absM = sellStartTotalMonths + (fy - 1) * 12 + mOff;
+        const calY = Math.floor(absM / 12);
+        const calM = (absM % 12) + 1;
+        const degFactor = getAnnualDegradationFactor(
+          calY,
+          calM,
+          startYear,
+          startMonth,
+        );
+        const estGen = (MONTHLY_EST_KWH[calM] ?? 500) * degFactor;
+        const estSelf = estGen * selfRatio;
+        const estSell = estGen * exportRatio;
+        const estBuy = observedDailyBuyKwh * (DAYS_IN_MONTH[calM] ?? 30);
+        totalYen +=
+          calcMonthlySelfBenefitYen(estBuy, estSelf, buyTariff) +
+          estSell * sellPrice;
+        totalMonths += 1;
+      }
     }
-    return Math.round(annualYen);
+    return totalMonths > 0 ? Math.round((totalYen / totalMonths) * 12) : 0;
   };
 
   // 月次ステップで計画回収期間 (2ページ目参考表示) を計算
@@ -569,8 +589,8 @@ function PaybackChartView({
       ? Math.round(payback.totalBenefitYen / payback.activeDays)
       : 0;
 
-  const yr1to4Benefit = annualBenefitForFitYear(1);
-  const yr5to10Benefit = annualBenefitForFitYear(5);
+  const yr1to4Benefit = annualBenefitForFitRange(1, 4);
+  const yr5to10Benefit = annualBenefitForFitRange(5, 10);
 
   const buyTierItems = [
     {
@@ -940,8 +960,8 @@ function PaybackChartView({
 
               <div className="payback-kpi-sub">
                 {hasActualSplit
-                  ? `実績比率 (試算反映): 自家消費 ${selfPct}% / 売電 ${exportPct}%`
-                  : `想定自家消費 ${selfPct}% / 売電 ${exportPct}%`}
+                  ? `実績比率 (試算反映): 自家消費 ${selfPct}% / 売電 ${exportPct}% · 年-0.4%減衰`
+                  : `想定自家消費 ${selfPct}% / 売電 ${exportPct}% · 年-0.4%減衰`}
               </div>
             </div>
           </div>

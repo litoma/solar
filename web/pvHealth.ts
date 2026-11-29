@@ -257,6 +257,23 @@ export function getWarrantyFloorPct(warrantyYear: number): number {
 }
 
 /**
+ * 設置開始年月 (2026-10) を Year 1 (100%) とし、以降 12か月ごとに 0.4%/年 減衰する出力維持率係数
+ */
+export function getAnnualDegradationFactor(
+  calYear: number,
+  calMonth: number,
+  startYear = 2026,
+  startMonth = 10,
+): number {
+  const monthsElapsed = Math.max(
+    0,
+    (calYear - startYear) * 12 + (calMonth - startMonth),
+  );
+  const opYearIndex = Math.floor(monthsElapsed / 12);
+  return Math.max(0.5, 1 - (ANNUAL_DEGRADATION_PCT / 100) * opYearIndex);
+}
+
+/**
  * UTCミリ秒・緯度・経度から太陽のENU方向単位ベクトルを算出 (Spencer式)
  */
 function computeSolarEnuVec(

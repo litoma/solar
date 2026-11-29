@@ -631,18 +631,18 @@ function PvHealthGuideView({ data }: { data: PvHealthPayload | null }) {
 
 function WarrantyGuideView({ data }: { data: PvHealthPayload | null }) {
   const health = data ?? buildFallbackHealthPayload();
-  const statusSummary =
+  const statusShort =
     health.measuredValidDays < 3
-      ? `現在、有効な実測データを収集中です（${health.measuredValidDays} / 3日以上）。`
+      ? `実測データを収集中（${health.measuredValidDays}/3日以上）。`
       : health.measuredValidDays < 60
-        ? `1年目の基準値を計測中です（有効実測 ${health.measuredValidDays}日）。冬場は太陽高度が低く周囲の建物や地形の影が入りやすいため、120日未満での下振れでは異常判定にしません。`
-        : `有効実測 ${health.measuredValidDays}日分の気象データ（POA+気温補正）で評価中です。`;
+        ? `1年目計測中（${health.measuredValidDays}日）。冬場は影により低めに出やすいため120日未満では異常判定しません。`
+        : `有効実測 ${health.measuredValidDays}日分のPOA+気温補正値で評価中。`;
 
   return (
     <div className="pv-guide-stack">
       <div className="sim-summary-card pv-guide-card">
         <div className="pv-guide-head">
-          <span className="pv-guide-title">1. グラフの目的と見方</span>
+          <span className="pv-guide-title">1. 目的と見方</span>
           <div className="pv-guide-pills">
             <span className="pv-guide-pill">YEAR {health.currentYear}/30</span>
             <span className="pv-guide-pill is-yellow">
@@ -654,47 +654,51 @@ function WarrantyGuideView({ data }: { data: PvHealthPayload | null }) {
           </div>
         </div>
         <p className="pv-guide-lead">
-          30年保証（1年目 99.0% → 年-0.4% → 30年目 87.4%）の基準を実際のパネル出力が上回っているかを年次で確認します。
+          30年出力保証ラインを実測出力が上回っているか、年単位で監視します。
         </p>
-        <div className="pv-guide-split-grid">
-          <div className="pv-guide-subbox is-yellow">
-            <div className="pv-guide-subbox-head">
+        <div className="pv-guide-legend-rows">
+          <div className="pv-guide-legend-row">
+            <span className="pv-guide-legend-tag is-yellow">
               <span className="pv-health-leg-line" />
-              <span>GUARANTEE FLOOR (黄線)</span>
-            </div>
-            <p className="pv-guide-subbox-text">
-              保証規約で定められた最低出力ライン。2026年の 99.0% から毎年 0.4% 下がり、2055年度に 87.4% になります。
-            </p>
+              GUARANTEE FLOOR
+            </span>
+            <span className="pv-guide-val">
+              最低保証ライン（2026年 99.0% → 年-0.4% → 2055年度 87.4%）
+            </span>
           </div>
-          <div className="pv-guide-subbox is-cyan">
-            <div className="pv-guide-subbox-head">
+          <div className="pv-guide-legend-row">
+            <span className="pv-guide-legend-tag is-cyan">
               <span className="pv-health-leg-dot" />
-              <span>STC EST. RETENTION (青点)</span>
-            </div>
-            <p className="pv-guide-subbox-text">
-              実測から逆算した各年の推定維持率。2年目以降に保証下限を大きく下回ると赤点に変わります。
-            </p>
+              STC EST. RETENTION
+            </span>
+            <span className="pv-guide-val">
+              実測累計ベースの推定維持率（保証下限を大きく下回ると赤点表示）
+            </span>
           </div>
         </div>
       </div>
 
       <div className="sim-summary-card pv-guide-card">
         <div className="pv-guide-head">
-          <span className="pv-guide-title">2. 推定維持率の計算方法と理由</span>
+          <span className="pv-guide-title">2. 計算方法と理由</span>
         </div>
         <div className="pv-guide-split-grid">
           <div className="pv-guide-subbox">
-            <div className="pv-guide-subbox-title">1年目（仮基準）</div>
-            <div className="pv-guide-formula">実測 PR% ÷ 0.945</div>
+            <div className="pv-guide-calc-head">
+              <span className="pv-guide-subbox-title">1年目（仮基準）</span>
+              <span className="pv-guide-formula">PR% ÷ 0.945</span>
+            </div>
             <p className="pv-guide-subbox-text">
-              比較する前年がないため、配線やミスマッチ等の直流ロス（5.5%）を割り戻して評価。周囲の影の影響も含むため、冬は99%未満に出ることがあります。
+              前年比較ができないため非パネル損失（5.5%）を割り戻して算出。周囲の影もそのまま数値に含まれます。
             </p>
           </div>
           <div className="pv-guide-subbox">
-            <div className="pv-guide-subbox-title">2年目以降（前年比基準）</div>
-            <div className="pv-guide-formula">(当年 PR ÷ 1年目 PR) × 99.5%</div>
+            <div className="pv-guide-calc-head">
+              <span className="pv-guide-subbox-title">2年目〜（前年基準）</span>
+              <span className="pv-guide-formula">(当年÷1年目 PR) × 99.5%</span>
+            </div>
             <p className="pv-guide-subbox-text">
-              1年目（60日以上蓄積後）を基準にすることで、近隣の建物や山の影を毎年相殺し、純粋な経年劣化だけを高精度に抽出します。
+              1年目（60日+蓄積後）を分母に切り替え、建物や山の影の固定差を相殺して経年劣化だけを比較します。
             </p>
           </div>
         </div>
@@ -702,17 +706,17 @@ function WarrantyGuideView({ data }: { data: PvHealthPayload | null }) {
 
       <div className="sim-summary-card pv-guide-card">
         <div className="pv-guide-head">
-          <span className="pv-guide-title">3. 現在の状況と注意事項</span>
+          <span className="pv-guide-title">3. 状態と注意事項</span>
         </div>
-        <div className="pv-guide-kv-list">
+        <div className="pv-guide-kv-list is-inline-mobile">
           <div className="pv-guide-kv">
             <span className="pv-guide-key">現在の状態</span>
-            <span className="pv-guide-val">{statusSummary}</span>
+            <span className="pv-guide-val">{statusShort}</span>
           </div>
           <div className="pv-guide-kv">
-            <span className="pv-guide-key">保証の基準</span>
+            <span className="pv-guide-key">試験基準</span>
             <span className="pv-guide-val">
-              本表示は気象モデルを用いた参考値です。公式な出力保証の合否判定は IEC 61215 / JIS C 61215 の標準試験状態（STC）で決定されます。
+              本値は気象モデルによる参考値です。公式保証判定は IEC 61215 / JIS C 61215（STC）試験に基づきます。
             </span>
           </div>
         </div>
