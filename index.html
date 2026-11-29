@@ -712,6 +712,10 @@
           <div class="pv-page pv-health-page">
             <div id="pv-health-root"></div>
           </div>
+
+          <div class="pv-page pv-guide-page">
+            <div id="pv-health-guide-root"></div>
+          </div>
         </div>
 
         <div class="pv-dots" id="pv-dots" role="tablist" aria-label="PV Strings pages">
@@ -721,11 +725,13 @@
             data-page="1"></button>
           <button type="button" role="tab" aria-selected="false" aria-label="ページ 3" class="pv-dot"
             data-page="2"></button>
+          <button type="button" role="tab" aria-selected="false" aria-label="ページ 4" class="pv-dot"
+            data-page="3"></button>
         </div>
       </div>
     </section>
 
-    <!-- 3. PV GENERATION ウィジェット (1ページ目: 推定vs実績比較 / 2ページ目: PV別・方位別月間実績) -->
+    <!-- 3. PV GENERATION ウィジェット (1ページ目: 推定vs実績比較 / 2ページ目: PV別・方位別実績+30年保証カーブ / 3ページ目: 解説・注記) -->
     <section class="ef-shell ef-shell-solar" aria-label="PV Generation">
       <header class="ef-header">
         <div class="ef-header-left">
@@ -755,9 +761,15 @@
             <div id="sim-chart-root"></div>
           </div>
 
-          <!-- 2ページ目: 選択年のPV毎・方位毎 年間発電量 (二重円グラフ) -->
+          <!-- 2ページ目: 選択年のPV毎・方位毎 年間発電量 (二重円グラフ) + 30年出力保証カーブ -->
           <div class="pv-page pv-charts-page">
             <div id="pv-charts-root"></div>
+            <div id="pv-warranty-curve-root"></div>
+          </div>
+
+          <!-- 3ページ目: 30年出力保証カーブの日本語解説・注記 -->
+          <div class="pv-page pv-guide-page">
+            <div id="pv-warranty-guide-root"></div>
           </div>
         </div>
 
@@ -766,6 +778,8 @@
             data-page="0"></button>
           <button type="button" role="tab" aria-selected="false" aria-label="ページ 2" class="pv-dot"
             data-page="1"></button>
+          <button type="button" role="tab" aria-selected="false" aria-label="ページ 3" class="pv-dot"
+            data-page="2"></button>
         </div>
       </div>
     </section>

@@ -1174,8 +1174,134 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 .pv-charts-page {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
+  gap: 16px;
   padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.pv-guide-page {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.pv-guide-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pv-guide-card {
+  padding: 11px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pv-guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pv-guide-title {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #e4e7f0;
+  letter-spacing: 0.04em;
+}
+
+.pv-guide-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pv-guide-pill {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #c8ccd8;
+  background-color: #1c1e24;
+  border: 1px solid #373a46;
+  border-radius: 6px;
+  padding: 2px 7px;
+}
+
+.pv-guide-pill.is-green {
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.35);
+  background-color: rgba(74, 222, 128, 0.09);
+}
+
+.pv-guide-pill.is-cyan {
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.35);
+  background-color: rgba(56, 189, 248, 0.09);
+}
+
+.pv-guide-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11.5px;
+  color: #aeb2be;
+  line-height: 1.5;
+}
+
+.pv-guide-list strong {
+  color: #e2e5ef;
+  font-weight: 600;
+}
+
+.pv-guide-list code {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: #d5d9e6;
+  background-color: #1c1e24;
+  border: 1px solid #353844;
+  border-radius: 4px;
+  padding: 0 4px;
+}
+
+.pv-guide-body {
+  font-size: 11.5px;
+  color: #aeb2be;
+  line-height: 1.5;
+}
+
+.pv-guide-body strong {
+  color: #e2e5ef;
+}
+
+.pv-guide-raw-box {
+  margin-top: 2px;
+  padding: 8px 10px;
+  background-color: #191b20;
+  border: 1px solid #353844;
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 1.45;
+  color: #7d8290;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pv-warranty-legend-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
   padding-bottom: 2px;
 }
 
@@ -3182,6 +3308,28 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
     margin-left: 0;
     margin-top: 1px;
     font-size: 8.5px;
+  }
+
+  .pv-charts-page {
+    gap: 12px;
+  }
+
+  .pv-guide-card {
+    padding: 10px 11px;
+  }
+
+  .pv-guide-title {
+    font-size: 10.5px;
+  }
+
+  .pv-guide-list,
+  .pv-guide-body {
+    font-size: 10.5px;
+  }
+
+  .pv-guide-list code,
+  .pv-guide-raw-box {
+    font-size: 9px;
   }
 
   .sim-summary-grid,

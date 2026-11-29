@@ -1,6 +1,11 @@
 import { mountOrUpdatePaybackChart, type PaybackData } from "./PaybackChart";
 import { mountOrUpdatePvCharts, type PvMonthlyRecord } from "./PvCharts";
-import { mountOrUpdatePvHealthView } from "./PvHealthView";
+import {
+  mountOrUpdatePvHealthGuideView,
+  mountOrUpdatePvHealthView,
+  mountOrUpdateWarrantyCurveView,
+  mountOrUpdateWarrantyGuideView,
+} from "./PvHealthView";
 import type { PvHealthPayload } from "./pvHealth";
 import { DEFAULT_BUY_TARIFF, type BuyTariffConfig } from "./tariff";
 import {
@@ -484,6 +489,13 @@ function renderPvGenerationForYear(year: number): void {
   );
 }
 
+function renderPvHealthSections(pvHealth: PvHealthPayload | null): void {
+  mountOrUpdatePvHealthView(pvHealth);
+  mountOrUpdatePvHealthGuideView(pvHealth);
+  mountOrUpdateWarrantyCurveView(pvHealth);
+  mountOrUpdateWarrantyGuideView(pvHealth);
+}
+
 function el<T extends HTMLElement | SVGElement>(id: string): T {
   return document.getElementById(id) as unknown as T;
 }
@@ -932,7 +944,7 @@ function renderDashboard(data: DashboardResponse): void {
       year,
       month,
     );
-    mountOrUpdatePvHealthView(data.pvHealth ?? null);
+    renderPvHealthSections(data.pvHealth ?? null);
     positionSunMarker(
       minutesOfDay,
       data.sun.sunriseMin,
@@ -966,7 +978,7 @@ function renderDashboard(data: DashboardResponse): void {
     year,
     month,
   );
-  mountOrUpdatePvHealthView(data.pvHealth ?? null);
+  renderPvHealthSections(data.pvHealth ?? null);
 
   // IoT (192.168.0.36) との接続状態: 直近データが取得できていれば ONLINE、古ければ OFFLINE
   const clientNowSec = Math.floor(Date.now() / 1000);
@@ -1616,6 +1628,6 @@ mountOrUpdatePaybackChart(
   initTime.year,
   initTime.month,
 );
-mountOrUpdatePvHealthView(null);
+renderPvHealthSections(null);
 refresh();
 scheduleRefresh(currentRefreshSec);
