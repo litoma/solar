@@ -932,6 +932,13 @@ body {
   letter-spacing: inherit;
 }
 
+.ef-batt-mid {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .ef-batt-value {
   font-family: var(--font-sans);
   font-size: 40px;
@@ -940,6 +947,15 @@ body {
   line-height: 1.06;
   letter-spacing: -0.015em;
   margin: 1px 0;
+}
+
+.ef-batt-est {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 500;
+  color: #bdb6ce;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
 }
 
 .ef-batt-bar-track {
@@ -971,9 +987,33 @@ body {
   border-radius: 999px;
 }
 
+.ef-batt-bar-reserve {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(18, 17, 25, 0.36),
+    rgba(18, 17, 25, 0.36) 4px,
+    rgba(251, 221, 132, 0.14) 4px,
+    rgba(251, 221, 132, 0.14) 8px
+  );
+  border-right: 1.5px solid rgba(251, 221, 132, 0.78);
+  transition: width 0.4s ease;
+}
+
+.ef-batt-bar-reserve.is-zero,
+.ef-batt-bar-reserve.is-full {
+  border-right: none;
+}
+
 .ef-batt-bar-text {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   font-family: var(--font-mono);
   font-size: 14px;
   font-weight: 600;
@@ -3125,7 +3165,8 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
     font-size: 12.5px;
   }
 
-  .ef-batt-bottom {
+  .ef-batt-bottom,
+  .ef-batt-est {
     font-size: 13px;
   }
 

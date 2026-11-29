@@ -31,6 +31,7 @@ export interface SiteConfig {
   selfConsumeRatio: number;
   refreshIntervalSec: number;
   batteryCapacityKwh: number;
+  batteryReservePctByMode: Record<number, number>;
   paybackTargetYen: number;
   initialCostYen: number;
   subsidyYen: number;
@@ -67,6 +68,9 @@ export interface Env {
   SOLAR_REFRESH_MINUTES?: string;
   SOLAR_REFRESH_SEC?: string;
   SOLAR_BATTERY_CAPACITY_KWH?: string;
+  SOLAR_BATT_RESERVE_GREEN_PCT?: string;
+  SOLAR_BATT_RESERVE_TOU_PCT?: string;
+  SOLAR_BATT_RESERVE_BACKUP_PCT?: string;
   SOLAR_PAYBACK_TARGET_YEN?: string;
   SOLAR_INITIAL_COST_YEN?: string;
   SOLAR_SUBSIDY_YEN?: string;
@@ -529,6 +533,15 @@ async function resolveSiteConfig(env: Env): Promise<SiteConfig> {
     env.SOLAR_BATTERY_CAPACITY_KWH,
     DEFAULT_BATTERY_CAPACITY_KWH,
   );
+  const clampPct = (raw: string | undefined, fallback: number): number => {
+    const n = raw ? Number(raw.trim()) : NaN;
+    return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : fallback;
+  };
+  const batteryReservePctByMode: Record<number, number> = {
+    1: clampPct(env.SOLAR_BATT_RESERVE_GREEN_PCT, 10),
+    2: clampPct(env.SOLAR_BATT_RESERVE_TOU_PCT, 10),
+    3: clampPct(env.SOLAR_BATT_RESERVE_BACKUP_PCT, 100),
+  };
   const paybackTargetYen = Math.round(
     parsePositiveNumber(env.SOLAR_PAYBACK_TARGET_YEN, DEFAULT_PAYBACK_TARGET_YEN),
   );
@@ -578,6 +591,7 @@ async function resolveSiteConfig(env: Env): Promise<SiteConfig> {
     selfConsumeRatio,
     refreshIntervalSec,
     batteryCapacityKwh,
+    batteryReservePctByMode,
     paybackTargetYen,
     initialCostYen,
     subsidyYen,
@@ -2186,25 +2200,19 @@ function computeTodayFlows(
       mat.buy.battOut += fGb;
     }
 
-    // 3. USE: 太陽光残 -> 蓄電池放電 -> 買電 の順に家庭消費へ充当
-    const fSu = Math.min(sol, use);
-    sol -= fSu;
-    use -= fSu;
-    mat.solar.use += fSu;
-
-    const fBu = Math.min(bin, use);
-    bin -= fBu;
-    use -= fBu;
-    mat.battIn.use += fBu;
-
-    const fGu = Math.min(buy, use);
-    buy -= fGu;
-    mat.buy.use += fGu;
-
-    // 4. LOSS: バケット内の残余供給 (待機電力・変換ロス)
-    mat.solar.loss += sol;
-    mat.battIn.loss += bin;
-    mat.buy.loss += buy;
+    // 3. USE & LOSS: 残余供給 (太陽光残 / 蓄電池放電 / 買電) が負荷(use)とロスを按分負担する
+    //    ※ 先着引き切りだと日中の逆潮流防止マージン買電まで全て BUY→LOSS へ押し付けられるため按分する
+    const remSupply = sol + bin + buy;
+    if (remSupply > 0) {
+      const useFrac = use > 0 ? Math.min(1, use / remSupply) : 0;
+      const lossFrac = 1 - useFrac;
+      mat.solar.use += sol * useFrac;
+      mat.battIn.use += bin * useFrac;
+      mat.buy.use += buy * useFrac;
+      mat.solar.loss += sol * lossFrac;
+      mat.battIn.loss += bin * lossFrac;
+      mat.buy.loss += buy * lossFrac;
+    }
   }
 
   // 非ゼロの行・列で重みが0になってしまった場合のみ、物理的に妥当な経路へ最小シードを与える

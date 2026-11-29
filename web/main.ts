@@ -66,6 +66,7 @@ interface DashboardResponse {
     sellPriceYenPerKwh: number;
     refreshIntervalSec: number;
     batteryCapacityKwh: number;
+    batteryReservePctByMode?: Record<number, number>;
     paybackTargetYen?: number;
     initialCostYen?: number;
     subsidyYen?: number;
@@ -885,6 +886,38 @@ function updateSunSceneStatus(
   gridWire.classList.toggle("is-sell", !buyActive && sellActive);
 }
 
+const BATTERY_MODE_NAMES: Record<number, string> = {
+  1: "グリーンモード",
+  2: "時間帯別モード",
+  3: "バックアップモード",
+};
+
+function renderBatteryRangeAndReserve(
+  capKwh: number,
+  mode: number | null | undefined,
+  reserveMap: Record<number, number> | undefined,
+): void {
+  const modeKey = typeof mode === "number" && Number.isFinite(mode) ? Math.trunc(mode) : 1;
+  const rawPct = reserveMap?.[modeKey] ?? reserveMap?.[1] ?? 10;
+  const minSocPct = Math.max(0, Math.min(100, rawPct));
+  const minKwh = (capKwh * minSocPct) / 100;
+
+  const minEl = el<HTMLElement>("val-batt-min");
+  minEl.textContent = `MIN ${minKwh.toFixed(1)} kWh`;
+  const modeName = BATTERY_MODE_NAMES[modeKey] ?? `MODE ${modeKey}`;
+  minEl.title = `放電下限 ${minSocPct}% (${modeName})`;
+
+  el("val-batt-cap").textContent = `MAX ${capKwh.toFixed(1)} kWh`;
+
+  const reserveEl = document.getElementById("val-batt-reserve") as HTMLElement | null;
+  if (reserveEl) {
+    reserveEl.style.width = `${minSocPct}%`;
+    reserveEl.classList.toggle("is-zero", minSocPct <= 0);
+    reserveEl.classList.toggle("is-full", minSocPct >= 100);
+    reserveEl.title = `放電下限 ${minSocPct}% (${minKwh.toFixed(1)} kWh / ${modeName})`;
+  }
+}
+
 function renderDashboard(data: DashboardResponse): void {
   const cfg = data.config;
   const tzMin = cfg.timezoneOffsetMinutes ?? 540;
@@ -893,7 +926,11 @@ function renderDashboard(data: DashboardResponse): void {
 
   el("sun-rise-label").textContent = data.sun.sunrise;
   el("sun-set-label").textContent = data.sun.sunset;
-  el("val-batt-cap").textContent = `MAX ${cfg.batteryCapacityKwh.toFixed(1)} kWh`;
+  renderBatteryRangeAndReserve(
+    cfg.batteryCapacityKwh,
+    data.latest?.mode,
+    cfg.batteryReservePctByMode,
+  );
 
   const statusPill = el("ef-status-pill");
   const statusText = el("ef-status-text");
@@ -1141,7 +1178,7 @@ function renderDashboard(data: DashboardResponse): void {
     typeof latest.batt_kwh === "number" && latest.batt_kwh >= 0
       ? latest.batt_kwh
       : (capKwh * soc) / 100;
-  el("val-batt-cap").textContent = `MAX ${capKwh.toFixed(1)} kWh`;
+  renderBatteryRangeAndReserve(capKwh, latest.mode, cfg.batteryReservePctByMode);
 
   let battStateLabel = "IDLE";
   if (battCharging) battStateLabel = "CHARGING";
