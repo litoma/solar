@@ -981,23 +981,15 @@ body {
   z-index: 0;
   background: linear-gradient(90deg, #7e72a8 0%, #9b8ec7 100%);
   border-radius: 0;
-  transition: width 0.4s ease;
+  transition: left 0.4s ease, width 0.4s ease;
 }
 
 .ef-batt-bar-fill.is-full {
-  border-radius: 999px;
+  border-radius: 0 999px 999px 0;
 }
 
-.ef-batt-bar-reserve {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  height: 100%;
-  z-index: 1;
-  pointer-events: none;
-  background: linear-gradient(90deg, #4a3970 0%, #594685 100%);
-  transition: width 0.4s ease;
+.ef-batt-bar-fill.is-full.is-from-zero {
+  border-radius: 999px;
 }
 
 .ef-batt-bar-text {
@@ -1020,6 +1012,10 @@ body {
   font-weight: 500;
   color: #bdb6ce;
   letter-spacing: 0.03em;
+}
+
+.ef-batt-bottom .ef-kwh-unit {
+  margin-left: 0.12em;
 }
 
 /* ==========================================================================
@@ -1224,7 +1220,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 }
 
 .pv-guide-card {
-  padding: 11px 14px;
+  padding: 12px 15px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1240,33 +1236,33 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 
 .pv-guide-title {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
   color: #f0f2f8;
   letter-spacing: 0.04em;
 }
 
 .pv-guide-lead {
-  font-size: 11.5px;
-  color: #c2c6d4;
-  line-height: 1.5;
+  font-size: 13px;
+  color: #c6cad8;
+  line-height: 1.52;
 }
 
 .pv-guide-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 6px;
 }
 
 .pv-guide-pill {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 600;
   color: #c8ccd8;
   background-color: #1c1e24;
   border: 1px solid #373a46;
   border-radius: 6px;
-  padding: 2px 7px;
+  padding: 2px 8px;
 }
 
 .pv-guide-pill.is-yellow {
@@ -1284,60 +1280,61 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 .pv-guide-kv-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
 }
 
 .pv-guide-kv {
   display: grid;
-  grid-template-columns: 116px minmax(0, 1fr);
+  grid-template-columns: 134px minmax(0, 1fr);
   align-items: baseline;
   gap: 10px;
 }
 
 .pv-guide-key {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   color: #e2e5ef;
   background-color: #1c1e24;
   border: 1px solid #373a46;
   border-radius: 6px;
-  padding: 2px 7px;
+  padding: 2px 8px;
   text-align: center;
   white-space: nowrap;
 }
 
 .pv-guide-val {
-  font-size: 11.5px;
-  color: #aeb2be;
-  line-height: 1.48;
+  font-size: 13px;
+  color: #b4b8c6;
+  line-height: 1.5;
 }
 
 .pv-guide-legend-rows {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
 }
 
 .pv-guide-legend-row {
   display: grid;
-  grid-template-columns: 158px minmax(0, 1fr);
+  grid-template-columns: 184px minmax(0, 1fr);
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .pv-guide-legend-tag {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 600;
   color: #e4e7f0;
   background-color: #1c1e24;
   border: 1px solid #373a46;
   border-radius: 6px;
-  padding: 2px 7px;
+  padding: 3px 8px;
   white-space: nowrap;
 }
 
@@ -1369,10 +1366,10 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   background-color: #1c1e24;
   border: 1px solid #373a46;
   border-radius: 10px;
-  padding: 9px 11px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
 }
 
 .pv-guide-subbox.is-yellow {
@@ -1388,34 +1385,59 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   align-items: center;
   gap: 6px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11.5px;
   font-weight: 600;
   color: #e4e7f0;
 }
 
 .pv-guide-subbox-title {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   color: #e4e7f0;
 }
 
 .pv-guide-formula {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: #fbdd84;
   background-color: #16181d;
   border: 1px solid #2e313b;
   border-radius: 6px;
-  padding: 4px 8px;
+  padding: 3px 8px;
   width: fit-content;
 }
 
 .pv-guide-subbox-text {
-  font-size: 11px;
-  color: #aeb2be;
-  line-height: 1.45;
+  font-size: 12.5px;
+  color: #b4b8c6;
+  line-height: 1.48;
+}
+
+.pv-warranty-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(195px, 1fr);
+  gap: 10px;
+  align-items: stretch;
+}
+
+.pv-warranty-kpi-col {
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pv-warranty-kpi-card {
+  justify-content: center;
+  padding: 10px 12px;
+}
+
+.pv-warranty-kpi-card .pv-health-kpi-sub {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.35;
 }
 
 .pv-warranty-legend-bar {
@@ -1615,8 +1637,9 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 
 .pv-health-term-sub {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   color: #8f94a2;
+  line-height: 1.35;
 }
 
 .pv-health-kpi-strip {
@@ -1688,7 +1711,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 
 .pv-health-mid-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(220px, 1fr);
+  grid-template-columns: 1fr;
   gap: 10px;
   align-items: stretch;
 }
@@ -3454,24 +3477,39 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
     max-width: 310px;
   }
 
+  .pv-warranty-layout {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .pv-warranty-kpi-col {
+    grid-template-rows: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .pv-warranty-kpi-card {
+    padding: 8px 10px;
+  }
+
   .pv-guide-stack {
     gap: 7px;
   }
 
   .pv-guide-card {
-    padding: 9px 11px;
+    padding: 10px 11px;
     gap: 6px;
   }
 
   .pv-guide-title {
-    font-size: 10.5px;
+    font-size: 12px;
   }
 
   .pv-guide-lead,
   .pv-guide-val,
   .pv-guide-subbox-text {
-    font-size: 10.5px;
-    line-height: 1.4;
+    font-size: 12px;
+    line-height: 1.44;
   }
 
   .pv-guide-legend-row {
@@ -3481,7 +3519,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 
   .pv-guide-legend-tag {
     width: fit-content;
-    font-size: 9px;
+    font-size: 10px;
   }
 
   .pv-guide-kv {
@@ -3490,7 +3528,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   }
 
   .pv-guide-kv-list.is-inline-mobile .pv-guide-kv {
-    grid-template-columns: 74px minmax(0, 1fr);
+    grid-template-columns: 84px minmax(0, 1fr);
     align-items: baseline;
     gap: 8px;
   }
@@ -3502,7 +3540,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 
   .pv-guide-key {
     width: fit-content;
-    font-size: 9px;
+    font-size: 10.5px;
   }
 
   .pv-guide-split-grid {
@@ -3511,13 +3549,17 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   }
 
   .pv-guide-subbox {
-    padding: 7px 9px;
-    gap: 4px;
+    padding: 8px 10px;
+    gap: 5px;
+  }
+
+  .pv-guide-subbox-title {
+    font-size: 11.5px;
   }
 
   .pv-guide-formula {
-    font-size: 10px;
-    padding: 2px 6px;
+    font-size: 11px;
+    padding: 3px 7px;
   }
 
   .sim-summary-grid,

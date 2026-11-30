@@ -175,11 +175,7 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
   const overallMeta = STATUS_META[health.overallStatus];
   const pairMeta = STATUS_META[health.pv1VsPv3.status];
 
-  const startFormatted = health.warrantyStartDate.replace(/-/g, "/");
-  const termPct = Math.min(
-    100,
-    Math.max(1.5, (health.currentYear / health.outputWarrantyYears) * 100),
-  );
+  const prBarPct = Math.min(100, Math.max(0, health.arrayPrPct ?? 0));
 
   // PV1/PV3 ゲージバー (範囲: 75% .. 125%, 正常バンド 85% .. 115%)
   const ratioVal = health.pv1VsPv3.ratioPct;
@@ -190,92 +186,50 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
 
   return (
     <div className="pv-health-wrap">
-      {/* 上段: 保証サマリー & 全体PRカード */}
+      {/* 上段: POA+TEMP PR サマリーカード (添付2スタイル) */}
       <div className="sim-summary-card pv-health-summary-card">
         <div className="pv-health-top-row">
-          <div className="pv-health-title-block">
-            <div className="pv-health-card-kicker">OUTPUT WARRANTY &amp; PANEL HEALTH</div>
-            <div className="pv-health-cert-line">
-              <span>START {startFormatted}</span>
-              <span className="pv-health-dot-sep">·</span>
-              <span>{health.productWarrantyYears}YR PRODUCT</span>
-              <span className="pv-health-dot-sep">·</span>
-              <span>{health.outputWarrantyYears}YR OUTPUT</span>
-            </div>
-          </div>
+          <div className="pv-health-card-kicker">POA+TEMP PR</div>
           <span className={`pv-health-badge ${overallMeta.className}`}>
             <span className="pv-health-badge-dot" />
             {overallMeta.label}
           </span>
         </div>
 
-        <div className="pv-health-hero-grid">
-          <div className="pv-health-term-box">
-            <div className="pv-health-term-main">
-              <span className="pv-health-year-num">YEAR {health.currentYear}</span>
-              <span className="pv-health-year-denom">
-                / {health.outputWarrantyYears}
-              </span>
-              <span className="pv-health-floor-pill">
-                FLOOR {health.guaranteeFloorPct.toFixed(1)}%
-              </span>
-            </div>
-            <div
-              className="pv-health-term-track"
-              role="progressbar"
-              aria-valuenow={health.currentYear}
-              aria-valuemin={1}
-              aria-valuemax={health.outputWarrantyYears}
-            >
-              <div
-                className="pv-health-term-fill"
-                style={{ width: `${termPct.toFixed(1)}%` }}
-              />
-            </div>
-            <div className="pv-health-term-sub">
-              Day {health.daysInCurrentYear} / {health.totalDaysInCurrentYear} (Yr{" "}
-              {health.currentYear}) · -0.4%/yr → 87.4% at Yr 30
-            </div>
+        <div className="pv-health-term-box">
+          <div className="pv-health-term-main">
+            <span className={`pv-health-year-num ${overallMeta.className}`}>
+              {formatPct(health.arrayPrPct)}
+            </span>
+            <span className="pv-health-year-denom">/ 100%</span>
+            <span className="pv-health-floor-pill">
+              {health.measuredValidDays > 0
+                ? `${health.totalMeasuredKwh.toFixed(1)} / ${health.totalExpectedPoaTempKwh.toFixed(1)} kWh`
+                : "Awaiting days"}
+            </span>
           </div>
-
-          <div className="pv-health-kpi-strip">
-            <div className="pv-health-kpi-cell">
-              <div className="pv-health-kpi-label">POA+TEMP PR</div>
-              <div className={`pv-health-kpi-val ${overallMeta.className}`}>
-                {formatPct(health.arrayPrPct)}
-              </div>
-              <div className="pv-health-kpi-sub">
-                {health.measuredValidDays > 0
-                  ? `${health.totalMeasuredKwh.toFixed(1)} / ${health.totalExpectedPoaTempKwh.toFixed(1)} kWh (${health.measuredValidDays}d)`
-                  : "Awaiting days"}
-              </div>
-            </div>
-
-            <div className="pv-health-kpi-cell">
-              <div className="pv-health-kpi-label">EST. STC OUTPUT</div>
-              <div className="pv-health-kpi-val">
-                {formatPct(health.arrayRetentionPct)}
-              </div>
-              <div className="pv-health-kpi-sub">
-                BOS 94.5% adj · γ {health.tempCoeffPctPerC}%/°C
-              </div>
-            </div>
-
-            <div className="pv-health-kpi-cell">
-              <div className="pv-health-kpi-label">SIMULATED PACE</div>
-              <div className="pv-health-kpi-val">
-                {formatPct(health.canataroPacePct)}
-              </div>
-              <div className="pv-health-kpi-sub">
-                vs CanaTARO
-                {health.avgDayTempC !== null ? ` · ${health.avgDayTempC.toFixed(1)}°C` : ""}
-              </div>
-            </div>
+          <div
+            className="pv-health-term-track"
+            role="progressbar"
+            aria-valuenow={Math.round(prBarPct)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={`POA+Temp PR ${formatPct(health.arrayPrPct)}`}
+          >
+            <div
+              className="pv-health-term-fill"
+              style={{ width: `${prBarPct.toFixed(1)}%` }}
+            />
+          </div>
+          <div className="pv-health-term-sub">
+            {health.measuredValidDays > 0
+              ? `${health.measuredValidDays} valid days · Hay-Davies POA + Ross Temp (${health.tempCoeffPctPerC}%/°C)`
+              : "Awaiting completed full-day telemetry & Open-Meteo irradiance"}
           </div>
         </div>
       </div>
 
-      {/* 中段: PV1-4 ストリング別診断 + PV1 vs PV3 WEST同一面相対比較 */}
+      {/* 中段: 1段目 = PV1-4 ストリング別診断表, 2段目 = PV1 vs PV3 WEST同一面相対比較 */}
       <div className="pv-health-mid-grid">
         <div className="pv-spec-table-card pv-health-table-card">
           <table className="pv-spec-table pv-health-table">
@@ -415,114 +369,139 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
           <span className="summary-subpage-title">30-YEAR OUTPUT WARRANTY CURVE</span>
         </div>
 
-        <div className="sim-chart-box pv-health-chart-box">
-          <div className="pv-health-chart-legend pv-warranty-legend-bar">
-            <span className="pv-health-leg-item">
-              <span className="pv-health-leg-line" />
-              GUARANTEE FLOOR
-            </span>
-            <span className="pv-health-leg-item">
-              <span className="pv-health-leg-dot" />
-              STC EST. RETENTION
-            </span>
+        <div className="pv-warranty-layout">
+          <div className="sim-chart-box pv-health-chart-box">
+            <div className="pv-health-chart-legend pv-warranty-legend-bar">
+              <span className="pv-health-leg-item">
+                <span className="pv-health-leg-line" />
+                GUARANTEE FLOOR
+              </span>
+              <span className="pv-health-leg-item">
+                <span className="pv-health-leg-dot" />
+                STC EST. RETENTION
+              </span>
+            </div>
+
+            <div className="pv-health-chart-inner">
+              <ResponsiveContainer width="100%" height={156}>
+                <ComposedChart
+                  data={health.warrantyCurve}
+                  margin={{ top: 8, right: 12, left: -14, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="warrantyFloorFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#fbdd84" stopOpacity={0.22} />
+                      <stop offset="100%" stopColor="#fbdd84" stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid
+                    stroke="#30333c"
+                    strokeDasharray="3 3"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="calendarYear"
+                    ticks={[2026, 2030, 2035, 2040, 2045, 2050, 2055]}
+                    tickFormatter={(v) => String(v)}
+                    tick={{ fill: "#8f94a2", fontSize: 10, fontFamily: "JetBrains Mono" }}
+                    axisLine={{ stroke: "#3c3f4a" }}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    domain={[minY, maxY]}
+                    tickFormatter={(v) => `${v}%`}
+                    tick={{ fill: "#8f94a2", fontSize: 10, fontFamily: "JetBrains Mono" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip
+                    content={<WarrantyCurveTooltip />}
+                    cursor={{ stroke: "#5c6070", strokeDasharray: "3 3" }}
+                  />
+                  <ReferenceLine
+                    y={87.4}
+                    stroke="#585d6c"
+                    strokeDasharray="3 3"
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="guaranteeFloorPct"
+                    stroke="none"
+                    fill="url(#warrantyFloorFill)"
+                    isAnimationActive={false}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="guaranteeFloorPct"
+                    stroke="#fbdd84"
+                    strokeWidth={2}
+                    dot={false}
+                    activeDot={{ r: 4, fill: "#fbdd84", stroke: "#18191d", strokeWidth: 1.5 }}
+                    isAnimationActive={false}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="measuredRetentionPct"
+                    stroke="#38bdf8"
+                    strokeWidth={2}
+                    connectNulls={false}
+                    dot={(dotProps: {
+                      cx?: number;
+                      cy?: number;
+                      payload?: WarrantyYearPoint;
+                      index?: number;
+                    }) => {
+                      const pt = dotProps.payload;
+                      if (
+                        !pt ||
+                        pt.measuredRetentionPct === null ||
+                        dotProps.cx === undefined ||
+                        dotProps.cy === undefined
+                      ) {
+                        return <g key={`empty-${dotProps.index ?? 0}`} />;
+                      }
+                      const fill = pt.belowFloor ? "#f87171" : "#38bdf8";
+                      return (
+                        <circle
+                          key={`dot-${pt.year}`}
+                          cx={dotProps.cx}
+                          cy={dotProps.cy}
+                          r={4.5}
+                          fill={fill}
+                          stroke="#18191d"
+                          strokeWidth={1.5}
+                        />
+                      );
+                    }}
+                    activeDot={{ r: 5.5, fill: "#38bdf8", stroke: "#18191d", strokeWidth: 1.5 }}
+                    isAnimationActive={false}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
           </div>
 
-          <div className="pv-health-chart-inner">
-            <ResponsiveContainer width="100%" height={155}>
-              <ComposedChart
-                data={health.warrantyCurve}
-                margin={{ top: 8, right: 12, left: -14, bottom: 0 }}
-              >
-                <defs>
-                  <linearGradient id="warrantyFloorFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#fbdd84" stopOpacity={0.22} />
-                    <stop offset="100%" stopColor="#fbdd84" stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid
-                  stroke="#30333c"
-                  strokeDasharray="3 3"
-                  vertical={false}
-                />
-                <XAxis
-                  dataKey="calendarYear"
-                  ticks={[2026, 2030, 2035, 2040, 2045, 2050, 2055]}
-                  tickFormatter={(v) => String(v)}
-                  tick={{ fill: "#8f94a2", fontSize: 10, fontFamily: "JetBrains Mono" }}
-                  axisLine={{ stroke: "#3c3f4a" }}
-                  tickLine={false}
-                />
-                <YAxis
-                  domain={[minY, maxY]}
-                  tickFormatter={(v) => `${v}%`}
-                  tick={{ fill: "#8f94a2", fontSize: 10, fontFamily: "JetBrains Mono" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  content={<WarrantyCurveTooltip />}
-                  cursor={{ stroke: "#5c6070", strokeDasharray: "3 3" }}
-                />
-                <ReferenceLine
-                  y={87.4}
-                  stroke="#585d6c"
-                  strokeDasharray="3 3"
-                />
-                <Area
-                  type="monotone"
-                  dataKey="guaranteeFloorPct"
-                  stroke="none"
-                  fill="url(#warrantyFloorFill)"
-                  isAnimationActive={false}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="guaranteeFloorPct"
-                  stroke="#fbdd84"
-                  strokeWidth={2}
-                  dot={false}
-                  activeDot={{ r: 4, fill: "#fbdd84", stroke: "#18191d", strokeWidth: 1.5 }}
-                  isAnimationActive={false}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="measuredRetentionPct"
-                  stroke="#38bdf8"
-                  strokeWidth={2}
-                  connectNulls={false}
-                  dot={(dotProps: {
-                    cx?: number;
-                    cy?: number;
-                    payload?: WarrantyYearPoint;
-                    index?: number;
-                  }) => {
-                    const pt = dotProps.payload;
-                    if (
-                      !pt ||
-                      pt.measuredRetentionPct === null ||
-                      dotProps.cx === undefined ||
-                      dotProps.cy === undefined
-                    ) {
-                      return <g key={`empty-${dotProps.index ?? 0}`} />;
-                    }
-                    const fill = pt.belowFloor ? "#f87171" : "#38bdf8";
-                    return (
-                      <circle
-                        key={`dot-${pt.year}`}
-                        cx={dotProps.cx}
-                        cy={dotProps.cy}
-                        r={4.5}
-                        fill={fill}
-                        stroke="#18191d"
-                        strokeWidth={1.5}
-                      />
-                    );
-                  }}
-                  activeDot={{ r: 5.5, fill: "#38bdf8", stroke: "#18191d", strokeWidth: 1.5 }}
-                  isAnimationActive={false}
-                />
-              </ComposedChart>
-            </ResponsiveContainer>
+          <div className="pv-warranty-kpi-col">
+            <div className="pv-health-kpi-cell pv-warranty-kpi-card">
+              <div className="pv-health-kpi-label">EST. STC OUTPUT</div>
+              <div className="pv-health-kpi-val">
+                {formatPct(health.arrayRetentionPct)}
+              </div>
+              <div className="pv-health-kpi-sub">
+                BOS 94.5% adj · γ {health.tempCoeffPctPerC}%/°C
+              </div>
+            </div>
+
+            <div className="pv-health-kpi-cell pv-warranty-kpi-card">
+              <div className="pv-health-kpi-label">SIMULATED PACE</div>
+              <div className="pv-health-kpi-val">
+                {formatPct(health.canataroPacePct)}
+              </div>
+              <div className="pv-health-kpi-sub">
+                vs CanaTARO
+                {health.avgDayTempC !== null ? ` · ${health.avgDayTempC.toFixed(1)}°C` : ""}
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -538,7 +517,7 @@ function PvHealthGuideView({ data }: { data: PvHealthPayload | null }) {
     <div className="pv-guide-stack">
       <div className="sim-summary-card pv-guide-card">
         <div className="pv-guide-head">
-          <span className="pv-guide-title">1. 診断の目的と評価データ</span>
+          <span className="pv-guide-title">1. 診断の目的と対象データ</span>
           <span className={`pv-health-mini-pill ${overallMeta.className}`}>
             {overallMeta.label} · 有効 {health.measuredValidDays}日
           </span>
@@ -556,7 +535,7 @@ function PvHealthGuideView({ data }: { data: PvHealthPayload | null }) {
           <div className="pv-guide-kv">
             <span className="pv-guide-key">総合判定</span>
             <span className="pv-guide-val">
-              全ストリングの PR%・西面比較（PV1 vs PV3）・保証下限のすべてで WATCH / CHECK がゼロのとき HEALTHY になります。
+              全ストリングの PR% と西面比較（PV1 vs PV3）のすべてで WATCH / CHECK がゼロのとき HEALTHY になります。
             </span>
           </div>
         </div>
@@ -564,37 +543,25 @@ function PvHealthGuideView({ data }: { data: PvHealthPayload | null }) {
 
       <div className="sim-summary-card pv-guide-card">
         <div className="pv-guide-head">
-          <span className="pv-guide-title">2. 主な用語の意味</span>
+          <span className="pv-guide-title">2. 指標・診断表の用語</span>
         </div>
         <div className="pv-guide-kv-list">
           <div className="pv-guide-kv">
-            <span className="pv-guide-key">FLOOR</span>
-            <span className="pv-guide-val">
-              出力保証の下限値。1年目は 99.0%、2〜30年目は年 -0.4% ずつ下がり 30年目末で 87.4% です。
-            </span>
-          </div>
-          <div className="pv-guide-kv">
             <span className="pv-guide-key">POA+TEMP PR</span>
             <span className="pv-guide-val">
-              屋根勾配（30.54°）・各方位の面内日射とパネル温度（-0.29%/°C）から算出した理論値に対する達成率です。
+              屋根勾配（30.54°）・各方位の面内日射（Hay-Davies・入射角補正）とセル温度（-0.29%/°C）から算出した理論期待量に対する達成率です。
             </span>
           </div>
           <div className="pv-guide-kv">
-            <span className="pv-guide-key">EST. STC OUTPUT</span>
+            <span className="pv-guide-key">MEAS / POA</span>
             <span className="pv-guide-val">
-              実測 PR% から直流配線やミスマッチ等の非パネル損失（5.5%）を割り戻し、新品基準（STC）相当に換算した推定値です。
+              対象期間の合計「実測発電量 / 面内期待発電量 (kWh)」を示します。
             </span>
           </div>
           <div className="pv-guide-kv">
-            <span className="pv-guide-key">SIMULATED PACE</span>
+            <span className="pv-guide-key">YIELD</span>
             <span className="pv-guide-val">
-              メーカー試算（CanaTARO 月次予測を日割り積算）に対する実際の発電ペース比です。
-            </span>
-          </div>
-          <div className="pv-guide-kv">
-            <span className="pv-guide-key">MEAS/POA · YIELD</span>
-            <span className="pv-guide-val">
-              期間合計の「実測 / 理論期待 (kWh)」と、パネル容量 1kW あたりの発電量（kWh/kWp）です。
+              設置容量 1kW あたりの累計発電効率（kWh/kWp）で、異なる容量の系統同士を比較しやすくしています。
             </span>
           </div>
         </div>
@@ -614,7 +581,7 @@ function PvHealthGuideView({ data }: { data: PvHealthPayload | null }) {
           <div className="pv-guide-kv">
             <span className="pv-guide-key">北面 (PV4)</span>
             <span className="pv-guide-val">
-              冬は直達光がほぼ当たらず周囲遮蔽の影響も大きいため、PR 50%以上 で OK（38〜50% WATCH / 38%未満 CHECK）。
+              冬は直達光が乏しく周囲遮蔽の影響も大きいため、PR 50%以上 で OK（38〜50% WATCH / 38%未満 CHECK）。
             </span>
           </div>
           <div className="pv-guide-kv">
@@ -635,14 +602,14 @@ function WarrantyGuideView({ data }: { data: PvHealthPayload | null }) {
     health.measuredValidDays < 3
       ? `実測データを収集中（${health.measuredValidDays}/3日以上）。`
       : health.measuredValidDays < 60
-        ? `1年目計測中（${health.measuredValidDays}日）。冬場は影により低めに出やすいため120日未満では異常判定しません。`
-        : `有効実測 ${health.measuredValidDays}日分のPOA+気温補正値で評価中。`;
+        ? `1年目計測中（有効 ${health.measuredValidDays}日）。冬場は影で低めに出やすいため120日未満の下振れでは異常判定しません。`
+        : `有効実測 ${health.measuredValidDays}日分の年度累計（日射量加重平均）を更新中。`;
 
   return (
     <div className="pv-guide-stack">
       <div className="sim-summary-card pv-guide-card">
         <div className="pv-guide-head">
-          <span className="pv-guide-title">1. 目的と見方</span>
+          <span className="pv-guide-title">1. 目的と 2ページ目指標の見方</span>
           <div className="pv-guide-pills">
             <span className="pv-guide-pill">YEAR {health.currentYear}/30</span>
             <span className="pv-guide-pill is-yellow">
@@ -654,7 +621,7 @@ function WarrantyGuideView({ data }: { data: PvHealthPayload | null }) {
           </div>
         </div>
         <p className="pv-guide-lead">
-          30年出力保証ラインを実測出力が上回っているか、年単位で監視します。
+          30年出力保証ラインに対する余裕度と、メーカー試算に対する発電ペースを確認します。
         </p>
         <div className="pv-guide-legend-rows">
           <div className="pv-guide-legend-row">
@@ -672,7 +639,19 @@ function WarrantyGuideView({ data }: { data: PvHealthPayload | null }) {
               STC EST. RETENTION
             </span>
             <span className="pv-guide-val">
-              実測累計ベースの推定維持率（保証下限を大きく下回ると赤点表示）
+              年度累計の実測ベース推定維持率（保証下限を大きく下回ると赤点表示）
+            </span>
+          </div>
+          <div className="pv-guide-legend-row">
+            <span className="pv-guide-legend-tag">EST. STC OUTPUT</span>
+            <span className="pv-guide-val">
+              直流非パネル損失（5.5%）を割り戻した最新の推定出力率（青点の算出元）
+            </span>
+          </div>
+          <div className="pv-guide-legend-row">
+            <span className="pv-guide-legend-tag">SIMULATED PACE</span>
+            <span className="pv-guide-val">
+              同期間のメーカー試算（CanaTARO 日割り・年-0.4%減衰考慮）に対する実測ペース比
             </span>
           </div>
         </div>
@@ -680,7 +659,7 @@ function WarrantyGuideView({ data }: { data: PvHealthPayload | null }) {
 
       <div className="sim-summary-card pv-guide-card">
         <div className="pv-guide-head">
-          <span className="pv-guide-title">2. 計算方法と理由</span>
+          <span className="pv-guide-title">2. 推定維持率の計算方法と理由</span>
         </div>
         <div className="pv-guide-split-grid">
           <div className="pv-guide-subbox">
@@ -706,7 +685,7 @@ function WarrantyGuideView({ data }: { data: PvHealthPayload | null }) {
 
       <div className="sim-summary-card pv-guide-card">
         <div className="pv-guide-head">
-          <span className="pv-guide-title">3. 状態と注意事項</span>
+          <span className="pv-guide-title">3. 更新タイミングと注意事項</span>
         </div>
         <div className="pv-guide-kv-list is-inline-mobile">
           <div className="pv-guide-kv">
