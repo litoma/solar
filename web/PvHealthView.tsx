@@ -17,6 +17,7 @@ import {
   OUTPUT_WARRANTY_YEARS,
   PRODUCT_WARRANTY_YEARS,
   WARRANTY_START_DATE,
+  classifyStringStatus,
   getWarrantyFloorPct,
   type HealthStatus,
   type PvHealthPayload,
@@ -50,9 +51,20 @@ const STATUS_META: Record<
   },
 };
 
-type HelpTermKey = "POA" | "PR" | "POA_TEMP_PR" | "EXP" | "MEAS" | "YIELD";
+type HelpTermKey =
+  | "WEATHER_SYNC"
+  | "POA"
+  | "PR"
+  | "POA_TEMP_PR"
+  | "EXP"
+  | "MEAS"
+  | "YIELD"
+  | "WEST_MATCHED";
 
-type HelpSegment = string | { code: string; target?: HelpTermKey };
+type HelpSegment =
+  | string
+  | { code: string; target?: HelpTermKey }
+  | { tone: "green" | "yellow" | "red"; text: string };
 
 interface HelpTermEntry {
   key: HelpTermKey;
@@ -61,15 +73,24 @@ interface HelpTermEntry {
 }
 
 const PV_HELP_ORDER: readonly HelpTermKey[] = [
+  "WEATHER_SYNC",
+  "POA_TEMP_PR",
   "POA",
   "PR",
-  "POA_TEMP_PR",
   "EXP",
   "MEAS",
   "YIELD",
+  "WEST_MATCHED",
 ];
 
 const PV_HELP_TERMS: Record<HelpTermKey, HelpTermEntry> = {
+  WEATHER_SYNC: {
+    key: "WEATHER_SYNC",
+    title: "WEATHER vs PV TELEMETRY",
+    segments: [
+      "気象データと系統の実測値を突合し、パネルの不具合・汚れ・影の影響等を早期に検知。900分以上の実測完了日のみ評価対象、推計補完日や当日は除外する。",
+    ],
+  },
   POA: {
     key: "POA",
     title: "POA",
@@ -81,7 +102,13 @@ const PV_HELP_TERMS: Record<HelpTermKey, HelpTermEntry> = {
     key: "PR",
     title: "PR",
     segments: [
-      "発電効率比（Performance Ratio）。理論上の期待発電量に対する実測発電量の割合",
+      "発電効率比（Performance Ratio）。理論上の期待発電量に対する実測発電量の割合。68%以上で",
+      { tone: "green", text: "緑（正常）" },
+      "、55〜68%未満で",
+      { tone: "yellow", text: "黄（注意）" },
+      "、55%未満で",
+      { tone: "red", text: "赤（要確認）" },
+      "を表示",
     ],
   },
   POA_TEMP_PR: {
@@ -113,6 +140,13 @@ const PV_HELP_TERMS: Record<HelpTermKey, HelpTermEntry> = {
     key: "YIELD",
     title: "YIELD",
     segments: ["設置容量 1kWp あたりの累計比発電量（kWh/kWp）"],
+  },
+  WEST_MATCHED: {
+    key: "WEST_MATCHED",
+    title: "WEST MATCHED-PLANE",
+    segments: [
+      "同じ西面・30.54°勾配同士（PV1・PV3）の比発電量比（kWh/kWp比）により気象誤差を相殺し、異常を監視。",
+    ],
   },
 };
 
@@ -192,6 +226,13 @@ function TermHelpModal({
           {entry.segments.map((seg, idx) => {
             if (typeof seg === "string") {
               return <React.Fragment key={idx}>{seg}</React.Fragment>;
+            }
+            if ("tone" in seg) {
+              return (
+                <span key={idx} className={`pv-guide-tone is-${seg.tone}`}>
+                  {seg.text}
+                </span>
+              );
             }
             if (seg.target) {
               return (
@@ -361,6 +402,7 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
 
   const health = data ?? buildFallbackHealthPayload();
   const pairMeta = STATUS_META[health.pv1VsPv3.status];
+  const arrayPrStatus = classifyStringStatus(health.arrayPrPct, health.measuredValidDays);
 
   const prBarPct = Math.min(100, Math.max(0, health.arrayPrPct ?? 0));
 
@@ -373,9 +415,27 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
 
   return (
     <div className="pv-health-wrap">
-      {/* 上段: POA+TEMP PR サマリーカード */}
+      {/* 上段: 気象データ×系統実測値 突合 + POA+TEMP PR サマリーカード */}
       <div className="sim-summary-card pv-health-summary-card">
         <div className="pv-health-top-row">
+          <div className="pv-health-section-title">
+            <span>WEATHER vs PV TELEMETRY</span>
+            <TermHelpButton
+              term="WEATHER_SYNC"
+              activeTerm={activeHelpTerm}
+              onSelect={toggleHelpTerm}
+            />
+          </div>
+          <span
+            className={`pv-health-valid-pill ${health.measuredValidDays > 0 ? "is-healthy" : ""}`}
+          >
+            {health.measuredValidDays > 0
+              ? `${health.measuredValidDays} valid days`
+              : "Collecting"}
+          </span>
+        </div>
+
+        <div className="pv-health-term-box">
           <div className="pv-health-card-kicker">
             <span>POA+TEMP PR</span>
             <TermHelpButton
@@ -384,16 +444,8 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
               onSelect={toggleHelpTerm}
             />
           </div>
-          <span className="pv-health-valid-pill">
-            {health.measuredValidDays > 0
-              ? `${health.measuredValidDays} valid days`
-              : "Collecting"}
-          </span>
-        </div>
-
-        <div className="pv-health-term-box">
           <div className="pv-health-term-main">
-            <span className="pv-health-year-num">
+            <span className={`pv-health-year-num ${prToneClass(arrayPrStatus)}`}>
               {formatPct(health.arrayPrPct)}
             </span>
             <span className="pv-health-year-denom">/ 100%</span>
@@ -412,14 +464,16 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
             aria-label={`POA+Temp PR ${formatPct(health.arrayPrPct)}`}
           >
             <div
-              className="pv-health-term-fill"
+              className={`pv-health-term-fill ${prToneClass(arrayPrStatus)}`}
               style={{ width: `${prBarPct.toFixed(1)}%` }}
             />
           </div>
           {health.measuredValidDays > 0 && (
             <div className="pv-health-basis">
-              <div className="pv-health-basis-row">
-                <span className="pv-health-basis-tag-wrap">
+              <div className="pv-health-basis-formula">
+                <span className="pv-health-basis-lhs">POA+TEMP PR</span>
+                <span className="pv-health-basis-op">=</span>
+                <span className="pv-health-basis-token">
                   <span className="pv-health-basis-tag">MEAS</span>
                   <TermHelpButton
                     term="MEAS"
@@ -427,6 +481,22 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
                     onSelect={toggleHelpTerm}
                   />
                 </span>
+                <span className="pv-health-basis-op">/</span>
+                <span className="pv-health-basis-token">
+                  <span className="pv-health-basis-tag is-exp">EXP</span>
+                  <TermHelpButton
+                    term="EXP"
+                    activeTerm={activeHelpTerm}
+                    onSelect={toggleHelpTerm}
+                  />
+                </span>
+                <span className="pv-health-basis-op">=</span>
+                <span className="pv-health-basis-eq-val">
+                  {health.totalMeasuredKwh.toFixed(1)} / {health.totalExpectedPoaTempKwh.toFixed(1)} kWh
+                </span>
+              </div>
+              <div className="pv-health-basis-row">
+                <span className="pv-health-basis-tag">MEAS</span>
                 <span className="pv-health-basis-eq">
                   {health.totalMeasuredKwh.toFixed(1)} kWh ={" "}
                   {health.strings.map((s, idx) => (
@@ -445,14 +515,7 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
                 </span>
               </div>
               <div className="pv-health-basis-row">
-                <span className="pv-health-basis-tag-wrap">
-                  <span className="pv-health-basis-tag is-exp">EXP</span>
-                  <TermHelpButton
-                    term="EXP"
-                    activeTerm={activeHelpTerm}
-                    onSelect={toggleHelpTerm}
-                  />
-                </span>
+                <span className="pv-health-basis-tag is-exp">EXP</span>
                 <span className="pv-health-basis-eq">
                   {health.totalExpectedPoaTempKwh.toFixed(1)} kWh ={" "}
                   {health.strings.map((s, idx) => (
@@ -495,23 +558,7 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
                 <th>STRING</th>
                 <th>DIR</th>
                 <th className="is-num">CAP.</th>
-                <th className="is-num">
-                  <span className="pv-health-th-inline">
-                    <span>MEAS</span>
-                    <TermHelpButton
-                      term="MEAS"
-                      activeTerm={activeHelpTerm}
-                      onSelect={toggleHelpTerm}
-                    />
-                    <span className="pv-health-th-slash">/</span>
-                    <span>EXP</span>
-                    <TermHelpButton
-                      term="EXP"
-                      activeTerm={activeHelpTerm}
-                      onSelect={toggleHelpTerm}
-                    />
-                  </span>
-                </th>
+                <th className="is-num">MEAS / EXP</th>
                 <th className="is-num">
                   <span className="pv-health-th-inline">
                     <span>YIELD</span>
@@ -569,9 +616,13 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
 
         <div className="sim-summary-card pv-health-pair-card">
           <div className="pv-health-pair-head">
-            <div>
-              <div className="pv-health-pair-title">WEST MATCHED-PLANE</div>
-              <div className="pv-health-pair-sub">PV1 vs PV3 · Same 30.54° Slope</div>
+            <div className="pv-health-pair-title-wrap">
+              <span className="pv-health-pair-title">WEST MATCHED-PLANE</span>
+              <TermHelpButton
+                term="WEST_MATCHED"
+                activeTerm={activeHelpTerm}
+                onSelect={toggleHelpTerm}
+              />
             </div>
             <span className={`pv-health-mini-pill ${pairMeta.className}`}>
               {pairMeta.label}
@@ -799,32 +850,6 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
   );
 }
 
-function PvHealthGuideView() {
-  return (
-    <div className="pv-guide-stack">
-      <div className="sim-summary-card pv-guide-card">
-        <div className="pv-guide-head">
-          <span className="pv-guide-title">診断の目的と対象データ</span>
-        </div>
-        <ul className="pv-guide-bullets">
-          <li>気象データと系統の実測値を突合し、パネルの不具合・汚れ・影の影響等を早期に検知</li>
-          <li>900分以上の実測完了日のみ評価対象、推計補完日や当日は除外</li>
-          <li>
-            <code className="pv-inline-code">PR%</code> は 68%以上で
-            <span className="pv-guide-tone is-green">緑（正常）</span>、55〜68%未満で
-            <span className="pv-guide-tone is-yellow">黄（注意）</span>、55%未満で
-            <span className="pv-guide-tone is-red">赤（要確認）</span>
-            を表示（全系統共通）
-          </li>
-          <li>
-            同じ西面・30.54°勾配同士（PV1・PV3）の比発電量比（kWh/kWp比）による気象誤差を相殺した異常監視（85〜115%で正常）
-          </li>
-        </ul>
-      </div>
-    </div>
-  );
-}
-
 function WarrantyGuideView({ data }: { data: PvHealthPayload | null }) {
   const health = data ?? buildFallbackHealthPayload();
   const statusShort =
@@ -948,10 +973,6 @@ function mountCachedRoot(elementId: string, node: React.ReactElement): void {
 
 export function mountOrUpdatePvHealthView(data: PvHealthPayload | null): void {
   mountCachedRoot("pv-health-root", <PvHealthView data={data} />);
-}
-
-export function mountOrUpdatePvHealthGuideView(_data: PvHealthPayload | null): void {
-  mountCachedRoot("pv-health-guide-root", <PvHealthGuideView />);
 }
 
 export function mountOrUpdateWarrantyCurveView(data: PvHealthPayload | null): void {

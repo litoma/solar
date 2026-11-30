@@ -1,7 +1,6 @@
 import { mountOrUpdatePaybackChart, type PaybackData } from "./PaybackChart";
 import { mountOrUpdatePvCharts, type PvMonthlyRecord } from "./PvCharts";
 import {
-  mountOrUpdatePvHealthGuideView,
   mountOrUpdatePvHealthView,
   mountOrUpdateWarrantyCurveView,
   mountOrUpdateWarrantyGuideView,
@@ -492,7 +491,6 @@ function renderPvGenerationForYear(year: number): void {
 
 function renderPvHealthSections(pvHealth: PvHealthPayload | null): void {
   mountOrUpdatePvHealthView(pvHealth);
-  mountOrUpdatePvHealthGuideView(pvHealth);
   mountOrUpdateWarrantyCurveView(pvHealth);
   mountOrUpdateWarrantyGuideView(pvHealth);
 }

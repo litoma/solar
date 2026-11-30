@@ -471,7 +471,7 @@ export function computeDailyExpectedFromHourly(
   return out;
 }
 
-function classifyStringStatus(
+export function classifyStringStatus(
   prPct: number | null,
   validDays: number,
 ): HealthStatus {

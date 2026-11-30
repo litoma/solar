@@ -632,7 +632,7 @@
                     <td class="col-model">
                       <span class="pv-model-pill">310</span>
                     </td>
-                    <td class="col-qty">4<span class="pv-spec-qty-dir">(W4)</span></td>
+                    <td class="col-qty">4 <span class="pv-spec-qty-dir">WEST</span></td>
                     <td class="col-unit col-per-panel is-num">0.310<span class="pv-spec-unit">kW</span></td>
                     <td class="col-output is-num">
                       <span class="pv-spec-kw">1.240<span class="pv-spec-unit">kW</span></span>
@@ -649,7 +649,7 @@
                     <td class="col-model">
                       <span class="pv-model-pill">350</span>
                     </td>
-                    <td class="col-qty">2<span class="pv-spec-qty-dir">(E2)</span></td>
+                    <td class="col-qty">2 <span class="pv-spec-qty-dir">EAST</span></td>
                     <td class="col-unit col-per-panel is-num">0.350<span class="pv-spec-unit">kW</span></td>
                     <td class="col-output is-num">
                       <span class="pv-spec-kw">0.700<span class="pv-spec-unit">kW</span></span>
@@ -666,7 +666,7 @@
                     <td class="col-model">
                       <span class="pv-model-pill">445</span>
                     </td>
-                    <td class="col-qty">3<span class="pv-spec-qty-dir">(N3)</span></td>
+                    <td class="col-qty">3 <span class="pv-spec-qty-dir">NORTH</span></td>
                     <td class="col-unit col-per-panel is-num">0.445<span class="pv-spec-unit">kW</span></td>
                     <td class="col-output is-num">
                       <span class="pv-spec-kw">1.335<span class="pv-spec-unit">kW</span></span>
@@ -683,7 +683,10 @@
                     <td class="col-model">
                       <span class="pv-model-pill">465</span>
                     </td>
-                    <td class="col-qty">6<span class="pv-spec-qty-dir">(W4+E2)</span></td>
+                    <td class="col-qty">
+                      <span class="pv-qty-line">4 <span class="pv-spec-qty-dir">WEST</span></span>
+                      <span class="pv-qty-line">2 <span class="pv-spec-qty-dir">EAST</span></span>
+                    </td>
                     <td class="col-unit col-per-panel is-num">0.465<span class="pv-spec-unit">kW</span></td>
                     <td class="col-output is-num">
                       <span class="pv-spec-kw">2.790<span class="pv-spec-unit">kW</span></span>
@@ -715,10 +718,6 @@
           <div class="pv-page pv-health-page">
             <div id="pv-health-root"></div>
           </div>
-
-          <div class="pv-page pv-guide-page">
-            <div id="pv-health-guide-root"></div>
-          </div>
         </div>
 
         <div class="pv-dots" id="pv-dots" role="tablist" aria-label="PV Strings pages">
@@ -728,8 +727,6 @@
             data-page="1"></button>
           <button type="button" role="tab" aria-selected="false" aria-label="ページ 3" class="pv-dot"
             data-page="2"></button>
-          <button type="button" role="tab" aria-selected="false" aria-label="ページ 4" class="pv-dot"
-            data-page="3"></button>
         </div>
       </div>
     </section>
