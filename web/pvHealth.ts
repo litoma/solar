@@ -170,7 +170,6 @@ export interface PvHealthPayload {
   daysInCurrentYear: number;
   totalDaysInCurrentYear: number;
   guaranteeFloorPct: number;
-  overallStatus: HealthStatus;
   arrayRatedKw: number;
   arrayPrPct: number | null;
   arrayRetentionPct: number | null;
@@ -473,17 +472,10 @@ export function computeDailyExpectedFromHourly(
 }
 
 function classifyStringStatus(
-  direction: "WEST" | "EAST" | "NORTH",
   prPct: number | null,
   validDays: number,
 ): HealthStatus {
   if (validDays < 3 || prPct === null) return "COLLECTING";
-  if (direction === "NORTH") {
-    // 北面5.9寸屋根は冬季の直達日射が極めて小さく天空散乱主体・周辺建物影響を受けやすいため閾値を緩和
-    if (prPct >= 50) return "HEALTHY";
-    if (prPct >= 38) return "WATCH";
-    return "CHECK";
-  }
   if (prPct >= 68) return "HEALTHY";
   if (prPct >= 55) return "WATCH";
   return "CHECK";
@@ -639,7 +631,7 @@ export function evaluatePvHealth(params: {
       prPct: pr,
       bosAdjustedPct: bosAdj,
       baselineDeltaPct: null,
-      status: classifyStringStatus(spec.direction, pr, measuredValidDays),
+      status: classifyStringStatus(pr, measuredValidDays),
     };
   });
 
@@ -658,7 +650,7 @@ export function evaluatePvHealth(params: {
   const relValid = relRows.length >= 3 && relPv3Sum > 0.5;
   const ratioPct = relValid ? round1((pv1SpecYield / pv3SpecYield) * 100) : null;
   const pv1VsPv3: PvRelativePairHealth = {
-    pairLabel: "PV1 vs PV3 (WEST 30.5°)",
+    pairLabel: "PV1 vs PV3 (WEST 30.54°)",
     pv1SpecificYield: pv1SpecYield,
     pv3SpecificYield: pv3SpecYield,
     ratioPct,
@@ -695,7 +687,6 @@ export function evaluatePvHealth(params: {
   );
 
   const warrantyCurve: WarrantyYearPoint[] = [];
-  let hasFloorBreach = false;
   for (let yr = 1; yr <= OUTPUT_WARRANTY_YEARS; yr++) {
     const span = getWarrantyYearSpan(yr);
     const floorPct = getWarrantyFloorPct(yr);
@@ -719,7 +710,6 @@ export function evaluatePvHealth(params: {
       ((yr >= 2 && hasCalibratedYear1Baseline && (yb?.days ?? 0) >= 30) ||
         (yr === 1 && (yb?.days ?? 0) >= 120 && retPct < floorPct - 8));
     const belowFloor = Boolean(canJudgeFloorBreach && retPct !== null && retPct < floorPct - 2.0);
-    if (belowFloor) hasFloorBreach = true;
 
     warrantyCurve.push({
       year: yr,
@@ -732,22 +722,6 @@ export function evaluatePvHealth(params: {
       isCurrentYear: yr === currentYear,
       belowFloor,
     });
-  }
-
-  let overallStatus: HealthStatus = "HEALTHY";
-  if (measuredValidDays < 3) {
-    overallStatus = "COLLECTING";
-  } else if (
-    hasFloorBreach ||
-    strings.some((s) => s.status === "CHECK") ||
-    pv1VsPv3.status === "CHECK"
-  ) {
-    overallStatus = "CHECK";
-  } else if (
-    strings.some((s) => s.status === "WATCH") ||
-    pv1VsPv3.status === "WATCH"
-  ) {
-    overallStatus = "WATCH";
   }
 
   let calibrationNote: string;
@@ -768,7 +742,6 @@ export function evaluatePvHealth(params: {
     daysInCurrentYear: daysInYearElapsed,
     totalDaysInCurrentYear: currentSpan.totalDays,
     guaranteeFloorPct: getWarrantyFloorPct(currentYear),
-    overallStatus,
     arrayRatedKw: ARRAY_RATED_KW,
     arrayPrPct,
     arrayRetentionPct,

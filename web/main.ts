@@ -920,13 +920,12 @@ function renderDashboard(data: DashboardResponse): void {
 
   el("sun-rise-label").textContent = data.sun.sunrise;
   el("sun-set-label").textContent = data.sun.sunset;
-  const { minSocPct: initMinSocPct } = renderBatteryRangeAndReserve(
+  renderBatteryRangeAndReserve(
     cfg.batteryCapacityKwh,
     data.latest?.mode,
     cfg.batteryReservePctByMode,
   );
-  const initBattBar = el("val-batt-bar");
-  initBattBar.style.left = `${initMinSocPct}%`;
+  el("val-batt-bar").style.left = "0%";
 
   const statusPill = el("ef-status-pill");
   const statusText = el("ef-status-text");
@@ -1195,10 +1194,16 @@ function renderDashboard(data: DashboardResponse): void {
   el("val-batt-soc").innerHTML =
     `${soc}% (${storedKwh.toFixed(1)}<span class="ef-kwh-unit">kWh</span>)`;
   const battBar = el("val-batt-bar");
-  battBar.style.left = `${minSocPct}%`;
-  battBar.style.width = `${Math.max(0, soc - minSocPct)}%`;
+  const battSpan = Math.max(1, 100 - minSocPct);
+  const battBarPct =
+    minSocPct >= 100
+      ? soc >= 100
+        ? 100
+        : 0
+      : Math.min(100, Math.max(0, ((soc - minSocPct) / battSpan) * 100));
+  battBar.style.left = "0%";
+  battBar.style.width = `${battBarPct.toFixed(1)}%`;
   battBar.classList.toggle("is-full", soc >= 100);
-  battBar.classList.toggle("is-from-zero", minSocPct <= 0);
 
   // 推定残り時間 EST (実質放電可能残量 (storedKwh - minKwh) ÷ 使用電力)
   const usableKwh = Math.max(0, storedKwh - minKwh);

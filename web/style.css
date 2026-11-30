@@ -981,14 +981,10 @@ body {
   z-index: 0;
   background: linear-gradient(90deg, #7e72a8 0%, #9b8ec7 100%);
   border-radius: 0;
-  transition: left 0.4s ease, width 0.4s ease;
+  transition: width 0.4s ease;
 }
 
 .ef-batt-bar-fill.is-full {
-  border-radius: 0 999px 999px 0;
-}
-
-.ef-batt-bar-fill.is-full.is-from-zero {
   border-radius: 999px;
 }
 
@@ -1281,6 +1277,17 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   display: flex;
   flex-direction: column;
   gap: 7px;
+}
+
+.pv-guide-bullets {
+  list-style: disc;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  color: #b4b8c6;
+  line-height: 1.5;
 }
 
 .pv-guide-kv {
@@ -1728,11 +1735,22 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   font-size: 11px;
 }
 
-.pv-health-str-dir {
-  font-size: 9.5px;
-  font-weight: 400;
-  color: #8f94a2;
-  margin-left: 5px;
+.pv-spec-table th.is-center,
+.pv-spec-table td.is-center {
+  text-align: center;
+}
+
+.pv-health-str-label {
+  font-weight: 700;
+}
+
+.pv-health-dir-col {
+  font-size: 10px;
+  color: #9da1ae;
+}
+
+.pv-health-yield-unit {
+  margin-left: 3px;
 }
 
 .pv-health-pr-cell {
@@ -3379,6 +3397,16 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
     padding: 7px 5px;
   }
 
+  .pv-specs-table thead th:nth-child(2),
+  .pv-specs-table tbody td.col-qty {
+    text-align: center;
+  }
+
+  .pv-specs-table thead th:nth-child(4),
+  .pv-specs-table tbody td.col-output {
+    text-align: center;
+  }
+
   .pv-spec-table tbody tr.pv-spec-total-row td {
     padding-top: 7px;
     padding-bottom: 7px;
@@ -3457,16 +3485,20 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 
   .pv-health-table thead th,
   .pv-health-table tbody td {
-    font-size: 9.5px;
-    padding-left: 6px;
-    padding-right: 6px;
+    font-size: 9px;
+    padding-left: 4px;
+    padding-right: 4px;
   }
 
-  .pv-health-str-dir {
+  .pv-health-dir-col {
+    font-size: 8.5px;
+  }
+
+  .pv-health-yield-unit {
     display: block;
     margin-left: 0;
     margin-top: 1px;
-    font-size: 8.5px;
+    font-size: 7.5px;
   }
 
   .pv-charts-page {
@@ -3507,7 +3539,8 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 
   .pv-guide-lead,
   .pv-guide-val,
-  .pv-guide-subbox-text {
+  .pv-guide-subbox-text,
+  .pv-guide-bullets {
     font-size: 12px;
     line-height: 1.44;
   }

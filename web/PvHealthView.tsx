@@ -92,7 +92,6 @@ function buildFallbackHealthPayload(): PvHealthPayload {
     daysInCurrentYear: 1,
     totalDaysInCurrentYear: 365,
     guaranteeFloorPct: getWarrantyFloorPct(1),
-    overallStatus: "COLLECTING",
     arrayRatedKw: 6.065,
     arrayPrPct: null,
     arrayRetentionPct: null,
@@ -104,7 +103,7 @@ function buildFallbackHealthPayload(): PvHealthPayload {
     totalGhiKwhM2: 0,
     latestDataDate: null,
     pv1VsPv3: {
-      pairLabel: "PV1 vs PV3 (WEST 30.5°)",
+      pairLabel: "PV1 vs PV3 (WEST 30.54°)",
       pv1SpecificYield: 0,
       pv3SpecificYield: 0,
       ratioPct: null,
@@ -172,7 +171,6 @@ function prToneClass(status: HealthStatus): string {
 
 function PvHealthView({ data }: { data: PvHealthPayload | null }) {
   const health = data ?? buildFallbackHealthPayload();
-  const overallMeta = STATUS_META[health.overallStatus];
   const pairMeta = STATUS_META[health.pv1VsPv3.status];
 
   const prBarPct = Math.min(100, Math.max(0, health.arrayPrPct ?? 0));
@@ -186,19 +184,15 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
 
   return (
     <div className="pv-health-wrap">
-      {/* 上段: POA+TEMP PR サマリーカード (添付2スタイル) */}
+      {/* 上段: POA+TEMP PR サマリーカード (総合判定バッジなし) */}
       <div className="sim-summary-card pv-health-summary-card">
         <div className="pv-health-top-row">
           <div className="pv-health-card-kicker">POA+TEMP PR</div>
-          <span className={`pv-health-badge ${overallMeta.className}`}>
-            <span className="pv-health-badge-dot" />
-            {overallMeta.label}
-          </span>
         </div>
 
         <div className="pv-health-term-box">
           <div className="pv-health-term-main">
-            <span className={`pv-health-year-num ${overallMeta.className}`}>
+            <span className="pv-health-year-num">
               {formatPct(health.arrayPrPct)}
             </span>
             <span className="pv-health-year-denom">/ 100%</span>
@@ -229,17 +223,19 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
         </div>
       </div>
 
-      {/* 中段: 1段目 = PV1-4 ストリング別診断表, 2段目 = PV1 vs PV3 WEST同一面相対比較 */}
+      {/* 中段: 1段目 = PV1-4 ストリング別診断表 (方位・kW個別列 / STATUS中央), 2段目 = PV1 vs PV3 WEST比較 */}
       <div className="pv-health-mid-grid">
         <div className="pv-spec-table-card pv-health-table-card">
           <table className="pv-spec-table pv-health-table">
             <thead>
               <tr>
                 <th>STRING</th>
+                <th>DIR</th>
+                <th className="is-num">CAP.</th>
                 <th className="is-num">MEAS / POA</th>
                 <th className="is-num">YIELD</th>
                 <th className="is-num">PR%</th>
-                <th className="is-num">STATUS</th>
+                <th className="is-center">STATUS</th>
               </tr>
             </thead>
             <tbody>
@@ -248,30 +244,28 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
                 const sMeta = STATUS_META[s.status];
                 return (
                   <tr key={s.key}>
-                    <td>
-                      <span className="pv-spec-name">
-                        <span
-                          className="pv-dot-color"
-                          style={{ backgroundColor: color }}
-                        />
+                    <td className="pv-health-str-col">
+                      <span className="pv-health-str-label" style={{ color }}>
                         {s.label}
-                        <span className="pv-health-str-dir">
-                          {s.direction} · {s.ratedKw.toFixed(2)}kW
-                        </span>
                       </span>
+                    </td>
+                    <td className="pv-health-dir-col">{s.direction}</td>
+                    <td className="is-num">
+                      {s.ratedKw.toFixed(3)}
+                      <span className="pv-spec-unit">kW</span>
                     </td>
                     <td className="is-num">
                       {s.actualKwh.toFixed(1)}
-                      <span className="pv-spec-unit"> / {s.expectedPoaTempKwh.toFixed(1)}</span>
+                      <span className="pv-spec-unit">/{s.expectedPoaTempKwh.toFixed(1)}</span>
                     </td>
                     <td className="is-num">
                       {s.specificYieldKwhPerKwp.toFixed(1)}
-                      <span className="pv-spec-unit"> kWh/kW</span>
+                      <span className="pv-spec-unit pv-health-yield-unit">kWh/kWp</span>
                     </td>
                     <td className={`is-num pv-health-pr-cell ${prToneClass(s.status)}`}>
                       {formatPct(s.prPct)}
                     </td>
-                    <td className="is-num">
+                    <td className="is-center">
                       <span className={`pv-health-mini-pill ${sMeta.className}`}>
                         {sMeta.shortLabel}
                       </span>
@@ -287,7 +281,7 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
           <div className="pv-health-pair-head">
             <div>
               <div className="pv-health-pair-title">WEST MATCHED-PLANE</div>
-              <div className="pv-health-pair-sub">PV1 vs PV3 · Same 30.5° Slope</div>
+              <div className="pv-health-pair-sub">PV1 vs PV3 · Same 30.54° Slope</div>
             </div>
             <span className={`pv-health-mini-pill ${pairMeta.className}`}>
               {pairMeta.label}
@@ -330,13 +324,13 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
             <div className="pv-health-pair-stat">
               <span className="pv-health-pair-key">PV1 (1.705kW)</span>
               <span className="pv-health-pair-num">
-                {health.pv1VsPv3.pv1SpecificYield.toFixed(1)} kWh/kW
+                {health.pv1VsPv3.pv1SpecificYield.toFixed(1)} kWh/kWp
               </span>
             </div>
             <div className="pv-health-pair-stat">
               <span className="pv-health-pair-key">PV3 (1.395kW)</span>
               <span className="pv-health-pair-num">
-                {health.pv1VsPv3.pv3SpecificYield.toFixed(1)} kWh/kW
+                {health.pv1VsPv3.pv3SpecificYield.toFixed(1)} kWh/kWp
               </span>
             </div>
           </div>
@@ -509,59 +503,52 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
   );
 }
 
-function PvHealthGuideView({ data }: { data: PvHealthPayload | null }) {
-  const health = data ?? buildFallbackHealthPayload();
-  const overallMeta = STATUS_META[health.overallStatus];
-
+function PvHealthGuideView() {
   return (
     <div className="pv-guide-stack">
       <div className="sim-summary-card pv-guide-card">
         <div className="pv-guide-head">
-          <span className="pv-guide-title">1. 診断の目的と対象データ</span>
-          <span className={`pv-health-mini-pill ${overallMeta.className}`}>
-            {overallMeta.label} · 有効 {health.measuredValidDays}日
-          </span>
+          <span className="pv-guide-title">診断の目的と対象データ</span>
         </div>
-        <p className="pv-guide-lead">
-          気象データ（Open-Meteo）と系統ごとの実測値を毎日突き合わせ、パネルの不具合・汚れ・影の影響を早期に検知します。
-        </p>
-        <div className="pv-guide-kv-list">
-          <div className="pv-guide-kv">
-            <span className="pv-guide-key">対象データ</span>
-            <span className="pv-guide-val">
-              1日の記録が揃った実測完了日（900分以上）のみ評価し、推計補完日や当日は除外します（3日未満は WAIT）。
-            </span>
-          </div>
-          <div className="pv-guide-kv">
-            <span className="pv-guide-key">総合判定</span>
-            <span className="pv-guide-val">
-              全ストリングの PR% と西面比較（PV1 vs PV3）のすべてで WATCH / CHECK がゼロのとき HEALTHY になります。
-            </span>
-          </div>
-        </div>
+        <ul className="pv-guide-bullets">
+          <li>気象データと系統の実測値を突合し、パネルの不具合・汚れ・影の影響等を早期に検知</li>
+          <li>900分以上の実測完了日のみ評価対象、推計補完日や当日は除外（3日未満は WAIT）</li>
+        </ul>
       </div>
 
       <div className="sim-summary-card pv-guide-card">
         <div className="pv-guide-head">
-          <span className="pv-guide-title">2. 指標・診断表の用語</span>
+          <span className="pv-guide-title">指標・診断表の用語</span>
         </div>
         <div className="pv-guide-kv-list">
           <div className="pv-guide-kv">
+            <span className="pv-guide-key">POA</span>
+            <span className="pv-guide-val">
+              Plane of Array（パネル面内日射量）の略。屋根勾配（30.54°）と各方位（東・西・北）を考慮した傾斜面への入射日射量
+            </span>
+          </div>
+          <div className="pv-guide-kv">
+            <span className="pv-guide-key">PR</span>
+            <span className="pv-guide-val">
+              Performance Ratio（発電効率比）の略。理論上の期待発電量に対する実測発電量の割合（実測 ÷ 期待 × 100）
+            </span>
+          </div>
+          <div className="pv-guide-kv">
             <span className="pv-guide-key">POA+TEMP PR</span>
             <span className="pv-guide-val">
-              屋根勾配（30.54°）・各方位の面内日射（Hay-Davies・入射角補正）とセル温度（-0.29%/°C）から算出した理論期待量に対する達成率です。
+              Temperature-Corrected PR（温度補正後PR）。面内日射（POA）に外気温と温度係数（-0.29%/°C）の発熱補正を加えた期待値との比率
             </span>
           </div>
           <div className="pv-guide-kv">
             <span className="pv-guide-key">MEAS / POA</span>
             <span className="pv-guide-val">
-              対象期間の合計「実測発電量 / 面内期待発電量 (kWh)」を示します。
+              対象期間の実測発電量合計と温度補正済みPOA期待発電量合計の対比（kWh）
             </span>
           </div>
           <div className="pv-guide-kv">
             <span className="pv-guide-key">YIELD</span>
             <span className="pv-guide-val">
-              設置容量 1kW あたりの累計発電効率（kWh/kWp）で、異なる容量の系統同士を比較しやすくしています。
+              設置容量 1kWp あたりの累計比発電量（kWh/kWp）
             </span>
           </div>
         </div>
@@ -569,25 +556,19 @@ function PvHealthGuideView({ data }: { data: PvHealthPayload | null }) {
 
       <div className="sim-summary-card pv-guide-card">
         <div className="pv-guide-head">
-          <span className="pv-guide-title">3. STATUS: OK と西面比較の基準</span>
+          <span className="pv-guide-title">STATUS と西面比較の基準</span>
         </div>
         <div className="pv-guide-kv-list">
           <div className="pv-guide-kv">
-            <span className="pv-guide-key">東・西面 (PV1〜3)</span>
+            <span className="pv-guide-key">PR 判定 (PV1〜4)</span>
             <span className="pv-guide-val">
-              PR 68%以上 で OK（55〜68% WATCH / 55%未満 CHECK）。
-            </span>
-          </div>
-          <div className="pv-guide-kv">
-            <span className="pv-guide-key">北面 (PV4)</span>
-            <span className="pv-guide-val">
-              冬は直達光が乏しく周囲遮蔽の影響も大きいため、PR 50%以上 で OK（38〜50% WATCH / 38%未満 CHECK）。
+              68%以上で OK、55〜68%未満で WATCH、55%未満で CHECK（全系統共通）
             </span>
           </div>
           <div className="pv-guide-kv">
             <span className="pv-guide-key">PV1 vs PV3</span>
             <span className="pv-guide-val">
-              同じ西面・30.54°勾配同士で 1kWあたりの発電量を比較し、気象誤差を相殺。85%〜115% で正常です。
+              同じ西面・30.54°勾配同士の比発電量比（kWh/kWp比）による気象誤差を相殺した異常監視（85〜115%で正常）
             </span>
           </div>
         </div>
@@ -600,16 +581,16 @@ function WarrantyGuideView({ data }: { data: PvHealthPayload | null }) {
   const health = data ?? buildFallbackHealthPayload();
   const statusShort =
     health.measuredValidDays < 3
-      ? `実測データを収集中（${health.measuredValidDays}/3日以上）。`
+      ? `実測データ収集中（${health.measuredValidDays}/3日以上）`
       : health.measuredValidDays < 60
-        ? `1年目計測中（有効 ${health.measuredValidDays}日）。冬場は影で低めに出やすいため120日未満の下振れでは異常判定しません。`
-        : `有効実測 ${health.measuredValidDays}日分の年度累計（日射量加重平均）を更新中。`;
+        ? `1年目基準値計測中（有効 ${health.measuredValidDays}日、冬場の影考慮により120日未満では異常判定なし）`
+        : `有効実測 ${health.measuredValidDays}日分の年度累計（日射量加重平均）を更新中`;
 
   return (
     <div className="pv-guide-stack">
       <div className="sim-summary-card pv-guide-card">
         <div className="pv-guide-head">
-          <span className="pv-guide-title">1. 目的と 2ページ目指標の見方</span>
+          <span className="pv-guide-title">目的と 2ページ目指標の見方</span>
           <div className="pv-guide-pills">
             <span className="pv-guide-pill">YEAR {health.currentYear}/30</span>
             <span className="pv-guide-pill is-yellow">
@@ -621,7 +602,7 @@ function WarrantyGuideView({ data }: { data: PvHealthPayload | null }) {
           </div>
         </div>
         <p className="pv-guide-lead">
-          30年出力保証ラインに対する余裕度と、メーカー試算に対する発電ペースを確認します。
+          30年出力保証ラインに対する余裕度とメーカー試算比の把握
         </p>
         <div className="pv-guide-legend-rows">
           <div className="pv-guide-legend-row">
@@ -639,7 +620,7 @@ function WarrantyGuideView({ data }: { data: PvHealthPayload | null }) {
               STC EST. RETENTION
             </span>
             <span className="pv-guide-val">
-              年度累計の実測ベース推定維持率（保証下限を大きく下回ると赤点表示）
+              年度累計の実測ベース推定維持率（保証下限の大幅下回り時は赤点表示）
             </span>
           </div>
           <div className="pv-guide-legend-row">
@@ -659,7 +640,7 @@ function WarrantyGuideView({ data }: { data: PvHealthPayload | null }) {
 
       <div className="sim-summary-card pv-guide-card">
         <div className="pv-guide-head">
-          <span className="pv-guide-title">2. 推定維持率の計算方法と理由</span>
+          <span className="pv-guide-title">推定維持率の計算方法と理由</span>
         </div>
         <div className="pv-guide-split-grid">
           <div className="pv-guide-subbox">
@@ -668,7 +649,7 @@ function WarrantyGuideView({ data }: { data: PvHealthPayload | null }) {
               <span className="pv-guide-formula">PR% ÷ 0.945</span>
             </div>
             <p className="pv-guide-subbox-text">
-              前年比較ができないため非パネル損失（5.5%）を割り戻して算出。周囲の影もそのまま数値に含まれます。
+              前年比較不可のため直流損失（5.5%）の割り戻し算出（周囲の影を含む暫定値）
             </p>
           </div>
           <div className="pv-guide-subbox">
@@ -677,7 +658,7 @@ function WarrantyGuideView({ data }: { data: PvHealthPayload | null }) {
               <span className="pv-guide-formula">(当年÷1年目 PR) × 99.5%</span>
             </div>
             <p className="pv-guide-subbox-text">
-              1年目（60日+蓄積後）を分母に切り替え、建物や山の影の固定差を相殺して経年劣化だけを比較します。
+              1年目（60日以上蓄積後）基準化による建物・山の影の固定差相殺と経年劣化抽出
             </p>
           </div>
         </div>
@@ -685,7 +666,7 @@ function WarrantyGuideView({ data }: { data: PvHealthPayload | null }) {
 
       <div className="sim-summary-card pv-guide-card">
         <div className="pv-guide-head">
-          <span className="pv-guide-title">3. 更新タイミングと注意事項</span>
+          <span className="pv-guide-title">更新タイミングと注意事項</span>
         </div>
         <div className="pv-guide-kv-list is-inline-mobile">
           <div className="pv-guide-kv">
@@ -695,7 +676,7 @@ function WarrantyGuideView({ data }: { data: PvHealthPayload | null }) {
           <div className="pv-guide-kv">
             <span className="pv-guide-key">試験基準</span>
             <span className="pv-guide-val">
-              本値は気象モデルによる参考値です。公式保証判定は IEC 61215 / JIS C 61215（STC）試験に基づきます。
+              気象モデルに基づく参考値（公式保証判定は IEC 61215 / JIS C 61215 準拠の STC 試験）
             </span>
           </div>
         </div>
@@ -721,8 +702,8 @@ export function mountOrUpdatePvHealthView(data: PvHealthPayload | null): void {
   mountCachedRoot("pv-health-root", <PvHealthView data={data} />);
 }
 
-export function mountOrUpdatePvHealthGuideView(data: PvHealthPayload | null): void {
-  mountCachedRoot("pv-health-guide-root", <PvHealthGuideView data={data} />);
+export function mountOrUpdatePvHealthGuideView(_data: PvHealthPayload | null): void {
+  mountCachedRoot("pv-health-guide-root", <PvHealthGuideView />);
 }
 
 export function mountOrUpdateWarrantyCurveView(data: PvHealthPayload | null): void {
