@@ -215,6 +215,48 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
               style={{ width: `${prBarPct.toFixed(1)}%` }}
             />
           </div>
+          {health.measuredValidDays > 0 && (
+            <div className="pv-health-basis">
+              <div className="pv-health-basis-row">
+                <span className="pv-health-basis-tag">MEAS</span>
+                <span className="pv-health-basis-eq">
+                  {health.totalMeasuredKwh.toFixed(1)} kWh ={" "}
+                  {health.strings.map((s, idx) => (
+                    <React.Fragment key={s.key}>
+                      {idx > 0 && <span className="pv-health-basis-op"> + </span>}
+                      <span
+                        className="pv-health-basis-str"
+                        style={{ color: PV_COLOR_MAP.get(s.key) ?? "#d6d9e4" }}
+                        title={`${s.label} (${s.direction})`}
+                      >
+                        {s.actualKwh.toFixed(1)}
+                      </span>
+                    </React.Fragment>
+                  ))}{" "}
+                  <span className="pv-health-basis-note">kWh（PV1〜4 実測合計）</span>
+                </span>
+              </div>
+              <div className="pv-health-basis-row">
+                <span className="pv-health-basis-tag is-exp">EXP</span>
+                <span className="pv-health-basis-eq">
+                  {health.totalExpectedPoaTempKwh.toFixed(1)} kWh ={" "}
+                  {health.strings.map((s, idx) => (
+                    <React.Fragment key={s.key}>
+                      {idx > 0 && <span className="pv-health-basis-op"> + </span>}
+                      <span
+                        className="pv-health-basis-str"
+                        style={{ color: PV_COLOR_MAP.get(s.key) ?? "#d6d9e4" }}
+                        title={`${s.label} (${s.direction} ${s.ratedKw.toFixed(3)}kW)`}
+                      >
+                        {s.expectedPoaTempKwh.toFixed(1)}
+                      </span>
+                    </React.Fragment>
+                  ))}{" "}
+                  <span className="pv-health-basis-note">kWh（Σ 系統kW×方位別POA×温度補正）</span>
+                </span>
+              </div>
+            </div>
+          )}
           <div className="pv-health-term-sub">
             {health.measuredValidDays > 0
               ? `${health.measuredValidDays} valid days · Hay-Davies POA + Ross Temp (${health.tempCoeffPctPerC}%/°C)`
@@ -520,33 +562,39 @@ function PvHealthGuideView() {
         <div className="pv-guide-head">
           <span className="pv-guide-title">指標・診断表の用語</span>
         </div>
-        <div className="pv-guide-kv-list">
+        <div className="pv-guide-kv-list is-inline-terms">
           <div className="pv-guide-kv">
-            <span className="pv-guide-key">POA</span>
+            <span className="pv-guide-key is-yellow">POA</span>
             <span className="pv-guide-val">
-              Plane of Array（パネル面内日射量）の略。屋根勾配（30.54°）と各方位（東・西・北）を考慮した傾斜面への入射日射量
+              パネル面内日射量（Plane of Array）。屋根勾配と各方位を考慮した傾斜面への入射日射量
             </span>
           </div>
           <div className="pv-guide-kv">
-            <span className="pv-guide-key">PR</span>
+            <span className="pv-guide-key is-yellow">PR</span>
             <span className="pv-guide-val">
-              Performance Ratio（発電効率比）の略。理論上の期待発電量に対する実測発電量の割合（実測 ÷ 期待 × 100）
+              発電効率比（Performance Ratio）。理論上の期待発電量に対する実測発電量の割合
             </span>
           </div>
           <div className="pv-guide-kv">
-            <span className="pv-guide-key">POA+TEMP PR</span>
+            <span className="pv-guide-key is-yellow">POA+TEMP PR</span>
             <span className="pv-guide-val">
-              Temperature-Corrected PR（温度補正後PR）。面内日射（POA）に外気温と温度係数（-0.29%/°C）の発熱補正を加えた期待値との比率
+              温度補正後PR。POAに外気温と温度係数（-0.29%/°C）の温度補正を加えた期待発電量（EXP）との比率
             </span>
           </div>
           <div className="pv-guide-kv">
-            <span className="pv-guide-key">MEAS / POA</span>
+            <span className="pv-guide-key is-yellow">EXP</span>
             <span className="pv-guide-val">
-              対象期間の実測発電量合計と温度補正済みPOA期待発電量合計の対比（kWh）
+              期待発電量（Expected Energy / IEC規格 E_exp 相当）。BOS損失や影を除いた温度補正済みPOAの理論基準値（理想基準=100%、プラス公差や低温条件で100%超の場合あり）
             </span>
           </div>
           <div className="pv-guide-kv">
-            <span className="pv-guide-key">YIELD</span>
+            <span className="pv-guide-key is-yellow">MEAS / POA</span>
+            <span className="pv-guide-val">
+              対象期間の実測発電量（MEAS: Measured Energy）合計と温度補正済みPOA期待発電量（EXP）合計の対比（kWh）
+            </span>
+          </div>
+          <div className="pv-guide-kv">
+            <span className="pv-guide-key is-yellow">YIELD</span>
             <span className="pv-guide-val">
               設置容量 1kWp あたりの累計比発電量（kWh/kWp）
             </span>
@@ -558,15 +606,15 @@ function PvHealthGuideView() {
         <div className="pv-guide-head">
           <span className="pv-guide-title">STATUS と西面比較の基準</span>
         </div>
-        <div className="pv-guide-kv-list">
+        <div className="pv-guide-kv-list is-inline-terms">
           <div className="pv-guide-kv">
-            <span className="pv-guide-key">PR 判定 (PV1〜4)</span>
+            <span className="pv-guide-key is-yellow">PR 判定</span>
             <span className="pv-guide-val">
               68%以上で OK、55〜68%未満で WATCH、55%未満で CHECK（全系統共通）
             </span>
           </div>
           <div className="pv-guide-kv">
-            <span className="pv-guide-key">PV1 vs PV3</span>
+            <span className="pv-guide-key is-yellow">PV1 vs PV3</span>
             <span className="pv-guide-val">
               同じ西面・30.54°勾配同士の比発電量比（kWh/kWp比）による気象誤差を相殺した異常監視（85〜115%で正常）
             </span>
