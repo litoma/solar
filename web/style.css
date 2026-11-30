@@ -1510,7 +1510,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 
 .pv-health-top-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
@@ -1523,11 +1523,26 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 }
 
 .pv-health-card-kicker {
+  display: inline-flex;
+  align-items: center;
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.08em;
   color: #e4e7f0;
+}
+
+.pv-health-valid-pill {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: #b8bcc9;
+  background-color: #1c1e24;
+  border: 1px solid #373a46;
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .pv-health-cert-line {
@@ -1680,8 +1695,15 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   gap: 7px;
   font-family: var(--font-mono);
   font-size: 10.5px;
-  line-height: 1.4;
+  line-height: 1.45;
   color: #c2c6d4;
+}
+
+.pv-health-basis-tag-wrap {
+  display: inline-flex;
+  align-items: center;
+  min-width: 54px;
+  flex-shrink: 0;
 }
 
 .pv-health-basis-tag {
@@ -1702,6 +1724,194 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   color: #fbdd84;
   background-color: rgba(251, 221, 132, 0.1);
   border-color: rgba(251, 221, 132, 0.28);
+}
+
+.pv-health-basis-poa {
+  display: inline-flex;
+  align-items: center;
+}
+
+.pv-health-th-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1px;
+  white-space: nowrap;
+}
+
+.pv-health-th-slash {
+  margin: 0 2px;
+  color: #6f7485;
+}
+
+.pv-health-help-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  margin-left: 4px;
+  border-radius: 50%;
+  border: 1px solid #4e5363;
+  background-color: #1c1e25;
+  color: #9ba0af;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  vertical-align: middle;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+  flex-shrink: 0;
+}
+
+.pv-health-help-btn:hover,
+.pv-health-help-btn.is-active {
+  color: #fbdd84;
+  border-color: rgba(251, 221, 132, 0.55);
+  background-color: rgba(251, 221, 132, 0.12);
+}
+
+.pv-health-table .pv-health-help-btn,
+.pv-health-basis .pv-health-help-btn {
+  width: 13px;
+  height: 13px;
+  font-size: 8.5px;
+  margin-left: 3px;
+}
+
+.pv-inline-code {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  font-weight: 600;
+  color: #eceff7;
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 5px;
+  padding: 0 5px;
+  margin: 0 2px;
+  line-height: 1.45;
+  vertical-align: baseline;
+}
+
+button.pv-inline-code {
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+button.pv-inline-code:hover {
+  color: #fbdd84;
+  border-color: rgba(251, 221, 132, 0.45);
+  background-color: rgba(251, 221, 132, 0.12);
+}
+
+.pv-guide-tone.is-green {
+  color: #4ade80;
+  font-weight: 600;
+}
+
+.pv-guide-tone.is-yellow {
+  color: #fbbf24;
+  font-weight: 600;
+}
+
+.pv-guide-tone.is-red {
+  color: #f87171;
+  font-weight: 600;
+}
+
+.pv-help-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background-color: rgba(10, 11, 15, 0.62);
+  backdrop-filter: blur(3px);
+}
+
+.pv-help-modal {
+  width: 100%;
+  max-width: 390px;
+  background-color: #202229;
+  border: 1px solid #404454;
+  border-radius: 14px;
+  padding: 14px 16px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pv-help-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pv-help-close-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid #393d4a;
+  background-color: #181a20;
+  color: #a6aab8;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.pv-help-close-btn:hover {
+  color: #f2f4f8;
+  border-color: #5c6175;
+}
+
+.pv-help-modal-body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #d0d4e0;
+}
+
+.pv-help-modal-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 8px;
+  border-top: 1px solid #30333f;
+}
+
+.pv-help-tab {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: #969ba9;
+  background-color: #181a20;
+  border: 1px solid #313440;
+  border-radius: 6px;
+  padding: 2px 7px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.pv-help-tab:hover {
+  color: #e4e7f0;
+  border-color: #4d5265;
+}
+
+.pv-help-tab.is-active {
+  color: #fbdd84;
+  border-color: rgba(251, 221, 132, 0.42);
+  background-color: rgba(251, 221, 132, 0.1);
 }
 
 .pv-health-basis-eq {
@@ -3568,6 +3778,23 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
     font-size: 9px;
     padding-left: 4px;
     padding-right: 4px;
+  }
+
+  .pv-health-table .pv-health-help-btn,
+  .pv-health-basis .pv-health-help-btn {
+    width: 11.5px;
+    height: 11.5px;
+    font-size: 7.8px;
+    margin-left: 2px;
+  }
+
+  .pv-health-basis-tag-wrap {
+    min-width: 48px;
+  }
+
+  .pv-health-valid-pill {
+    font-size: 9.5px;
+    padding: 1.5px 7px;
   }
 
   .pv-health-dir-col {

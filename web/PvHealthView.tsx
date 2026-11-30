@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import {
   Area,
@@ -29,29 +30,212 @@ const PV_COLOR_MAP = new Map<PvKey, string>(
 
 const STATUS_META: Record<
   HealthStatus,
-  { label: string; shortLabel: string; className: string }
+  { label: string; className: string }
 > = {
   HEALTHY: {
     label: "HEALTHY",
-    shortLabel: "OK",
     className: "is-healthy",
   },
   WATCH: {
     label: "WATCH",
-    shortLabel: "WATCH",
     className: "is-watch",
   },
   CHECK: {
     label: "CHECK",
-    shortLabel: "CHECK",
     className: "is-check",
   },
   COLLECTING: {
     label: "COLLECTING",
-    shortLabel: "WAIT",
     className: "is-collecting",
   },
 };
+
+type HelpTermKey = "POA" | "PR" | "POA_TEMP_PR" | "EXP" | "MEAS" | "YIELD";
+
+type HelpSegment = string | { code: string; target?: HelpTermKey };
+
+interface HelpTermEntry {
+  key: HelpTermKey;
+  title: string;
+  segments: HelpSegment[];
+}
+
+const PV_HELP_ORDER: readonly HelpTermKey[] = [
+  "POA",
+  "PR",
+  "POA_TEMP_PR",
+  "EXP",
+  "MEAS",
+  "YIELD",
+];
+
+const PV_HELP_TERMS: Record<HelpTermKey, HelpTermEntry> = {
+  POA: {
+    key: "POA",
+    title: "POA",
+    segments: [
+      "パネル面内日射量（Plane of Array）。屋根勾配と各方位を考慮した入射日射量",
+    ],
+  },
+  PR: {
+    key: "PR",
+    title: "PR",
+    segments: [
+      "発電効率比（Performance Ratio）。理論上の期待発電量に対する実測発電量の割合",
+    ],
+  },
+  POA_TEMP_PR: {
+    key: "POA_TEMP_PR",
+    title: "POA+TEMP PR",
+    segments: [
+      "温度補正後PR。",
+      { code: "POA", target: "POA" },
+      "に外気温と温度係数の温度補正を加えた",
+      { code: "EXP", target: "EXP" },
+      "との比率",
+    ],
+  },
+  EXP: {
+    key: "EXP",
+    title: "EXP",
+    segments: [
+      "期待発電量（Expected Energy）。BOS損失や影を除いた、",
+      { code: "POA+TEMP PR", target: "POA_TEMP_PR" },
+      "算出の理論基準値",
+    ],
+  },
+  MEAS: {
+    key: "MEAS",
+    title: "MEAS",
+    segments: ["対象期間の実測発電量の合計値"],
+  },
+  YIELD: {
+    key: "YIELD",
+    title: "YIELD",
+    segments: ["設置容量 1kWp あたりの累計比発電量（kWh/kWp）"],
+  },
+};
+
+function TermHelpButton({
+  term,
+  activeTerm,
+  onSelect,
+}: {
+  term: HelpTermKey;
+  activeTerm: HelpTermKey | null;
+  onSelect: (term: HelpTermKey) => void;
+}) {
+  const entry = PV_HELP_TERMS[term];
+  const isActive = activeTerm === term;
+  return (
+    <button
+      type="button"
+      className={`pv-health-help-btn ${isActive ? "is-active" : ""}`}
+      aria-label={`${entry.title}の解説を表示`}
+      aria-expanded={isActive}
+      title={`${entry.title}の用語解説`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect(term);
+      }}
+    >
+      ?
+    </button>
+  );
+}
+
+function TermHelpModal({
+  activeTerm,
+  onSelectTerm,
+  onClose,
+}: {
+  activeTerm: HelpTermKey | null;
+  onSelectTerm: (term: HelpTermKey) => void;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    if (!activeTerm) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeTerm, onClose]);
+
+  if (!activeTerm || typeof document === "undefined") return null;
+  const entry = PV_HELP_TERMS[activeTerm];
+
+  return createPortal(
+    <div
+      className="pv-help-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pv-help-modal-title"
+      onClick={onClose}
+    >
+      <div className="pv-help-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="pv-help-modal-head">
+          <span id="pv-help-modal-title" className="pv-guide-key is-yellow">
+            {entry.title}
+          </span>
+          <button
+            type="button"
+            className="pv-help-close-btn"
+            aria-label="解説を閉じる"
+            onClick={onClose}
+          >
+            ×
+          </button>
+        </div>
+
+        <p className="pv-help-modal-body">
+          {entry.segments.map((seg, idx) => {
+            if (typeof seg === "string") {
+              return <React.Fragment key={idx}>{seg}</React.Fragment>;
+            }
+            if (seg.target) {
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  className="pv-inline-code is-link"
+                  onClick={() => onSelectTerm(seg.target!)}
+                >
+                  {seg.code}
+                </button>
+              );
+            }
+            return (
+              <code key={idx} className="pv-inline-code">
+                {seg.code}
+              </code>
+            );
+          })}
+        </p>
+
+        <div className="pv-help-modal-tabs" role="tablist" aria-label="用語一覧">
+          {PV_HELP_ORDER.map((k) => {
+            const item = PV_HELP_TERMS[k];
+            const isSelected = k === activeTerm;
+            return (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                className={`pv-help-tab ${isSelected ? "is-active" : ""}`}
+                onClick={() => onSelectTerm(k)}
+              >
+                {item.title}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
 
 function buildFallbackHealthPayload(): PvHealthPayload {
   const curve: WarrantyYearPoint[] = [];
@@ -170,6 +354,11 @@ function prToneClass(status: HealthStatus): string {
 }
 
 function PvHealthView({ data }: { data: PvHealthPayload | null }) {
+  const [activeHelpTerm, setActiveHelpTerm] = useState<HelpTermKey | null>(null);
+  const toggleHelpTerm = (term: HelpTermKey) => {
+    setActiveHelpTerm((prev) => (prev === term ? null : term));
+  };
+
   const health = data ?? buildFallbackHealthPayload();
   const pairMeta = STATUS_META[health.pv1VsPv3.status];
 
@@ -184,10 +373,22 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
 
   return (
     <div className="pv-health-wrap">
-      {/* 上段: POA+TEMP PR サマリーカード (総合判定バッジなし) */}
+      {/* 上段: POA+TEMP PR サマリーカード */}
       <div className="sim-summary-card pv-health-summary-card">
         <div className="pv-health-top-row">
-          <div className="pv-health-card-kicker">POA+TEMP PR</div>
+          <div className="pv-health-card-kicker">
+            <span>POA+TEMP PR</span>
+            <TermHelpButton
+              term="POA_TEMP_PR"
+              activeTerm={activeHelpTerm}
+              onSelect={toggleHelpTerm}
+            />
+          </div>
+          <span className="pv-health-valid-pill">
+            {health.measuredValidDays > 0
+              ? `${health.measuredValidDays} valid days`
+              : "Collecting"}
+          </span>
         </div>
 
         <div className="pv-health-term-box">
@@ -218,7 +419,14 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
           {health.measuredValidDays > 0 && (
             <div className="pv-health-basis">
               <div className="pv-health-basis-row">
-                <span className="pv-health-basis-tag">MEAS</span>
+                <span className="pv-health-basis-tag-wrap">
+                  <span className="pv-health-basis-tag">MEAS</span>
+                  <TermHelpButton
+                    term="MEAS"
+                    activeTerm={activeHelpTerm}
+                    onSelect={toggleHelpTerm}
+                  />
+                </span>
                 <span className="pv-health-basis-eq">
                   {health.totalMeasuredKwh.toFixed(1)} kWh ={" "}
                   {health.strings.map((s, idx) => (
@@ -237,7 +445,14 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
                 </span>
               </div>
               <div className="pv-health-basis-row">
-                <span className="pv-health-basis-tag is-exp">EXP</span>
+                <span className="pv-health-basis-tag-wrap">
+                  <span className="pv-health-basis-tag is-exp">EXP</span>
+                  <TermHelpButton
+                    term="EXP"
+                    activeTerm={activeHelpTerm}
+                    onSelect={toggleHelpTerm}
+                  />
+                </span>
                 <span className="pv-health-basis-eq">
                   {health.totalExpectedPoaTempKwh.toFixed(1)} kWh ={" "}
                   {health.strings.map((s, idx) => (
@@ -252,20 +467,26 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
                       </span>
                     </React.Fragment>
                   ))}{" "}
-                  <span className="pv-health-basis-note">kWh（Σ 系統kW×方位別POA×温度補正）</span>
+                  <span className="pv-health-basis-note">
+                    kWh（Σ 系統kW×方位別
+                    <span className="pv-health-basis-poa">
+                      POA
+                      <TermHelpButton
+                        term="POA"
+                        activeTerm={activeHelpTerm}
+                        onSelect={toggleHelpTerm}
+                      />
+                    </span>
+                    ×温度補正）
+                  </span>
                 </span>
               </div>
             </div>
           )}
-          <div className="pv-health-term-sub">
-            {health.measuredValidDays > 0
-              ? `${health.measuredValidDays} valid days · Hay-Davies POA + Ross Temp (${health.tempCoeffPctPerC}%/°C)`
-              : "Awaiting completed full-day telemetry & Open-Meteo irradiance"}
-          </div>
         </div>
       </div>
 
-      {/* 中段: 1段目 = PV1-4 ストリング別診断表 (方位・kW個別列 / STATUS中央), 2段目 = PV1 vs PV3 WEST比較 */}
+      {/* 中段: 1段目 = PV1-4 ストリング別診断表 (PR%色分け / STATUS列削除), 2段目 = PV1 vs PV3 WEST比較 */}
       <div className="pv-health-mid-grid">
         <div className="pv-spec-table-card pv-health-table-card">
           <table className="pv-spec-table pv-health-table">
@@ -274,16 +495,48 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
                 <th>STRING</th>
                 <th>DIR</th>
                 <th className="is-num">CAP.</th>
-                <th className="is-num">MEAS / POA</th>
-                <th className="is-num">YIELD</th>
-                <th className="is-num">PR%</th>
-                <th className="is-center">STATUS</th>
+                <th className="is-num">
+                  <span className="pv-health-th-inline">
+                    <span>MEAS</span>
+                    <TermHelpButton
+                      term="MEAS"
+                      activeTerm={activeHelpTerm}
+                      onSelect={toggleHelpTerm}
+                    />
+                    <span className="pv-health-th-slash">/</span>
+                    <span>EXP</span>
+                    <TermHelpButton
+                      term="EXP"
+                      activeTerm={activeHelpTerm}
+                      onSelect={toggleHelpTerm}
+                    />
+                  </span>
+                </th>
+                <th className="is-num">
+                  <span className="pv-health-th-inline">
+                    <span>YIELD</span>
+                    <TermHelpButton
+                      term="YIELD"
+                      activeTerm={activeHelpTerm}
+                      onSelect={toggleHelpTerm}
+                    />
+                  </span>
+                </th>
+                <th className="is-num">
+                  <span className="pv-health-th-inline">
+                    <span>PR%</span>
+                    <TermHelpButton
+                      term="PR"
+                      activeTerm={activeHelpTerm}
+                      onSelect={toggleHelpTerm}
+                    />
+                  </span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {health.strings.map((s) => {
                 const color = PV_COLOR_MAP.get(s.key) ?? "#d6d9e4";
-                const sMeta = STATUS_META[s.status];
                 return (
                   <tr key={s.key}>
                     <td className="pv-health-str-col">
@@ -306,11 +559,6 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
                     </td>
                     <td className={`is-num pv-health-pr-cell ${prToneClass(s.status)}`}>
                       {formatPct(s.prPct)}
-                    </td>
-                    <td className="is-center">
-                      <span className={`pv-health-mini-pill ${sMeta.className}`}>
-                        {sMeta.shortLabel}
-                      </span>
                     </td>
                   </tr>
                 );
@@ -378,6 +626,12 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
           </div>
         </div>
       </div>
+
+      <TermHelpModal
+        activeTerm={activeHelpTerm}
+        onSelectTerm={setActiveHelpTerm}
+        onClose={() => setActiveHelpTerm(null)}
+      />
     </div>
   );
 }
@@ -554,72 +808,18 @@ function PvHealthGuideView() {
         </div>
         <ul className="pv-guide-bullets">
           <li>気象データと系統の実測値を突合し、パネルの不具合・汚れ・影の影響等を早期に検知</li>
-          <li>900分以上の実測完了日のみ評価対象、推計補完日や当日は除外（3日未満は WAIT）</li>
+          <li>900分以上の実測完了日のみ評価対象、推計補完日や当日は除外</li>
+          <li>
+            <code className="pv-inline-code">PR%</code> は 68%以上で
+            <span className="pv-guide-tone is-green">緑（正常）</span>、55〜68%未満で
+            <span className="pv-guide-tone is-yellow">黄（注意）</span>、55%未満で
+            <span className="pv-guide-tone is-red">赤（要確認）</span>
+            を表示（全系統共通）
+          </li>
+          <li>
+            同じ西面・30.54°勾配同士（PV1・PV3）の比発電量比（kWh/kWp比）による気象誤差を相殺した異常監視（85〜115%で正常）
+          </li>
         </ul>
-      </div>
-
-      <div className="sim-summary-card pv-guide-card">
-        <div className="pv-guide-head">
-          <span className="pv-guide-title">指標・診断表の用語</span>
-        </div>
-        <div className="pv-guide-kv-list is-inline-terms">
-          <div className="pv-guide-kv">
-            <span className="pv-guide-key is-yellow">POA</span>
-            <span className="pv-guide-val">
-              パネル面内日射量（Plane of Array）。屋根勾配と各方位を考慮した傾斜面への入射日射量
-            </span>
-          </div>
-          <div className="pv-guide-kv">
-            <span className="pv-guide-key is-yellow">PR</span>
-            <span className="pv-guide-val">
-              発電効率比（Performance Ratio）。理論上の期待発電量に対する実測発電量の割合
-            </span>
-          </div>
-          <div className="pv-guide-kv">
-            <span className="pv-guide-key is-yellow">POA+TEMP PR</span>
-            <span className="pv-guide-val">
-              温度補正後PR。POAに外気温と温度係数（-0.29%/°C）の温度補正を加えた期待発電量（EXP）との比率
-            </span>
-          </div>
-          <div className="pv-guide-kv">
-            <span className="pv-guide-key is-yellow">EXP</span>
-            <span className="pv-guide-val">
-              期待発電量（Expected Energy / IEC規格 E_exp 相当）。BOS損失や影を除いた温度補正済みPOAの理論基準値（理想基準=100%、プラス公差や低温条件で100%超の場合あり）
-            </span>
-          </div>
-          <div className="pv-guide-kv">
-            <span className="pv-guide-key is-yellow">MEAS / POA</span>
-            <span className="pv-guide-val">
-              対象期間の実測発電量（MEAS: Measured Energy）合計と温度補正済みPOA期待発電量（EXP）合計の対比（kWh）
-            </span>
-          </div>
-          <div className="pv-guide-kv">
-            <span className="pv-guide-key is-yellow">YIELD</span>
-            <span className="pv-guide-val">
-              設置容量 1kWp あたりの累計比発電量（kWh/kWp）
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <div className="sim-summary-card pv-guide-card">
-        <div className="pv-guide-head">
-          <span className="pv-guide-title">STATUS と西面比較の基準</span>
-        </div>
-        <div className="pv-guide-kv-list is-inline-terms">
-          <div className="pv-guide-kv">
-            <span className="pv-guide-key is-yellow">PR 判定</span>
-            <span className="pv-guide-val">
-              68%以上で OK、55〜68%未満で WATCH、55%未満で CHECK（全系統共通）
-            </span>
-          </div>
-          <div className="pv-guide-kv">
-            <span className="pv-guide-key is-yellow">PV1 vs PV3</span>
-            <span className="pv-guide-val">
-              同じ西面・30.54°勾配同士の比発電量比（kWh/kWp比）による気象誤差を相殺した異常監視（85〜115%で正常）
-            </span>
-          </div>
-        </div>
       </div>
     </div>
   );
