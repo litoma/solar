@@ -53,9 +53,8 @@ const STATUS_META: Record<
 
 type HelpTermKey =
   | "WEATHER_SYNC"
-  | "POA"
   | "PR"
-  | "POA_TEMP_PR"
+  | "POA"
   | "EXP"
   | "MEAS"
   | "YIELD"
@@ -74,9 +73,8 @@ interface HelpTermEntry {
 
 const PV_HELP_ORDER: readonly HelpTermKey[] = [
   "WEATHER_SYNC",
-  "POA_TEMP_PR",
-  "POA",
   "PR",
+  "POA",
   "EXP",
   "MEAS",
   "YIELD",
@@ -91,18 +89,15 @@ const PV_HELP_TERMS: Record<HelpTermKey, HelpTermEntry> = {
       "気象データと系統の実測値を突合し、パネルの不具合・汚れ・影の影響等を早期に検知。900分以上の実測完了日のみ評価対象、推計補完日や当日は除外する。",
     ],
   },
-  POA: {
-    key: "POA",
-    title: "POA",
-    segments: [
-      "パネル面内日射量（Plane of Array）。屋根勾配と各方位を考慮した入射日射量",
-    ],
-  },
   PR: {
     key: "PR",
     title: "PR",
     segments: [
-      "発電効率比（Performance Ratio）。理論上の期待発電量に対する実測発電量の割合。68%以上で",
+      "温度補正後発電効率比（Temperature-Corrected Performance Ratio）。",
+      { code: "POA", target: "POA" },
+      "に外気温と温度係数（-0.29%/°C）の温度補正を加えた",
+      { code: "EXP", target: "EXP" },
+      "に対する実測発電量の割合。68%以上で",
       { tone: "green", text: "緑（正常）" },
       "、55〜68%未満で",
       { tone: "yellow", text: "黄（注意）" },
@@ -111,15 +106,11 @@ const PV_HELP_TERMS: Record<HelpTermKey, HelpTermEntry> = {
       "を表示",
     ],
   },
-  POA_TEMP_PR: {
-    key: "POA_TEMP_PR",
-    title: "POA+TEMP PR",
+  POA: {
+    key: "POA",
+    title: "POA",
     segments: [
-      "温度補正後PR。",
-      { code: "POA", target: "POA" },
-      "に外気温と温度係数の温度補正を加えた",
-      { code: "EXP", target: "EXP" },
-      "との比率",
+      "パネル面内日射量（Plane of Array）。屋根勾配と各方位を考慮した入射日射量",
     ],
   },
   EXP: {
@@ -127,7 +118,7 @@ const PV_HELP_TERMS: Record<HelpTermKey, HelpTermEntry> = {
     title: "EXP",
     segments: [
       "期待発電量（Expected Energy）。BOS損失や影を除いた、",
-      { code: "POA+TEMP PR", target: "POA_TEMP_PR" },
+      { code: "PR", target: "PR" },
       "算出の理論基準値",
     ],
   },
@@ -375,7 +366,7 @@ function WarrantyCurveTooltip({ active, payload }: CurveTooltipProps) {
       {pt.measuredPrPct !== null && (
         <div className="sim-tooltip-row">
           <span className="sim-tooltip-dot is-pr" />
-          <span className="sim-tooltip-label">POA+Temp PR</span>
+          <span className="sim-tooltip-label">PR</span>
           <span className="sim-tooltip-val">{pt.measuredPrPct.toFixed(1)}%</span>
         </div>
       )}
@@ -415,141 +406,92 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
 
   return (
     <div className="pv-health-wrap">
-      {/* 上段: 気象データ×系統実測値 突合 + POA+TEMP PR サマリーカード */}
-      <div className="sim-summary-card pv-health-summary-card">
-        <div className="pv-health-top-row">
-          <div className="pv-health-section-title">
+      {/* 上段: 枠外タイトル + PR サマリーカード */}
+      <div className="summary-graph-block">
+        <div className="summary-subpage-head">
+          <span className="summary-subpage-title pv-health-outer-title">
             <span>WEATHER vs PV TELEMETRY</span>
             <TermHelpButton
               term="WEATHER_SYNC"
               activeTerm={activeHelpTerm}
               onSelect={toggleHelpTerm}
             />
-          </div>
-          <span
-            className={`pv-health-valid-pill ${health.measuredValidDays > 0 ? "is-healthy" : ""}`}
-          >
-            {health.measuredValidDays > 0
-              ? `${health.measuredValidDays} valid days`
-              : "Collecting"}
           </span>
         </div>
 
-        <div className="pv-health-term-box">
-          <div className="pv-health-card-kicker">
-            <span>POA+TEMP PR</span>
-            <TermHelpButton
-              term="POA_TEMP_PR"
-              activeTerm={activeHelpTerm}
-              onSelect={toggleHelpTerm}
-            />
-          </div>
-          <div className="pv-health-term-main">
-            <span className={`pv-health-year-num ${prToneClass(arrayPrStatus)}`}>
-              {formatPct(health.arrayPrPct)}
-            </span>
-            <span className="pv-health-year-denom">/ 100%</span>
-            <span className="pv-health-floor-pill">
-              {health.measuredValidDays > 0
-                ? `${health.totalMeasuredKwh.toFixed(1)} / ${health.totalExpectedPoaTempKwh.toFixed(1)} kWh`
-                : "Awaiting days"}
-            </span>
-          </div>
-          <div
-            className="pv-health-term-track"
-            role="progressbar"
-            aria-valuenow={Math.round(prBarPct)}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label={`POA+Temp PR ${formatPct(health.arrayPrPct)}`}
-          >
-            <div
-              className={`pv-health-term-fill ${prToneClass(arrayPrStatus)}`}
-              style={{ width: `${prBarPct.toFixed(1)}%` }}
-            />
-          </div>
-          {health.measuredValidDays > 0 && (
-            <div className="pv-health-basis">
-              <div className="pv-health-basis-formula">
-                <span className="pv-health-basis-lhs">POA+TEMP PR</span>
-                <span className="pv-health-basis-op">=</span>
-                <span className="pv-health-basis-token">
-                  <span className="pv-health-basis-tag">MEAS</span>
-                  <TermHelpButton
-                    term="MEAS"
-                    activeTerm={activeHelpTerm}
-                    onSelect={toggleHelpTerm}
-                  />
-                </span>
-                <span className="pv-health-basis-op">/</span>
-                <span className="pv-health-basis-token">
-                  <span className="pv-health-basis-tag is-exp">EXP</span>
-                  <TermHelpButton
-                    term="EXP"
-                    activeTerm={activeHelpTerm}
-                    onSelect={toggleHelpTerm}
-                  />
-                </span>
-                <span className="pv-health-basis-op">=</span>
-                <span className="pv-health-basis-eq-val">
-                  {health.totalMeasuredKwh.toFixed(1)} / {health.totalExpectedPoaTempKwh.toFixed(1)} kWh
-                </span>
-              </div>
-              <div className="pv-health-basis-row">
-                <span className="pv-health-basis-tag">MEAS</span>
-                <span className="pv-health-basis-eq">
-                  {health.totalMeasuredKwh.toFixed(1)} kWh ={" "}
-                  {health.strings.map((s, idx) => (
-                    <React.Fragment key={s.key}>
-                      {idx > 0 && <span className="pv-health-basis-op"> + </span>}
-                      <span
-                        className="pv-health-basis-str"
-                        style={{ color: PV_COLOR_MAP.get(s.key) ?? "#d6d9e4" }}
-                        title={`${s.label} (${s.direction})`}
-                      >
-                        {s.actualKwh.toFixed(1)}
-                      </span>
-                    </React.Fragment>
-                  ))}{" "}
-                  <span className="pv-health-basis-note">kWh（PV1〜4 実測合計）</span>
-                </span>
-              </div>
-              <div className="pv-health-basis-row">
-                <span className="pv-health-basis-tag is-exp">EXP</span>
-                <span className="pv-health-basis-eq">
-                  {health.totalExpectedPoaTempKwh.toFixed(1)} kWh ={" "}
-                  {health.strings.map((s, idx) => (
-                    <React.Fragment key={s.key}>
-                      {idx > 0 && <span className="pv-health-basis-op"> + </span>}
-                      <span
-                        className="pv-health-basis-str"
-                        style={{ color: PV_COLOR_MAP.get(s.key) ?? "#d6d9e4" }}
-                        title={`${s.label} (${s.direction} ${s.ratedKw.toFixed(3)}kW)`}
-                      >
-                        {s.expectedPoaTempKwh.toFixed(1)}
-                      </span>
-                    </React.Fragment>
-                  ))}{" "}
-                  <span className="pv-health-basis-note">
-                    kWh（Σ 系統kW×方位別
-                    <span className="pv-health-basis-poa">
-                      POA
-                      <TermHelpButton
-                        term="POA"
-                        activeTerm={activeHelpTerm}
-                        onSelect={toggleHelpTerm}
-                      />
-                    </span>
-                    ×温度補正）
-                  </span>
-                </span>
-              </div>
+        <div className="sim-summary-card pv-health-summary-card">
+          <div className="pv-health-top-row">
+            <div className="pv-health-card-kicker">
+              <span>PR</span>
+              <TermHelpButton
+                term="PR"
+                activeTerm={activeHelpTerm}
+                onSelect={toggleHelpTerm}
+              />
             </div>
-          )}
+            <span
+              className={`pv-health-valid-pill ${health.measuredValidDays > 0 ? "is-healthy" : ""}`}
+            >
+              {health.measuredValidDays > 0
+                ? `${health.measuredValidDays} valid days`
+                : "Collecting"}
+            </span>
+          </div>
+
+          <div className="pv-health-term-box">
+            <div className="pv-health-term-main">
+              <span className={`pv-health-year-num ${prToneClass(arrayPrStatus)}`}>
+                {formatPct(health.arrayPrPct)}
+              </span>
+              <span className="pv-health-year-denom">/ 100%</span>
+            </div>
+            <div
+              className="pv-health-term-track"
+              role="progressbar"
+              aria-valuenow={Math.round(prBarPct)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`PR ${formatPct(health.arrayPrPct)}`}
+            >
+              <div
+                className={`pv-health-term-fill ${prToneClass(arrayPrStatus)}`}
+                style={{ width: `${prBarPct.toFixed(1)}%` }}
+              />
+            </div>
+            {health.measuredValidDays > 0 && (
+              <div className="pv-health-basis">
+                <div className="pv-health-basis-formula">
+                  <span className="pv-health-basis-lhs">PR</span>
+                  <span className="pv-health-basis-op">=</span>
+                  <span className="pv-health-basis-token">
+                    <span className="pv-health-basis-tag">MEAS</span>
+                    <TermHelpButton
+                      term="MEAS"
+                      activeTerm={activeHelpTerm}
+                      onSelect={toggleHelpTerm}
+                    />
+                  </span>
+                  <span className="pv-health-basis-op">/</span>
+                  <span className="pv-health-basis-token">
+                    <span className="pv-health-basis-tag">EXP</span>
+                    <TermHelpButton
+                      term="EXP"
+                      activeTerm={activeHelpTerm}
+                      onSelect={toggleHelpTerm}
+                    />
+                  </span>
+                  <span className="pv-health-basis-op">=</span>
+                  <span className="pv-health-basis-eq-val">
+                    {health.totalMeasuredKwh.toFixed(1)} / {health.totalExpectedPoaTempKwh.toFixed(1)} kWh
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* 中段: 1段目 = PV1-4 ストリング別診断表 (PR%色分け / STATUS列削除), 2段目 = PV1 vs PV3 WEST比較 */}
+      {/* 中段: 1段目 = PV1-4 ストリング別診断表, 2段目 = PV1 vs PV3 WEST比較 */}
       <div className="pv-health-mid-grid">
         <div className="pv-spec-table-card pv-health-table-card">
           <table className="pv-spec-table pv-health-table">
@@ -558,7 +500,6 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
                 <th>STRING</th>
                 <th>DIR</th>
                 <th className="is-num">CAP.</th>
-                <th className="is-num">MEAS / EXP</th>
                 <th className="is-num">
                   <span className="pv-health-th-inline">
                     <span>YIELD</span>
@@ -569,6 +510,8 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
                     />
                   </span>
                 </th>
+                <th className="is-num">MEAS</th>
+                <th className="is-num">EXP</th>
                 <th className="is-num">
                   <span className="pv-health-th-inline">
                     <span>PR%</span>
@@ -597,12 +540,16 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
                       <span className="pv-spec-unit">kW</span>
                     </td>
                     <td className="is-num">
-                      {s.actualKwh.toFixed(1)}
-                      <span className="pv-spec-unit">/{s.expectedPoaTempKwh.toFixed(1)}</span>
-                    </td>
-                    <td className="is-num">
                       {s.specificYieldKwhPerKwp.toFixed(1)}
                       <span className="pv-spec-unit pv-health-yield-unit">kWh/kWp</span>
+                    </td>
+                    <td className="is-num">
+                      {s.actualKwh.toFixed(1)}
+                      <span className="pv-spec-unit">kWh</span>
+                    </td>
+                    <td className="is-num">
+                      {s.expectedPoaTempKwh.toFixed(1)}
+                      <span className="pv-spec-unit">kWh</span>
                     </td>
                     <td className={`is-num pv-health-pr-cell ${prToneClass(s.status)}`}>
                       {formatPct(s.prPct)}
