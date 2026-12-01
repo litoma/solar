@@ -486,8 +486,8 @@ function classifyRelativePairStatus(
   validDays: number,
 ): HealthStatus {
   if (validDays < 3 || ratioPct === null) return "COLLECTING";
-  if (ratioPct >= 85 && ratioPct <= 115) return "HEALTHY";
-  if (ratioPct >= 75 && ratioPct <= 125) return "WATCH";
+  if (ratioPct >= 95 && ratioPct <= 105) return "HEALTHY";
+  if (ratioPct >= 90 && ratioPct <= 110) return "WATCH";
   return "CHECK";
 }
 

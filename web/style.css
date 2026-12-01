@@ -1515,17 +1515,22 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   gap: 10px;
 }
 
-.pv-health-title-block {
+.pv-health-top-row.is-start {
+  align-items: flex-start;
+}
+
+.pv-health-head-col {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 
-.pv-health-outer-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
+.pv-health-sub-note {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: #8f94a2;
+  line-height: 1.35;
 }
 
 .pv-health-card-kicker {
@@ -1703,47 +1708,16 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   background: linear-gradient(90deg, #0284c7, #73c7ff);
 }
 
-.pv-health-basis {
-  display: flex;
-  flex-direction: column;
-  padding: 6px 9px;
-  border-radius: 7px;
-  background-color: rgba(20, 22, 28, 0.72);
-  border: 1px solid #2c2f3a;
-}
-
-.pv-health-basis-formula {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 5px;
+.pv-health-basis-plain {
   font-family: var(--font-mono);
   font-size: 10.5px;
   line-height: 1.4;
-  color: #d6dae6;
+  color: #cfd3df;
 }
 
 .pv-health-basis-lhs {
   font-weight: 600;
-  color: #e6e9f2;
-}
-
-.pv-health-basis-token {
-  display: inline-flex;
-  align-items: center;
-}
-
-.pv-health-basis-eq-val {
-  font-weight: 600;
-  color: #eceff7;
-}
-
-.pv-health-basis-tag {
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
   color: #f2f4f8;
-  flex-shrink: 0;
 }
 
 .pv-health-th-inline {
@@ -1783,8 +1757,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   background-color: rgba(251, 221, 132, 0.12);
 }
 
-.pv-health-table .pv-health-help-btn,
-.pv-health-basis .pv-health-help-btn {
+.pv-health-table .pv-health-help-btn {
   width: 13px;
   height: 13px;
   font-size: 8.5px;
@@ -1889,7 +1862,7 @@ button.pv-inline-code:hover {
   margin: 0;
   font-size: 13px;
   line-height: 1.6;
-  color: #d0d4e0;
+  color: #f2f4f8;
 }
 
 .pv-help-modal-tabs {
@@ -2071,15 +2044,9 @@ button.pv-inline-code:hover {
 
 .pv-health-pair-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
-}
-
-.pv-health-pair-title-wrap {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
 }
 
 .pv-health-pair-title {
@@ -2133,8 +2100,8 @@ button.pv-inline-code:hover {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 20%;
-  width: 60%;
+  left: 25%;
+  width: 50%;
   background-color: rgba(74, 222, 128, 0.2);
 }
 
@@ -2190,6 +2157,11 @@ button.pv-inline-code:hover {
   display: flex;
   flex-direction: column;
   gap: 1px;
+}
+
+.pv-health-pair-stat:last-child {
+  align-items: flex-end;
+  text-align: right;
 }
 
 .pv-health-pair-key {
@@ -3800,15 +3772,14 @@ button.pv-inline-code:hover {
   .pv-health-table thead th,
   .pv-health-table tbody td {
     font-size: 9px;
-    padding-left: 4px;
-    padding-right: 4px;
+    padding-left: 3px;
+    padding-right: 3px;
   }
 
-  .pv-health-table .pv-health-help-btn,
-  .pv-health-basis .pv-health-help-btn {
-    width: 11.5px;
-    height: 11.5px;
-    font-size: 7.8px;
+  .pv-health-table .pv-health-help-btn {
+    width: 11px;
+    height: 11px;
+    font-size: 7.5px;
     margin-left: 2px;
   }
 
@@ -3817,24 +3788,26 @@ button.pv-inline-code:hover {
     padding: 1.5px 7px;
   }
 
-  .pv-health-outer-title {
-    font-size: 11.5px;
+  .pv-health-sub-note {
+    font-size: 9px;
   }
 
-  .pv-health-basis-formula {
+  .pv-health-basis-plain {
     font-size: 9.8px;
-    gap: 3px 4px;
   }
 
   .pv-health-dir-col {
     font-size: 8.5px;
   }
 
-  .pv-health-yield-unit {
+  .pv-health-table .pv-spec-unit {
     display: block;
     margin-left: 0;
     margin-top: 1px;
     font-size: 7.5px;
+    font-weight: 400;
+    color: #8f94a2;
+    line-height: 1.15;
   }
 
   .pv-charts-page {

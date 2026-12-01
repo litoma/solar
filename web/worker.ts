@@ -2299,7 +2299,11 @@ async function queryCheckpointMonthlyAvg(
   pv3: number | null;
   pv4: number | null;
 }> {
-  const targetMonth = todayJst.slice(5, 7);
+  // 直近30日間 (todayJst の30日前 〜 前日) の同時刻平均を算出
+  const [yNum, mNum, dNum] = todayJst.split("-").map(Number);
+  const startDateJst = new Date(Date.UTC(yNum, mNum - 1, dNum) - 30 * 86400000)
+    .toISOString()
+    .slice(0, 10);
   const curMin = getLocalMinuteOfDay(refTs, tzSec);
   const curSlot =
     Math.floor(curMin / CHECKPOINT_SLOT_MINUTES) * CHECKPOINT_SLOT_MINUTES;
@@ -2313,12 +2317,12 @@ async function queryCheckpointMonthlyAvg(
     "slot_min, jst_date, solar_kwh, sell_kwh, buy_kwh, load_kwh, pv1_kwh, pv2_kwh, pv3_kwh, pv4_kwh";
   const sql =
     prevSlot !== null
-      ? `SELECT ${cols} FROM daily_checkpoints WHERE slot_min IN (?, ?) AND substr(jst_date, 6, 2) = ? AND jst_date < ?`
-      : `SELECT ${cols} FROM daily_checkpoints WHERE slot_min = ? AND substr(jst_date, 6, 2) = ? AND jst_date < ?`;
+      ? `SELECT ${cols} FROM daily_checkpoints WHERE slot_min IN (?, ?) AND jst_date >= ? AND jst_date < ?`
+      : `SELECT ${cols} FROM daily_checkpoints WHERE slot_min = ? AND jst_date >= ? AND jst_date < ?`;
   const params: (number | string)[] =
     prevSlot !== null
-      ? [prevSlot, curSlot, targetMonth, todayJst]
-      : [curSlot, targetMonth, todayJst];
+      ? [prevSlot, curSlot, startDateJst, todayJst]
+      : [curSlot, startDateJst, todayJst];
 
   let rows: CheckpointRow[] = [];
   try {
@@ -2332,8 +2336,8 @@ async function queryCheckpointMonthlyAvg(
     } else if (err instanceof Error && /no such column/i.test(err.message)) {
       const legacySql =
         prevSlot !== null
-          ? "SELECT slot_min, jst_date, solar_kwh, sell_kwh, buy_kwh, load_kwh FROM daily_checkpoints WHERE slot_min IN (?, ?) AND substr(jst_date, 6, 2) = ? AND jst_date < ?"
-          : "SELECT slot_min, jst_date, solar_kwh, sell_kwh, buy_kwh, load_kwh FROM daily_checkpoints WHERE slot_min = ? AND substr(jst_date, 6, 2) = ? AND jst_date < ?";
+          ? "SELECT slot_min, jst_date, solar_kwh, sell_kwh, buy_kwh, load_kwh FROM daily_checkpoints WHERE slot_min IN (?, ?) AND jst_date >= ? AND jst_date < ?"
+          : "SELECT slot_min, jst_date, solar_kwh, sell_kwh, buy_kwh, load_kwh FROM daily_checkpoints WHERE slot_min = ? AND jst_date >= ? AND jst_date < ?";
       const res = await db.prepare(legacySql).bind(...params).all<CheckpointRow>();
       rows = res.results || [];
     } else {
