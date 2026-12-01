@@ -476,8 +476,8 @@ export function classifyStringStatus(
   validDays: number,
 ): HealthStatus {
   if (validDays < 3 || prPct === null) return "COLLECTING";
-  if (prPct >= 68) return "HEALTHY";
-  if (prPct >= 55) return "WATCH";
+  if (prPct >= 80) return "HEALTHY";
+  if (prPct >= 70) return "WATCH";
   return "CHECK";
 }
 

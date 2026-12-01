@@ -1619,6 +1619,17 @@ function setupControls(): void {
     });
   }
 
+  const effHelpButtons = document.querySelectorAll<HTMLButtonElement>("[data-pv-help]");
+  effHelpButtons.forEach((btn) => {
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const term = btn.dataset.pvHelp;
+      if (term) {
+        window.dispatchEvent(new CustomEvent("pv-open-help", { detail: term }));
+      }
+    });
+  });
+
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       stopRefresh();
