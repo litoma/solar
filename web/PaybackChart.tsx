@@ -107,12 +107,6 @@ function getSellPriceForYear(tiers: SellPriceTier[], yr: number): number {
   return list[list.length - 1]?.priceYenPerKwh ?? 8.5;
 }
 
-function formatTierPeriod(t: SellPriceTier): string {
-  if (t.endYear === null) return `${t.startYear}年目〜`;
-  if (t.startYear === t.endYear) return `${t.startYear}年目`;
-  return `${t.startYear}〜${t.endYear}年目`;
-}
-
 interface YearlyMilestonePoint {
   yearIndex: number;
   label: string;
@@ -208,7 +202,7 @@ function CustomPaybackTooltip({
       <div className="sim-tooltip-title">
         {p.label}年 ({p.subLabel})
         {p.isBreakEvenYear ? (
-          <span className="sim-tooltip-tag">ペイ達成予測</span>
+          <span className="sim-tooltip-tag is-breakeven">ペイ達成予測</span>
         ) : null}
       </div>
       <div className="sim-tooltip-row">
@@ -277,13 +271,11 @@ function PaybackChartView({
       : Math.max(0, (payback.totalSolarKwh || 0) - (payback.totalSellKwh || 0));
   const actualSellKwh = Math.max(0, payback.totalSellKwh || 0);
   const actualSplitTotal = actualSelfKwh + actualSellKwh;
-  const hasActualSplit = payback.activeDays > 0 && actualSplitTotal >= 1;
-  const selfRatio = hasActualSplit
-    ? Math.max(0, Math.min(1, actualSelfKwh / actualSplitTotal))
-    : fallbackSelfRatio;
+  const selfRatio =
+    payback.activeDays > 0 && actualSplitTotal >= 1
+      ? Math.max(0, Math.min(1, actualSelfKwh / actualSplitTotal))
+      : fallbackSelfRatio;
   const exportRatio = 1 - selfRatio;
-  const selfPct = Math.round(selfRatio * 100);
-  const exportPct = 100 - selfPct;
 
   // 導入開始年月 (SOLAR_START_YM・DB最古日付・月別実績のうち最も早い年月を使用)
   const ymCandidates: string[] = [];
@@ -421,8 +413,11 @@ function PaybackChartView({
   const planYearsPart = Math.floor(paybackMonthsCount / 12);
   const planMonthsPart = paybackMonthsCount % 12;
 
-  // グラフ表示範囲は PV GENERATION 試算に基づく計画達成翌年まで (暦年ベース: 初年度は開始月〜12月)
-  const endYear = Math.min(startYear + 15, planBreakEvenYear + 1);
+  // グラフ表示範囲は最低12年間 (2026〜2037年) または計画達成翌年まで
+  const endYear = Math.min(
+    startYear + 15,
+    Math.max(startYear + 11, planBreakEvenYear + 1),
+  );
 
   // 売電実績合計 (API提供値優先、未提供時は月別売電量から換算)
   const fallbackSellYenFromMonths = Object.entries(payback.byYearMonth || {}).reduce(
@@ -568,6 +563,51 @@ function PaybackChartView({
 
   const currentYearLabel = String(currentYear);
   const hasCurrentYear = points.some((pt) => pt.label === currentYearLabel);
+  const breakEvenYearLabel = String(planBreakEvenYear);
+  const hasBreakEvenYear = points.some((pt) => pt.label === breakEvenYearLabel);
+  const sellStartYearLabel = String(sellStartYear);
+  const hasSellStartYear = points.some((pt) => pt.label === sellStartYearLabel);
+  const sellStartFormatted = sellStartDate.replace(/-/g, "/");
+
+  const formatYm = (baseYear: number, baseMonth: number, addMonths: number) => {
+    const abs = baseYear * 12 + (baseMonth - 1) + addMonths;
+    const y = Math.floor(abs / 12);
+    const m = (abs % 12) + 1;
+    return `${y}/${String(m).padStart(2, "0")}`;
+  };
+  const preFitSpanYears = Math.max(
+    0,
+    sellStartYear - startYear + (sellStartMonth - 1) / 12,
+  );
+  const fitBands = tiers.map((t, idx) => {
+    const fromLabel = formatYm(
+      sellStartYear,
+      sellStartMonth,
+      (t.startYear - 1) * 12,
+    );
+    const toLabel =
+      t.endYear !== null
+        ? formatYm(sellStartYear, sellStartMonth, t.endYear * 12 - 1)
+        : "";
+    const periodLabel =
+      t.endYear === null
+        ? `POST-FIT Y${t.startYear}+`
+        : t.startYear === t.endYear
+          ? `FIT Y${t.startYear}`
+          : `FIT Y${t.startYear}–${t.endYear}`;
+    const spanYears =
+      t.endYear !== null
+        ? Math.max(1, t.endYear - t.startYear + 1)
+        : Math.max(1.8, endYear - (sellStartYear + t.startYear - 1) + 1.5);
+    return {
+      key: `${t.startYear}-${t.endYear ?? "open"}-${idx}`,
+      periodLabel,
+      dateRange: toLabel ? `${fromLabel}–${toLabel}` : `${fromLabel}–`,
+      priceYen: t.priceYenPerKwh,
+      flexWeight: spanYears,
+      toneIdx: Math.min(2, idx),
+    };
+  });
 
   return (
     <div className="sim-container">
@@ -677,7 +717,55 @@ function PaybackChartView({
                 {hasCurrentYear ? (
                   <ReferenceLine
                     x={currentYearLabel}
-                    stroke="rgba(251, 221, 132, 0.5)"
+                    stroke="rgba(251, 221, 132, 0.55)"
+                    strokeDasharray="3 3"
+                  />
+                ) : null}
+                {hasSellStartYear ? (
+                  <ReferenceLine
+                    x={sellStartYearLabel}
+                    stroke="rgba(136, 205, 255, 0.65)"
+                    strokeDasharray="3 3"
+                    label={(lblProps: {
+                      viewBox?: { x?: number; y?: number; height?: number };
+                    }) => {
+                      const vx = Number(lblProps?.viewBox?.x ?? 0);
+                      const vy = Number(lblProps?.viewBox?.y ?? 0);
+                      const vh = Number(lblProps?.viewBox?.height ?? 0);
+                      if (!Number.isFinite(vx) || !Number.isFinite(vy)) {
+                        return <g />;
+                      }
+                      const ty = vy + Math.max(48, vh * 0.44);
+                      return (
+                        <g className="payback-sell-start-label">
+                          <text
+                            x={vx + 5}
+                            y={ty}
+                            fill="#88cdff"
+                            fontSize={9.5}
+                            fontWeight={600}
+                            fontFamily="JetBrains Mono, monospace"
+                          >
+                            SELL START
+                          </text>
+                          <text
+                            x={vx + 5}
+                            y={ty + 11}
+                            fill="#b8e3ff"
+                            fontSize={9.5}
+                            fontFamily="JetBrains Mono, monospace"
+                          >
+                            {sellStartFormatted}
+                          </text>
+                        </g>
+                      );
+                    }}
+                  />
+                ) : null}
+                {hasBreakEvenYear && breakEvenYearLabel !== currentYearLabel ? (
+                  <ReferenceLine
+                    x={breakEvenYearLabel}
+                    stroke="rgba(87, 242, 147, 0.55)"
                     strokeDasharray="3 3"
                   />
                 ) : null}
@@ -693,14 +781,21 @@ function PaybackChartView({
                     const ty = Number(tickProps.y ?? 0);
                     const val = String(tickProps.payload?.value ?? "");
                     const isCur = val === currentYearLabel;
+                    const isBreakEven = val === breakEvenYearLabel;
+                    const fill = isCur
+                      ? "#fbdd84"
+                      : isBreakEven
+                        ? "#57f293"
+                        : "#b8bbc6";
+                    const weight = isCur || isBreakEven ? 700 : 400;
                     return (
                       <text
                         x={tx}
                         y={ty + 11}
                         textAnchor="middle"
-                        fill={isCur ? "#fbdd84" : "#b8bbc6"}
-                        fontSize={11.5}
-                        fontWeight={isCur ? 700 : 400}
+                        fill={fill}
+                        fontSize={10.5}
+                        fontWeight={weight}
                         fontFamily="JetBrains Mono, monospace"
                       >
                         {val}
@@ -775,9 +870,9 @@ function PaybackChartView({
                           key={`pb-dot-${pt.yearIndex}`}
                           cx={dotProps.cx}
                           cy={dotProps.cy}
-                          r={4}
-                          fill={PAYBACK_TEXT}
-                          stroke="#fbdd84"
+                          r={4.5}
+                          fill="#57f293"
+                          stroke="#eafff3"
                           strokeWidth={1.8}
                         />
                       );
@@ -839,6 +934,34 @@ function PaybackChartView({
                 />
               </ComposedChart>
             </ResponsiveContainer>
+
+            <div className="payback-fit-bands" aria-label="FIT Sell Tariff Periods">
+              {preFitSpanYears > 0.05 ? (
+                <div
+                  className="payback-fit-pre"
+                  style={{ flex: `${preFitSpanYears.toFixed(2)} 1 0` }}
+                >
+                  <span className="payback-fit-period">PRE-FIT</span>
+                  <span className="payback-fit-price">¥0</span>
+                </div>
+              ) : null}
+              {fitBands.map((b) => (
+                <div
+                  key={b.key}
+                  className={`payback-fit-band is-tone-${b.toneIdx}`}
+                  style={{ flex: `${b.flexWeight.toFixed(2)} 1 0` }}
+                >
+                  <div className="payback-fit-top">
+                    <span className="payback-fit-period">{b.periodLabel}</span>
+                    <span className="payback-fit-price">
+                      ¥{b.priceYen}
+                      <small>/kWh</small>
+                    </span>
+                  </div>
+                  <div className="payback-fit-dates">{b.dateRange}</div>
+                </div>
+              ))}
+            </div>
           </div>
           </section>
 
@@ -846,24 +969,31 @@ function PaybackChartView({
             className="payback-milestones-grid"
             style={{ "--milestones-cols": points.length } as React.CSSProperties}
           >
-            {points.map((pt) => (
-              <div
-                key={pt.yearIndex}
-                className={`sim-month-cell${pt.isBreakEvenYear ? " is-current" : ""}`}
-              >
-                <span className="sim-month-name">{pt.label}</span>
-                <span className="sim-month-val">
-                  {formatCompactYen(pt.projectedCumYen)}
-                </span>
-                <span className="sim-month-pct">
-                  {pt.pctOfTarget.toFixed(pt.pctOfTarget < 10 ? 1 : 0)}%
-                </span>
-              </div>
-            ))}
+            {points.map((pt) => {
+              const isCurYear = pt.label === currentYearLabel;
+              const cellCls = [
+                "sim-month-cell",
+                isCurYear ? "is-current" : "",
+                pt.isBreakEvenYear ? "is-breakeven" : "",
+              ]
+                .filter(Boolean)
+                .join(" ");
+              return (
+                <div key={pt.yearIndex} className={cellCls}>
+                  <span className="sim-month-name">{pt.label}</span>
+                  <span className="sim-month-val">
+                    {formatCompactYen(pt.projectedCumYen)}
+                  </span>
+                  <span className="sim-month-pct">
+                    {pt.pctOfTarget.toFixed(pt.pctOfTarget < 10 ? 1 : 0)}%
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </div>
 
-        {/* 2ページ目: 計画ペイ期間 / 電気料金・売電単価設定 */}
+        {/* 2ページ目: 計画ペイ期間 / 買電単価・基本料金設定 */}
         <div className="payback-page">
           <div className="payback-kpi-grid">
             <div className="sim-summary-card">
@@ -929,44 +1059,6 @@ function PaybackChartView({
                     </div>
                   </div>
                 ))}
-              </div>
-            </div>
-
-            <div className="sim-summary-card payback-settings-card">
-              <div className="sim-summary-head">
-                <span className="sim-summary-title">売電単価設定 (FIT/卒FIT)</span>
-                <span className="ef-outline-badge payback-badge-gold">
-                  売電開始 {sellStartDate.replace(/-/g, "/")}〜
-                </span>
-              </div>
-
-              <div
-                className="payback-tier-grid"
-                style={
-                  {
-                    "--tier-cols": Math.max(1, Math.min(4, tiers.length)),
-                  } as React.CSSProperties
-                }
-              >
-                {tiers.map((t, i) => (
-                  <div key={i} className="payback-tier-cell">
-                    <div className="payback-tier-head">
-                      <span className="payback-tier-stage">
-                        {formatTierPeriod(t)}
-                      </span>
-                    </div>
-                    <div className="payback-tier-price">
-                      ¥{t.priceYenPerKwh}
-                      <span className="payback-tier-unit">/kWh</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="payback-kpi-sub">
-                {hasActualSplit
-                  ? `実績比率 (試算反映): 自家消費 ${selfPct}% / 売電 ${exportPct}% · 年-0.4%減衰`
-                  : `想定自家消費 ${selfPct}% / 売電 ${exportPct}% · 年-0.4%減衰`}
               </div>
             </div>
           </div>
