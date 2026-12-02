@@ -253,6 +253,18 @@ function PaybackChartView({
   currentMonth: number;
 }) {
   const [page, setPage] = React.useState(0);
+  const [isNarrow, setIsNarrow] = React.useState(() =>
+    typeof window !== "undefined"
+      ? window.matchMedia("(max-width: 680px)").matches
+      : false,
+  );
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(max-width: 680px)");
+    const onChange = () => setIsNarrow(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
   const scrollerRef = React.useRef<HTMLDivElement>(null);
   const targetYen = payback.targetYen || 1100000;
   const initialCostYen = payback.initialCostYen || 3500000;
@@ -364,36 +376,7 @@ function PaybackChartView({
   const plannedMonthBenefitYen = (calYear: number, calMonth: number): number =>
     plannedMonthBenefitDetail(calYear, calMonth).totalYen;
 
-  // FIT期間範囲での年間平均想定メリット (2ページ目 KPI表示用・年-0.4%出力減衰を反映)
-  const annualBenefitForFitRange = (fitStartYr: number, fitEndYr: number): number => {
-    let totalYen = 0;
-    let totalMonths = 0;
-    for (let fy = fitStartYr; fy <= fitEndYr; fy++) {
-      const sellPrice = getSellPriceForYear(tiers, fy);
-      for (let mOff = 0; mOff < 12; mOff++) {
-        const absM = sellStartTotalMonths + (fy - 1) * 12 + mOff;
-        const calY = Math.floor(absM / 12);
-        const calM = (absM % 12) + 1;
-        const degFactor = getAnnualDegradationFactor(
-          calY,
-          calM,
-          startYear,
-          startMonth,
-        );
-        const estGen = (MONTHLY_EST_KWH[calM] ?? 500) * degFactor;
-        const estSelf = estGen * selfRatio;
-        const estSell = estGen * exportRatio;
-        const estBuy = observedDailyBuyKwh * (DAYS_IN_MONTH[calM] ?? 30);
-        totalYen +=
-          calcMonthlySelfBenefitYen(estBuy, estSelf, buyTariff) +
-          estSell * sellPrice;
-        totalMonths += 1;
-      }
-    }
-    return totalMonths > 0 ? Math.round((totalYen / totalMonths) * 12) : 0;
-  };
-
-  // 月次ステップで計画回収期間 (2ページ目参考表示) を計算
+  // 月次ステップで計画回収期間を計算
   let cumPlanYen = 0;
   let paybackMonthsCount = 0;
   let planBreakEvenYear = startYear;
@@ -527,9 +510,6 @@ function PaybackChartView({
       ? Math.round(payback.totalBenefitYen / payback.activeDays)
       : 0;
 
-  const yr1to4Benefit = annualBenefitForFitRange(1, 4);
-  const yr5to10Benefit = annualBenefitForFitRange(5, 10);
-
   const buyTierItems = [
     {
       stage: "第1段階",
@@ -564,37 +544,24 @@ function PaybackChartView({
   const currentYearLabel = String(currentYear);
   const hasCurrentYear = points.some((pt) => pt.label === currentYearLabel);
   const breakEvenYearLabel = String(planBreakEvenYear);
-  const hasBreakEvenYear = points.some((pt) => pt.label === breakEvenYearLabel);
+  const breakEvenIdx = points.findIndex((pt) => pt.isBreakEvenYear);
+  const hasBreakEvenYear = breakEvenIdx >= 0;
+  const breakEvenYm = `${planBreakEvenYear}/${String(planBreakEvenMonth).padStart(2, "0")}`;
   const sellStartYearLabel = String(sellStartYear);
   const hasSellStartYear = points.some((pt) => pt.label === sellStartYearLabel);
   const sellStartFormatted = sellStartDate.replace(/-/g, "/");
 
-  const formatYm = (baseYear: number, baseMonth: number, addMonths: number) => {
-    const abs = baseYear * 12 + (baseMonth - 1) + addMonths;
-    const y = Math.floor(abs / 12);
-    const m = (abs % 12) + 1;
-    return `${y}/${String(m).padStart(2, "0")}`;
-  };
   const preFitSpanYears = Math.max(
     0,
     sellStartYear - startYear + (sellStartMonth - 1) / 12,
   );
   const fitBands = tiers.map((t, idx) => {
-    const fromLabel = formatYm(
-      sellStartYear,
-      sellStartMonth,
-      (t.startYear - 1) * 12,
-    );
-    const toLabel =
-      t.endYear !== null
-        ? formatYm(sellStartYear, sellStartMonth, t.endYear * 12 - 1)
-        : "";
     const periodLabel =
       t.endYear === null
-        ? `POST-FIT Y${t.startYear}+`
+        ? `Y${t.startYear}+`
         : t.startYear === t.endYear
-          ? `FIT Y${t.startYear}`
-          : `FIT Y${t.startYear}–${t.endYear}`;
+          ? `Y${t.startYear}`
+          : `Y${t.startYear}–${t.endYear}`;
     const spanYears =
       t.endYear !== null
         ? Math.max(1, t.endYear - t.startYear + 1)
@@ -602,7 +569,6 @@ function PaybackChartView({
     return {
       key: `${t.startYear}-${t.endYear ?? "open"}-${idx}`,
       periodLabel,
-      dateRange: toLabel ? `${fromLabel}–${toLabel}` : `${fromLabel}–`,
       priceYen: t.priceYenPerKwh,
       flexWeight: spanYears,
       toneIdx: Math.min(2, idx),
@@ -762,11 +728,50 @@ function PaybackChartView({
                     }}
                   />
                 ) : null}
-                {hasBreakEvenYear && breakEvenYearLabel !== currentYearLabel ? (
+                {hasBreakEvenYear ? (
                   <ReferenceLine
                     x={breakEvenYearLabel}
                     stroke="rgba(87, 242, 147, 0.55)"
                     strokeDasharray="3 3"
+                    label={(lblProps: {
+                      viewBox?: { x?: number; y?: number; height?: number };
+                    }) => {
+                      const vx = Number(lblProps?.viewBox?.x ?? 0);
+                      const vy = Number(lblProps?.viewBox?.y ?? 0);
+                      const vh = Number(lblProps?.viewBox?.height ?? 0);
+                      if (!Number.isFinite(vx) || !Number.isFinite(vy)) {
+                        return <g />;
+                      }
+                      const placeLeft = breakEvenIdx >= 3;
+                      const tx = placeLeft ? vx - 6 : vx + 6;
+                      const anchor = placeLeft ? "end" : "start";
+                      const ty = vy + Math.min(24, Math.max(14, vh * 0.08));
+                      return (
+                        <g className="payback-breakeven-label">
+                          <text
+                            x={tx}
+                            y={ty}
+                            textAnchor={anchor}
+                            fill="#57f293"
+                            fontSize={9.5}
+                            fontWeight={700}
+                            fontFamily="JetBrains Mono, monospace"
+                          >
+                            PAYBACK ~{planYearsPart}y {planMonthsPart}m
+                          </text>
+                          <text
+                            x={tx}
+                            y={ty + 11}
+                            textAnchor={anchor}
+                            fill="#9df7be"
+                            fontSize={9.5}
+                            fontFamily="JetBrains Mono, monospace"
+                          >
+                            Est. {breakEvenYm}
+                          </text>
+                        </g>
+                      );
+                    }}
                   />
                 ) : null}
                 <XAxis
@@ -780,6 +785,7 @@ function PaybackChartView({
                     const tx = Number(tickProps.x ?? 0);
                     const ty = Number(tickProps.y ?? 0);
                     const val = String(tickProps.payload?.value ?? "");
+                    const displayVal = isNarrow ? val.replace(/^20/, "'") : val;
                     const isCur = val === currentYearLabel;
                     const isBreakEven = val === breakEvenYearLabel;
                     const fill = isCur
@@ -794,11 +800,11 @@ function PaybackChartView({
                         y={ty + 11}
                         textAnchor="middle"
                         fill={fill}
-                        fontSize={10.5}
+                        fontSize={isNarrow ? 9.5 : 10.5}
                         fontWeight={weight}
                         fontFamily="JetBrains Mono, monospace"
                       >
-                        {val}
+                        {displayVal}
                       </text>
                     );
                   }}
@@ -935,32 +941,32 @@ function PaybackChartView({
               </ComposedChart>
             </ResponsiveContainer>
 
-            <div className="payback-fit-bands" aria-label="FIT Sell Tariff Periods">
-              {preFitSpanYears > 0.05 ? (
-                <div
-                  className="payback-fit-pre"
-                  style={{ flex: `${preFitSpanYears.toFixed(2)} 1 0` }}
-                >
-                  <span className="payback-fit-period">PRE-FIT</span>
-                  <span className="payback-fit-price">¥0</span>
-                </div>
-              ) : null}
-              {fitBands.map((b) => (
-                <div
-                  key={b.key}
-                  className={`payback-fit-band is-tone-${b.toneIdx}`}
-                  style={{ flex: `${b.flexWeight.toFixed(2)} 1 0` }}
-                >
-                  <div className="payback-fit-top">
-                    <span className="payback-fit-period">{b.periodLabel}</span>
-                    <span className="payback-fit-price">
-                      ¥{b.priceYen}
-                      <small>/kWh</small>
-                    </span>
+            <div className="payback-fit-row" aria-label="FIT Sell Tariff Periods">
+              <span className="payback-fit-axis-label">FIT</span>
+              <div className="payback-fit-bands">
+                {preFitSpanYears > 0.05 ? (
+                  <div
+                    className="payback-fit-spacer"
+                    style={{ flex: `${preFitSpanYears.toFixed(2)} 1 0` }}
+                    aria-hidden="true"
+                  />
+                ) : null}
+                {fitBands.map((b) => (
+                  <div
+                    key={b.key}
+                    className={`payback-fit-band is-tone-${b.toneIdx}`}
+                    style={{ flex: `${b.flexWeight.toFixed(2)} 1 0` }}
+                  >
+                    <div className="payback-fit-top">
+                      <span className="payback-fit-period">{b.periodLabel}</span>
+                      <span className="payback-fit-price">
+                        ¥{b.priceYen}
+                        <small>/kWh</small>
+                      </span>
+                    </div>
                   </div>
-                  <div className="payback-fit-dates">{b.dateRange}</div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
           </section>
@@ -993,26 +999,8 @@ function PaybackChartView({
           </div>
         </div>
 
-        {/* 2ページ目: 計画ペイ期間 / 買電単価・基本料金設定 */}
+        {/* 2ページ目: 買電単価・基本料金設定 */}
         <div className="payback-page">
-          <div className="payback-kpi-grid">
-            <div className="sim-summary-card">
-              <div className="sim-summary-head">
-                <span className="sim-summary-title">計画ペイ期間 (試算)</span>
-                <span className="ef-outline-badge sim-pct-badge">
-                  {planBreakEvenYear}年{planBreakEvenMonth}月 達成予定
-                </span>
-              </div>
-              <div className="sim-summary-val">
-                約 {planYearsPart}年 {planMonthsPart}ヶ月
-              </div>
-              <div className="payback-kpi-sub">
-                1〜4年目 ¥{yr1to4Benefit.toLocaleString("ja-JP")}/年 · 5年目〜 ¥
-                {yr5to10Benefit.toLocaleString("ja-JP")}/年
-              </div>
-            </div>
-          </div>
-
           <div className="payback-settings-grid">
             <div className="sim-summary-card payback-settings-card">
               <div className="sim-summary-head">

@@ -3599,29 +3599,43 @@ button.pv-inline-code:hover {
   color: #9a9ea6;
 }
 
-.payback-fit-bands {
+.payback-fit-row {
   display: flex;
-  align-items: stretch;
-  gap: 4px;
-  padding: 6px 16px 6px 44px;
+  align-items: center;
+  padding: 6px 16px 6px 0;
   font-family: var(--font-mono);
 }
 
-.payback-fit-pre,
+.payback-fit-axis-label {
+  width: 44px;
+  padding-right: 8px;
+  text-align: right;
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #88cdff;
+}
+
+.payback-fit-bands {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.payback-fit-spacer {
+  min-width: 0;
+}
+
 .payback-fit-band {
   display: flex;
   flex-direction: column;
   justify-content: center;
   min-width: 0;
-  border-radius: 7px;
-  padding: 5px 8px;
-}
-
-.payback-fit-pre {
-  align-items: center;
-  background-color: rgba(38, 40, 46, 0.45);
-  border: 1px dashed #3b3e4a;
-  color: #8c91a0;
+  border-radius: 6px;
+  padding: 4px 8px;
 }
 
 .payback-fit-band.is-tone-0 {
@@ -3642,8 +3656,8 @@ button.pv-inline-code:hover {
 .payback-fit-top {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
+  justify-content: center;
+  gap: 2px 6px;
   flex-wrap: wrap;
 }
 
@@ -3655,11 +3669,6 @@ button.pv-inline-code:hover {
   white-space: nowrap;
 }
 
-.payback-fit-pre .payback-fit-period {
-  font-size: 9px;
-  color: #8c91a0;
-}
-
 .payback-fit-price {
   font-size: 11px;
   font-weight: 700;
@@ -3667,24 +3676,11 @@ button.pv-inline-code:hover {
   white-space: nowrap;
 }
 
-.payback-fit-pre .payback-fit-price {
-  font-size: 10px;
-  font-weight: 500;
-  color: #9ba0ae;
-}
-
 .payback-fit-price small {
   font-size: 9px;
   font-weight: 400;
   color: #b4d8f5;
   margin-left: 1px;
-}
-
-.payback-fit-dates {
-  font-size: 9px;
-  color: #9bbbd6;
-  margin-top: 2px;
-  white-space: nowrap;
 }
 
 .payback-milestones-grid {
@@ -4321,19 +4317,29 @@ button.pv-inline-code:hover {
     font-size: 8.5px;
   }
 
+  .payback-fit-row {
+    padding: 6px 2px 4px;
+    gap: 5px;
+  }
+
+  .payback-fit-axis-label {
+    width: auto;
+    padding-right: 0;
+    font-size: 9.5px;
+  }
+
   .payback-fit-bands {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
-    padding: 6px 2px 4px;
   }
 
-  .payback-fit-pre {
+  .payback-fit-spacer {
     display: none;
   }
 
   .payback-fit-band {
-    padding: 5px 4px;
+    padding: 4px 3px;
     align-items: center;
     text-align: center;
   }
@@ -4349,15 +4355,28 @@ button.pv-inline-code:hover {
   }
 
   .payback-fit-price {
-    font-size: 11px;
-  }
-
-  .payback-fit-dates {
-    font-size: 8.5px;
+    font-size: 10.5px;
   }
 
   .payback-milestones-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .payback-milestones-grid .sim-month-cell {
+    padding: 5px 1px;
+  }
+
+  .payback-milestones-grid .sim-month-name {
+    font-size: 9.5px;
+  }
+
+  .payback-milestones-grid .sim-month-val {
+    font-size: 10px;
+  }
+
+  .payback-milestones-grid .sim-month-pct {
+    font-size: 9.5px;
   }
 
   .payback-tier-grid {
