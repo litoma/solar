@@ -50,6 +50,10 @@ interface SolarModelViewerElement extends HTMLElement {
   getCameraTarget?(): { toString(): string };
   cameraOrbit: string;
   cameraTarget: string;
+  autoRotate?: boolean;
+  turntableRotation?: number;
+  resetTurntableRotation?(theta?: number): void;
+  jumpCameraToGoal?(): void;
   materialFromPoint?(x: number, y: number): SolarMaterial | null;
   updateHotspot?(cfg: { name: string; position?: string; normal?: string }): void;
 }
@@ -193,9 +197,35 @@ const PV_FACE_AZIMUTH_DEG: Record<1 | 2 | 3 | 4, number> = {
   4: 180, // NORTH (-Z)
 };
 
+let pvAutoRotateStopped = false;
+
+function stopPvAutoRotate(mv: SolarModelViewerElement | null): void {
+  if (!mv || pvAutoRotateStopped) return;
+  pvAutoRotateStopped = true;
+  mv.autoRotate = false;
+  mv.removeAttribute("auto-rotate");
+}
+
 function focusPvRoofFace(pv: 1 | 2 | 3 | 4): void {
   const mv = document.getElementById("pv-roof-viewer") as SolarModelViewerElement | null;
   if (!mv) return;
+  stopPvAutoRotate(mv);
+  const yawRad = mv.turntableRotation ?? 0;
+  if (Math.abs(yawRad) > 1e-4) {
+    const yawDeg = (yawRad * 180) / Math.PI;
+    const prevOrbit = mv.getCameraOrbit?.();
+    const baseThetaDeg =
+      prevOrbit && Number.isFinite(prevOrbit.theta)
+        ? (prevOrbit.theta * 180) / Math.PI
+        : 58;
+    const phiDeg =
+      prevOrbit && Number.isFinite(prevOrbit.phi)
+        ? (prevOrbit.phi * 180) / Math.PI
+        : 65;
+    mv.resetTurntableRotation?.(0);
+    mv.cameraOrbit = `${(baseThetaDeg - yawDeg).toFixed(2)}deg ${phiDeg.toFixed(2)}deg 94%`;
+    mv.jumpCameraToGoal?.();
+  }
   const curOrbit = mv.getCameraOrbit?.();
   const curDeg =
     curOrbit && Number.isFinite(curOrbit.theta)
@@ -1582,6 +1612,27 @@ function setupControls(): void {
     });
     mv.addEventListener("pointerleave", () => {
       setPvHovered(null);
+    });
+    mv.addEventListener("pointerdown", (ev: PointerEvent) => {
+      if (ev.pointerType !== "touch") {
+        stopPvAutoRotate(mv);
+      }
+    });
+    mv.addEventListener("pointerup", () => {
+      stopPvAutoRotate(mv);
+    });
+    mv.addEventListener(
+      "wheel",
+      () => {
+        stopPvAutoRotate(mv);
+      },
+      { passive: true },
+    );
+    mv.addEventListener("camera-change", (ev: Event) => {
+      const detail = (ev as CustomEvent<{ source?: string }>).detail;
+      if (detail?.source === "user-interaction") {
+        stopPvAutoRotate(mv);
+      }
     });
   }
 

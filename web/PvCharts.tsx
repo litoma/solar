@@ -51,17 +51,9 @@ export const PV_SERIES: PvSeriesItem[] = [
 
 const PV_MAP = new Map<PvKey, PvSeriesItem>(PV_SERIES.map((s) => [s.key, s]));
 
-// 時計回りの並び順: 12時から 東(PV2) → 西(PV1, PV3) → 南(該当パネルなしのため0なら非表示) → 北(PV4)
+// 左端(9時)から時計回りに半円配置: 西(PV1, PV3) → 北(PV4) → 南(該当なしは非表示) → 東(PV2)
 // 外周リングの配色: 内側リング(PV1〜4)より一段濃い(暗い)同系色 / 中間色でコントラストを付ける
 const DIRECTION_RING_ORDER: DirectionConfig[] = [
-  {
-    key: "east",
-    label: "EAST",
-    color: "#9e1c60",
-    textColor: "#f472b6",
-    fill: "rgba(104, 12, 60, 0.72)",
-    pvs: ["pv2"],
-  },
   {
     key: "west",
     label: "WEST",
@@ -69,6 +61,14 @@ const DIRECTION_RING_ORDER: DirectionConfig[] = [
     textColor: "#f3cf4a",
     fill: "rgba(88, 74, 8, 0.74)",
     pvs: ["pv1", "pv3"],
+  },
+  {
+    key: "north",
+    label: "NORTH",
+    color: "#0e7490",
+    textColor: "#5ce1f6",
+    fill: "rgba(6, 70, 90, 0.76)",
+    pvs: ["pv4"],
   },
   {
     key: "south",
@@ -79,12 +79,12 @@ const DIRECTION_RING_ORDER: DirectionConfig[] = [
     pvs: [],
   },
   {
-    key: "north",
-    label: "NORTH",
-    color: "#0e7490",
-    textColor: "#5ce1f6",
-    fill: "rgba(6, 70, 90, 0.76)",
-    pvs: ["pv4"],
+    key: "east",
+    label: "EAST",
+    color: "#9e1c60",
+    textColor: "#f472b6",
+    fill: "rgba(104, 12, 60, 0.72)",
+    pvs: ["pv2"],
   },
 ];
 
@@ -188,18 +188,20 @@ type HoverTarget =
   | { kind: "pv"; key: PvKey; x: number; y: number }
   | { kind: "dir"; key: DirectionKey; x: number; y: number };
 
-// 外側リングを太くし、グラフ表示領域を広げる (CENTER 0..56 / INNER 58..126 / OUTER 130..192)
+// 上半円グラフ配置 (CENTER 0..64 / INNER 68..128 / OUTER 132..188)
 const SVG_W = 440;
-const SVG_H = 420;
+const SVG_H = 248;
 const CX = 220;
-const CY = 210;
-const R_HOLE = 56;
-const R1_IN = 58;
-const R1_OUT = 126;
-const R2_IN = 130;
-const R2_OUT = 192;
+const CY = 224;
+const R_HOLE = 64;
+const R1_IN = 68;
+const R1_OUT = 128;
+const R2_IN = 132;
+const R2_OUT = 188;
 const RING_GAP_PX = 2.6;
-const START_RAD = -Math.PI / 2; // 12時方向から時計回り
+const START_RAD = -Math.PI; // 左端 (9時)
+const END_RAD = 0; // 右端 (3時)
+const ARC_SPAN_RAD = END_RAD - START_RAD; // π rad (180°)
 
 /**
  * 極座標 (中心 CX, CY) から SVG 直交座標を求める
@@ -212,39 +214,35 @@ function polarToCart(r: number, rad: number): { x: number; y: number } {
 }
 
 /**
- * 内半径 rIn〜外半径 rOut・開始角〜終了角 のドーナツ扇形 SVG パスを生成する
+ * 上向き半円アーチの SVG パス (底辺を y=CY に揃える)
+ */
+function describeSemiCircleArch(r: number): string {
+  return (
+    `M ${(CX - r).toFixed(2)} ${CY.toFixed(2)} ` +
+    `A ${r} ${r} 0 0 1 ${(CX + r).toFixed(2)} ${CY.toFixed(2)} Z`
+  );
+}
+
+/**
+ * 内半径 rIn〜外半径 rOut・開始角〜終了角 の半円ドーナツ扇形 SVG パスを生成する
  */
 function describeAnnularSector(
   rIn: number,
   rOut: number,
   startRad: number,
   endRad: number,
-  sliceCount: number,
 ): string {
   const span = endRad - startRad;
   if (span <= 0) return "";
 
-  if (sliceCount <= 1 || span >= Math.PI * 1.999) {
-    const o0 = polarToCart(rOut, startRad);
-    const oMid = polarToCart(rOut, startRad + Math.PI);
-    const i0 = polarToCart(rIn, startRad);
-    const iMid = polarToCart(rIn, startRad + Math.PI);
-    return (
-      `M ${o0.x.toFixed(2)} ${o0.y.toFixed(2)} ` +
-      `A ${rOut} ${rOut} 0 1 1 ${oMid.x.toFixed(2)} ${oMid.y.toFixed(2)} ` +
-      `A ${rOut} ${rOut} 0 1 1 ${o0.x.toFixed(2)} ${o0.y.toFixed(2)} ` +
-      `M ${i0.x.toFixed(2)} ${i0.y.toFixed(2)} ` +
-      `A ${rIn} ${rIn} 0 1 0 ${iMid.x.toFixed(2)} ${iMid.y.toFixed(2)} ` +
-      `A ${rIn} ${rIn} 0 1 0 ${i0.x.toFixed(2)} ${i0.y.toFixed(2)} Z`
-    );
-  }
-
+  const atStartEdge = Math.abs(startRad - START_RAD) < 1e-4;
+  const atEndEdge = Math.abs(endRad - END_RAD) < 1e-4;
   const daIn = Math.min(RING_GAP_PX / (2 * rIn), span * 0.25);
   const daOut = Math.min(RING_GAP_PX / (2 * rOut), span * 0.25);
-  const a0Out = startRad + daOut;
-  const a1Out = endRad - daOut;
-  const a0In = startRad + daIn;
-  const a1In = endRad - daIn;
+  const a0Out = atStartEdge ? startRad : startRad + daOut;
+  const a1Out = atEndEdge ? endRad : endRad - daOut;
+  const a0In = atStartEdge ? startRad : startRad + daIn;
+  const a1In = atEndEdge ? endRad : endRad - daIn;
 
   const p0Out = polarToCart(rOut, a0Out);
   const p1Out = polarToCart(rOut, a1Out);
@@ -323,9 +321,9 @@ function buildRingSlices(annual: AnnualPvBreakdown): {
     if (dirKwh <= 0 || activePvs.length === 0) continue;
 
     const dirStart = cursor;
-      const dirMembers: InnerArcSlice[] = [];
-      for (const item of activePvs) {
-      const spanRad = (item.kwh / annual.total) * Math.PI * 2;
+    const dirMembers: InnerArcSlice[] = [];
+    for (const item of activePvs) {
+      const spanRad = (item.kwh / annual.total) * ARC_SPAN_RAD;
       const pvStart = cursor;
       const pvEnd = cursor + spanRad;
       cursor = pvEnd;
@@ -409,7 +407,7 @@ function PvDonutChart({
       ? outerSlices.find((d) => d.key === hover.key) ?? null
       : null;
 
-  const totalFontSize = annual.total >= 1000 ? 16 : 19;
+  const totalFontSize = annual.total >= 1000 ? 15.5 : 18;
 
   return (
     <div
@@ -426,26 +424,21 @@ function PvDonutChart({
         >
           {annual.total <= 0 ? (
             <>
-              <circle
-                cx={CX}
-                cy={CY}
-                r={(R1_IN + R2_OUT) / 2}
-                fill="none"
-                stroke="#30333d"
-                strokeWidth={R2_OUT - R1_IN}
+              <path
+                d={describeAnnularSector(R1_IN, R2_OUT, START_RAD, END_RAD)}
+                fill="#30333d"
               />
-              <circle
-                cx={CX}
-                cy={CY}
-                r={R_HOLE - 2}
+              <path
+                d={describeSemiCircleArch(R_HOLE - 2)}
                 fill="#24262d"
                 stroke="#3f424c"
                 strokeWidth={1.2}
               />
               <text
                 x={CX}
-                y={CY - 8}
+                y={CY - 34}
                 textAnchor="middle"
+                dominantBaseline="central"
                 fill="#d7bd72"
                 fontSize={10.5}
                 fontWeight={600}
@@ -456,8 +449,9 @@ function PvDonutChart({
               </text>
               <text
                 x={CX}
-                y={CY + 12}
+                y={CY - 14}
                 textAnchor="middle"
+                dominantBaseline="central"
                 fill="#9397a5"
                 fontSize={11.5}
                 fontFamily="JetBrains Mono, monospace"
@@ -476,7 +470,6 @@ function PvDonutChart({
                     R2_OUT,
                     d.startRad,
                     d.endRad,
-                    outerSlices.length,
                   );
                   const active = isOuterActive(d);
                   const dimmed = Boolean(hover) && !active;
@@ -486,7 +479,7 @@ function PvDonutChart({
                     : (R2_IN + R2_OUT) / 2;
                   const arcLen = rMid * span;
                   const isTiny = d.isMerged ? arcLen < 48 : arcLen < 42;
-                  const isCompact = d.isMerged ? arcLen < 78 : arcLen < 68;
+                  const isCompact = d.isMerged ? arcLen < 72 : arcLen < 64;
                   const labelPos = polarToCart(
                     d.isMerged && isCompact ? R1_IN + (R2_OUT - R1_IN) * 0.68 : isCompact ? rMid + 3 : rMid,
                     d.midRad,
@@ -663,15 +656,14 @@ function PvDonutChart({
                     R1_OUT,
                     s.startRad,
                     s.endRad,
-                    Math.max(innerSlices.length, outerSlices.length),
                   );
                   const active = isInnerActive(s);
                   const dimmed = Boolean(hover) && !active;
                   const rMid = (R1_IN + R1_OUT) / 2;
                   const arcLen = rMid * (s.endRad - s.startRad);
-                  const isCompact = arcLen < 78;
-                  const isTiny = arcLen < 36;
-                  const labelPos = polarToCart(isCompact ? rMid + 6 : rMid, s.midRad);
+                  const isCompact = arcLen < 72;
+                  const isTiny = arcLen < 34;
+                  const labelPos = polarToCart(isCompact ? rMid + 6 : rMid + 4, s.midRad);
                   const callout = isTiny
                     ? computeCalloutAnchor(s.midRad, R2_OUT + 12)
                     : null;
@@ -762,11 +754,11 @@ function PvDonutChart({
                         <g className="pv-donut-slice-label">
                           <text
                             x={labelPos.x}
-                            y={labelPos.y - 13.5}
+                            y={labelPos.y - 12.5}
                             textAnchor="middle"
                             dominantBaseline="central"
                             fill="#ffffff"
-                            fontSize={13}
+                            fontSize={12.5}
                             fontWeight={700}
                             fontFamily="JetBrains Mono, monospace"
                           >
@@ -774,11 +766,11 @@ function PvDonutChart({
                           </text>
                           <text
                             x={labelPos.x}
-                            y={labelPos.y + 1}
+                            y={labelPos.y + 0.5}
                             textAnchor="middle"
                             dominantBaseline="central"
                             fill={s.color}
-                            fontSize={12}
+                            fontSize={11.5}
                             fontWeight={700}
                             fontFamily="JetBrains Mono, monospace"
                           >
@@ -786,11 +778,11 @@ function PvDonutChart({
                           </text>
                           <text
                             x={labelPos.x}
-                            y={labelPos.y + 15}
+                            y={labelPos.y + 13.5}
                             textAnchor="middle"
                             dominantBaseline="central"
                             fill="#e2e5ef"
-                            fontSize={9.8}
+                            fontSize={9.5}
                             fontWeight={500}
                             fontFamily="JetBrains Mono, monospace"
                           >
@@ -803,18 +795,16 @@ function PvDonutChart({
                 })}
               </g>
 
-              {/* 中央の円: 選択年と年間総発電量 */}
-              <circle
-                cx={CX}
-                cy={CY}
-                r={R_HOLE - 2}
+              {/* 中央の半円: 選択年と年間総発電量 */}
+              <path
+                d={describeSemiCircleArch(R_HOLE - 2)}
                 fill="#24262d"
                 stroke="#454852"
                 strokeWidth={1.2}
               />
               <text
                 x={CX}
-                y={CY - 20}
+                y={CY - 34}
                 textAnchor="middle"
                 dominantBaseline="central"
                 fill="#fbdd84"
@@ -827,7 +817,7 @@ function PvDonutChart({
               </text>
               <text
                 x={CX}
-                y={CY + 1}
+                y={CY - 13}
                 textAnchor="middle"
                 dominantBaseline="central"
                 fill="#f2f4f8"
@@ -840,18 +830,6 @@ function PvDonutChart({
                   {" "}kWh
                 </tspan>
               </text>
-              <text
-                x={CX}
-                y={CY + 21}
-                textAnchor="middle"
-                dominantBaseline="central"
-                fill="#9aa0ae"
-                fontSize={8.5}
-                letterSpacing="0.04em"
-                fontFamily="JetBrains Mono, monospace"
-              >
-                (PV &amp; DIRECTION)
-              </text>
             </>
           )}
         </svg>
@@ -861,11 +839,11 @@ function PvDonutChart({
             className="pv-donut-tooltip"
             style={{
               left: `${Math.min(76, Math.max(24, (hover.x / SVG_W) * 100))}%`,
-              top: hover.y < CY * 0.85
-                ? `${Math.min(70, ((hover.y + 24) / SVG_H) * 100)}%`
+              top: hover.y < CY * 0.62
+                ? `${Math.min(62, ((hover.y + 22) / SVG_H) * 100)}%`
                 : undefined,
-              bottom: hover.y >= CY * 0.85
-                ? `${Math.min(74, ((SVG_H - hover.y + 18) / SVG_H) * 100)}%`
+              bottom: hover.y >= CY * 0.62
+                ? `${Math.min(68, ((SVG_H - hover.y + 16) / SVG_H) * 100)}%`
                 : undefined,
             }}
             onClick={(e) => e.stopPropagation()}

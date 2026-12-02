@@ -54,15 +54,15 @@ const STATUS_META: Record<
 type SiteHelpTermKey =
   | "CAP"
   | "EFF"
-  | "YIELD"
-  | "MEAS"
   | "EXP"
-  | "PR"
-  | "POA"
-  | "WARRANTY_CURVE"
   | "GUARANTEE_FLOOR"
-  | "STC_EST_RETENTION"
-  | "SIMULATED_PACE";
+  | "MEAS"
+  | "POA"
+  | "PR"
+  | "PV_RETENTION"
+  | "SIMULATED_PACE"
+  | "WARRANTY_CURVE"
+  | "YIELD";
 
 type HelpSegment = string | { code: string; target?: SiteHelpTermKey };
 
@@ -74,17 +74,17 @@ interface HelpTermEntry {
 }
 
 const SITE_HELP_ORDER: readonly SiteHelpTermKey[] = [
-  "PR",
-  "POA",
   "CAP",
   "EFF",
-  "YIELD",
-  "MEAS",
   "EXP",
-  "WARRANTY_CURVE",
   "GUARANTEE_FLOOR",
-  "STC_EST_RETENTION",
+  "MEAS",
+  "POA",
+  "PR",
+  "PV_RETENTION",
   "SIMULATED_PACE",
+  "WARRANTY_CURVE",
+  "YIELD",
 ];
 
 function buildSiteHelpCatalog(
@@ -168,11 +168,11 @@ function buildSiteHelpCatalog(
       title: "GUARANTEE FLOOR",
       segments: ["最低保証ライン（2026年 99.0% → 年-0.4% → 2055年度 87.4%）"],
     },
-    STC_EST_RETENTION: {
-      key: "STC_EST_RETENTION",
-      title: "STC EST. RETENTION",
+    PV_RETENTION: {
+      key: "PV_RETENTION",
+      title: "PV RETENTION",
       segments: [
-        "年度累計の実測ベース推定維持率（保証下限の大幅下回り時は赤点表示）\n1年目（",
+        "年度累計の実測ベース推定出力維持率（保証下限の大幅下回り時は赤点表示）\n1年目（",
         { code: "PR ÷ 0.945" },
         "）：前年比較不可のため直流損失（5.5%）を割り戻し算出（周囲の影を含む暫定値）\n2年目〜（",
         { code: "(当年PR ÷ 1年目PR) × 99.5%" },
@@ -183,7 +183,7 @@ function buildSiteHelpCatalog(
       key: "SIMULATED_PACE",
       title: "SIMULATED PACE",
       segments: [
-        "同期間のメーカー試算（CanaTARO 日割り・年-0.4%減衰考慮）に対する実測ペース比",
+        "同期間のメーカー試算（CanaTARO 日割り・年-0.4%減衰考慮）に対する実測ペース比\n算出条件：全日実測日（900分以上）のPV系統合算値（DC）のみ対象（不完全日・推計日・当日は除外のため、全日・PCS出力集計の月別グラフと数値差あり）",
       ],
     },
   };
@@ -434,7 +434,7 @@ function WarrantyCurveTooltip({ active, payload }: CurveTooltipProps) {
       </div>
       <div className="sim-tooltip-row">
         <span className="sim-tooltip-dot is-meas" />
-        <span className="sim-tooltip-label">STC Est. Retention</span>
+        <span className="sim-tooltip-label">PV Retention</span>
         <span className="sim-tooltip-val">
           {pt.measuredRetentionPct !== null
             ? `${pt.measuredRetentionPct.toFixed(1)}%`
@@ -533,6 +533,13 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
               </span>
               <span className="pv-health-year-denom">/ 100%</span>
             </div>
+            <div className="pv-health-bar-guide">
+              <span className="is-check">&lt;70% CHECK</span>
+              <span className="pv-health-bar-sep">/</span>
+              <span className="is-warn">70–80% WARN</span>
+              <span className="pv-health-bar-sep">/</span>
+              <span className="is-ok">≥80% OK</span>
+            </div>
             <div
               className="pv-health-term-track"
               role="progressbar"
@@ -555,13 +562,6 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
               <span className="pv-health-term-tick-lbl is-70">70%</span>
               <span className="pv-health-term-tick-lbl is-80">80%</span>
               <span className="pv-health-term-tick-lbl is-end">100%</span>
-            </div>
-            <div className="pv-health-bar-guide">
-              <span className="is-check">&lt;70% CHECK</span>
-              <span className="pv-health-bar-sep">/</span>
-              <span className="is-warn">70–80% WARN</span>
-              <span className="pv-health-bar-sep">/</span>
-              <span className="is-ok">≥80% OK</span>
             </div>
             <div className="pv-health-sub-note">
               Evaluates full days (≥900 min) only; today &amp; estimates excluded.
@@ -714,11 +714,11 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
               )}
             </div>
             <div className="pv-health-gauge-labels">
-              <span>90%</span>
-              <span>95%</span>
-              <span>100%</span>
-              <span>105%</span>
-              <span>110%</span>
+              <span className="pv-health-gauge-lbl is-0">90%</span>
+              <span className="pv-health-gauge-lbl is-25">95%</span>
+              <span className="pv-health-gauge-lbl is-50">100%</span>
+              <span className="pv-health-gauge-lbl is-75">105%</span>
+              <span className="pv-health-gauge-lbl is-100">110%</span>
             </div>
           </div>
 
@@ -753,22 +753,16 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
       pt.simulatedPacePct ?? (pt.isCurrentYear ? health.canataroPacePct : null),
   }));
 
-  // 30年保証カーブのY軸下限/上限をデータに合わせる
+  // 30年保証カーブのY軸は基本 85〜110% とし、範囲外データがある年のみ拡張する
   let minY = 85;
-  let maxY = 104;
+  let maxY = 110;
   for (const pt of curveData) {
-    if (pt.measuredRetentionPct !== null && pt.measuredRetentionPct - 4 < minY) {
-      minY = Math.floor(pt.measuredRetentionPct - 4);
-    }
-    if (pt.measuredRetentionPct !== null && pt.measuredRetentionPct + 4 > maxY) {
-      maxY = Math.ceil(pt.measuredRetentionPct + 4);
-    }
-    if (pt.simulatedPacePct !== null && pt.simulatedPacePct + 4 > maxY) {
-      maxY = Math.ceil(pt.simulatedPacePct + 4);
+    for (const val of [pt.measuredRetentionPct, pt.simulatedPacePct]) {
+      if (val === null) continue;
+      if (val < minY) minY = Math.max(50, Math.floor(val / 5) * 5);
+      if (val > maxY) maxY = Math.ceil(val / 5) * 5;
     }
   }
-  minY = Math.max(50, Math.min(84, minY));
-  maxY = Math.max(104, Math.ceil(maxY / 2) * 2);
 
   const renderPointDot = (
     keyPrefix: string,
@@ -826,8 +820,8 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
             </span>
             <span className="pv-health-leg-item">
               <span className="pv-health-leg-dot" />
-              <span>STC EST. RETENTION</span>
-              <SiteHelpButton term="STC_EST_RETENTION" activeTerm={activeHelpTerm} />
+              <span>PV RETENTION</span>
+              <SiteHelpButton term="PV_RETENTION" activeTerm={activeHelpTerm} />
             </span>
             <span className="pv-health-leg-item">
               <span className="pv-health-leg-dot is-pace" />
@@ -863,6 +857,7 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
                 />
                 <YAxis
                   domain={[minY, maxY]}
+                  ticks={minY === 85 && maxY === 110 ? [85, 90, 95, 100, 105, 110] : undefined}
                   tickFormatter={(v) => `${v}%`}
                   tick={{ fill: "#8f94a2", fontSize: 10, fontFamily: "JetBrains Mono" }}
                   axisLine={false}

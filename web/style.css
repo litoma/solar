@@ -2058,7 +2058,7 @@ button.pv-inline-code:hover {
 .pv-health-table tbody td {
   padding-top: 7px;
   padding-bottom: 7px;
-  font-size: 11px;
+  font-size: 11.5px;
 }
 
 .pv-spec-table th.is-center,
@@ -2071,7 +2071,7 @@ button.pv-inline-code:hover {
 }
 
 .pv-health-dir-col {
-  font-size: 10px;
+  font-size: 10.5px;
   color: #9da1ae;
 }
 
@@ -2187,11 +2187,40 @@ button.pv-inline-code:hover {
 }
 
 .pv-health-gauge-labels {
-  display: flex;
-  justify-content: space-between;
+  position: relative;
+  height: 12px;
   font-family: var(--font-mono);
   font-size: 8.5px;
   color: #7d8290;
+}
+
+.pv-health-gauge-lbl {
+  position: absolute;
+  top: 0;
+  line-height: 1.2;
+}
+
+.pv-health-gauge-lbl.is-0 {
+  left: 0;
+}
+
+.pv-health-gauge-lbl.is-25 {
+  left: 25%;
+  transform: translateX(-50%);
+}
+
+.pv-health-gauge-lbl.is-50 {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.pv-health-gauge-lbl.is-75 {
+  left: 75%;
+  transform: translateX(-50%);
+}
+
+.pv-health-gauge-lbl.is-100 {
+  right: 0;
 }
 
 .pv-health-pair-labels,
@@ -3117,7 +3146,7 @@ button.pv-inline-code:hover {
 .pv-donut-svg-stage {
   position: relative;
   width: 100%;
-  max-width: 340px;
+  max-width: 440px;
   margin: 0 auto;
 }
 
@@ -3824,9 +3853,14 @@ button.pv-inline-code:hover {
     font-size: 8px;
   }
 
-  .pv-health-table thead th,
-  .pv-health-table tbody td {
+  .pv-health-table thead th {
     font-size: 9px;
+    padding-left: 3px;
+    padding-right: 3px;
+  }
+
+  .pv-health-table tbody td {
+    font-size: 10px;
     padding-left: 3px;
     padding-right: 3px;
   }
@@ -3863,14 +3897,14 @@ button.pv-inline-code:hover {
   }
 
   .pv-health-dir-col {
-    font-size: 8.5px;
+    font-size: 9px;
   }
 
   .pv-health-table .pv-spec-unit {
     display: block;
     margin-left: 0;
     margin-top: 1px;
-    font-size: 7.5px;
+    font-size: 8px;
     font-weight: 400;
     color: #8f94a2;
     line-height: 1.15;
@@ -3881,7 +3915,7 @@ button.pv-inline-code:hover {
   }
 
   .pv-donut-svg-stage {
-    max-width: 310px;
+    max-width: 390px;
   }
 
   .pv-guide-stack {
@@ -4086,14 +4120,20 @@ button.pv-inline-code:hover {
 }
 
 @media (max-width: 390px) {
-  .pv-spec-table thead th {
+  .pv-spec-table thead th,
+  .pv-health-table thead th {
     font-size: 8.5px;
     padding: 6px 3px;
   }
 
-  .pv-spec-table tbody td {
+  .pv-spec-table tbody td,
+  .pv-health-table tbody td {
     font-size: 9.2px;
     padding: 6px 3px;
+  }
+
+  .pv-health-dir-col {
+    font-size: 8.5px;
   }
 
   .pv-spec-sub {
