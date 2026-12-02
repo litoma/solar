@@ -16,11 +16,8 @@ import {
   type RGB,
 } from "./RoofModel3D";
 import { mountOrUpdateSimulationChart } from "./SimulationChart";
-import {
-  mountOrUpdateSummaryCharts,
-  type DailyFlowEdge,
-  type MonthlyTotalsData,
-} from "./SummaryCharts";
+import { attachLoopSnapPager } from "./snapPager";
+import { mountOrUpdateSummaryCharts, type DailyFlowEdge, type MonthlyTotalsData } from "./SummaryCharts";
 
 interface SolarMaterial {
   name: string;
@@ -297,23 +294,26 @@ function stopSolarWaveLoop(): void {
   }
 }
 
+function isPvPagerFirstPage(): boolean {
+  const pager = document.getElementById("pv-pager");
+  if (!pager || pager.clientWidth === 0) return true;
+  if (pager.dataset.activePage !== undefined) {
+    return Number(pager.dataset.activePage) === 0;
+  }
+  return Math.round(pager.scrollLeft / pager.clientWidth) === 0;
+}
+
 function startSolarWaveLoop(mv: SolarModelViewerElement | null): void {
   if (!mv || solarWaveRafId !== null) return;
   if (document.hidden || !solarWaveViewerInView) return;
-  const pager = document.getElementById("pv-pager");
-  if (pager && pager.clientWidth > 0 && Math.round(pager.scrollLeft / pager.clientWidth) !== 0) {
-    return;
-  }
+  if (!isPvPagerFirstPage()) return;
   if (!mv.model?.getMaterialByName("sun_beam") && !mv.model?.getMaterialByName("sun_halo_wave_0")) {
     return;
   }
 
   const tick = () => {
     solarWaveRafId = null;
-    if (document.hidden || !solarWaveViewerInView) return;
-    if (pager && pager.clientWidth > 0 && Math.round(pager.scrollLeft / pager.clientWidth) !== 0) {
-      return;
-    }
+    if (document.hidden || !solarWaveViewerInView || !isPvPagerFirstPage()) return;
     if (!syncSolarWaveOpacity(mv)) return;
     solarWaveRafId = window.requestAnimationFrame(tick);
   };
@@ -1438,20 +1438,24 @@ function setupSnapPager(pagerId: string, dotsSelector: string): void {
       btn.setAttribute("aria-selected", isAct ? "true" : "false");
     });
   };
-  pager.addEventListener("scroll", () => {
-    const idx = Math.round(
-      pager.scrollLeft / Math.max(1, pager.clientWidth),
-    );
-    updateDots(idx);
+  const ctrl = attachLoopSnapPager({
+    pager,
+    onPageChange: (idx) => {
+      updateDots(idx);
+      if (pagerId === "pv-pager") {
+        const mv = document.getElementById("pv-roof-viewer") as SolarModelViewerElement | null;
+        if (idx === 0) {
+          startSolarWaveLoop(mv);
+        } else {
+          stopSolarWaveLoop();
+        }
+      }
+    },
   });
   dots.forEach((btn) => {
     btn.addEventListener("click", () => {
       const idx = Number(btn.dataset.page || 0);
-      pager.scrollTo({
-        left: idx * pager.clientWidth,
-        behavior: "smooth",
-      });
-      updateDots(idx);
+      ctrl.goToPage(idx);
     });
   });
 }
@@ -1585,19 +1589,6 @@ function setupControls(): void {
       );
       io.observe(mv);
     }
-    document.getElementById("pv-pager")?.addEventListener(
-      "scroll",
-      () => {
-        const pager = document.getElementById("pv-pager");
-        if (!pager || pager.clientWidth === 0) return;
-        if (Math.round(pager.scrollLeft / pager.clientWidth) === 0) {
-          startSolarWaveLoop(mv);
-        } else {
-          stopSolarWaveLoop();
-        }
-      },
-      { passive: true },
-    );
     let mvRaf = 0;
     mv.addEventListener("pointermove", (ev: PointerEvent) => {
       if (mvRaf) return;
