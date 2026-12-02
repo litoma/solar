@@ -621,7 +621,18 @@
                     <th scope="col">MODEL</th>
                     <th scope="col">QTY</th>
                     <th scope="col" class="col-per-panel is-num">CAP./PANEL</th>
-                    <th scope="col" class="is-num">CAP.</th>
+                    <th scope="col" class="is-num">
+                      <span class="pv-health-th-inline">
+                        <span>CAP.</span>
+                        <button
+                          type="button"
+                          class="pv-health-help-btn"
+                          data-pv-help="CAP"
+                          aria-label="CAP.の解説を表示"
+                          title="CAP.の用語解説"
+                        >?</button>
+                      </span>
+                    </th>
                     <th scope="col" class="col-wt-panel is-num">WT/PANEL</th>
                     <th scope="col" class="is-num">TOTAL WT</th>
                     <th scope="col" class="is-num">
@@ -772,15 +783,10 @@
             <div id="sim-chart-root"></div>
           </div>
 
-          <!-- 2ページ目: 選択年のPV毎・方位毎 年間発電量 (二重円グラフ) + 30年出力保証カーブ -->
+          <!-- 2ページ目: 選択年のPV毎・方位毎 年間発電量 (円グラフ) + 30年出力保証カーブ -->
           <div class="pv-page pv-charts-page">
             <div id="pv-charts-root"></div>
             <div id="pv-warranty-curve-root"></div>
-          </div>
-
-          <!-- 3ページ目: 30年出力保証カーブの日本語解説・注記 -->
-          <div class="pv-page pv-guide-page">
-            <div id="pv-warranty-guide-root"></div>
           </div>
         </div>
 
@@ -789,8 +795,6 @@
             data-page="0"></button>
           <button type="button" role="tab" aria-selected="false" aria-label="ページ 2" class="pv-dot"
             data-page="1"></button>
-          <button type="button" role="tab" aria-selected="false" aria-label="ページ 3" class="pv-dot"
-            data-page="2"></button>
         </div>
       </div>
     </section>

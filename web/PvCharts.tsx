@@ -172,6 +172,8 @@ interface OuterArcSlice {
   key: DirectionKey;
   label: string;
   pvs: InnerArcSlice[];
+  isMerged: boolean;
+  mergedPv: InnerArcSlice | null;
   kwh: number;
   sharePct: number;
   color: string;
@@ -321,9 +323,8 @@ function buildRingSlices(annual: AnnualPvBreakdown): {
     if (dirKwh <= 0 || activePvs.length === 0) continue;
 
     const dirStart = cursor;
-    const dirMembers: InnerArcSlice[] = [];
-
-    for (const item of activePvs) {
+      const dirMembers: InnerArcSlice[] = [];
+      for (const item of activePvs) {
       const spanRad = (item.kwh / annual.total) * Math.PI * 2;
       const pvStart = cursor;
       const pvEnd = cursor + spanRad;
@@ -345,19 +346,25 @@ function buildRingSlices(annual: AnnualPvBreakdown): {
         midRad: (pvStart + pvEnd) / 2,
       };
       dirMembers.push(innerSlice);
-      innerSlices.push(innerSlice);
     }
 
     const dirEnd = cursor;
+    const isMerged = dirMembers.length === 1;
+    const mergedPv = isMerged ? dirMembers[0] : null;
+    if (!isMerged) {
+      innerSlices.push(...dirMembers);
+    }
     outerSlices.push({
       key: dir.key,
       label: dir.label,
       pvs: dirMembers,
+      isMerged,
+      mergedPv,
       kwh: dirKwh,
       sharePct: (dirKwh / annual.total) * 100,
-      color: dir.color,
-      textColor: dir.textColor,
-      fill: dir.fill,
+      color: mergedPv ? mergedPv.color : dir.color,
+      textColor: mergedPv ? mergedPv.color : dir.textColor,
+      fill: mergedPv ? mergedPv.fill : dir.fill,
       startRad: dirStart,
       endRad: dirEnd,
       midRad: (dirStart + dirEnd) / 2,
@@ -395,7 +402,7 @@ function PvDonutChart({
 
   const hoveredInner =
     hover?.kind === "pv"
-      ? innerSlices.find((s) => s.key === hover.key) ?? null
+      ? outerSlices.flatMap((d) => d.pvs).find((s) => s.key === hover.key) ?? null
       : null;
   const hoveredOuter =
     hover?.kind === "dir"
@@ -460,11 +467,12 @@ function PvDonutChart({
             </>
           ) : (
             <>
-              {/* 外側の円: 方位 (太めの幅にして方位名・%・kWhをすべて表示) */}
+              {/* 外側・統合リング: 複数PVがある方位は外側のみ、単独PVの方位 (EAST/NORTH) は内外を1つに統合 */}
               <g className="pv-donut-outer-ring">
                 {outerSlices.map((d) => {
+                  const rIn = d.isMerged ? R1_IN : R2_IN;
                   const pathD = describeAnnularSector(
-                    R2_IN,
+                    rIn,
                     R2_OUT,
                     d.startRad,
                     d.endRad,
@@ -472,12 +480,15 @@ function PvDonutChart({
                   );
                   const active = isOuterActive(d);
                   const dimmed = Boolean(hover) && !active;
-                  const rMid = (R2_IN + R2_OUT) / 2;
-                  const arcLen = rMid * (d.endRad - d.startRad);
-                  const isTiny = arcLen < 42;
-                  const isCompact = arcLen < 68;
+                  const span = d.endRad - d.startRad;
+                  const rMid = d.isMerged
+                    ? R1_IN + (R2_OUT - R1_IN) * 0.56
+                    : (R2_IN + R2_OUT) / 2;
+                  const arcLen = rMid * span;
+                  const isTiny = d.isMerged ? arcLen < 48 : arcLen < 42;
+                  const isCompact = d.isMerged ? arcLen < 78 : arcLen < 68;
                   const labelPos = polarToCart(
-                    isCompact ? rMid + 3 : rMid,
+                    d.isMerged && isCompact ? R1_IN + (R2_OUT - R1_IN) * 0.68 : isCompact ? rMid + 3 : rMid,
                     d.midRad,
                   );
                   const callout = isTiny
@@ -489,20 +500,25 @@ function PvDonutChart({
                       key={d.key}
                       className={`pv-donut-slice${active ? " is-active" : ""}${dimmed ? " is-dimmed" : ""}`}
                       onMouseEnter={() =>
-                        setHover({
-                          kind: "dir",
-                          key: d.key,
-                          x: labelPos.x,
-                          y: labelPos.y,
-                        })
+                        setHover(
+                          d.mergedPv
+                            ? { kind: "pv", key: d.mergedPv.key, x: labelPos.x, y: labelPos.y }
+                            : { kind: "dir", key: d.key, x: labelPos.x, y: labelPos.y },
+                        )
                       }
                       onClick={(e) => {
                         e.stopPropagation();
-                        setHover((prev) =>
-                          prev?.kind === "dir" && prev.key === d.key
+                        setHover((prev) => {
+                          if (d.mergedPv) {
+                            const pvKey = d.mergedPv.key;
+                            return prev?.kind === "pv" && prev.key === pvKey
+                              ? null
+                              : { kind: "pv", key: pvKey, x: labelPos.x, y: labelPos.y };
+                          }
+                          return prev?.kind === "dir" && prev.key === d.key
                             ? null
-                            : { kind: "dir", key: d.key, x: labelPos.x, y: labelPos.y },
-                        );
+                            : { kind: "dir", key: d.key, x: labelPos.x, y: labelPos.y };
+                        });
                       }}
                     >
                       <path
@@ -531,7 +547,7 @@ function PvDonutChart({
                             fontWeight={700}
                             fontFamily="JetBrains Mono, monospace"
                           >
-                            {d.label}
+                            {d.mergedPv ? `${d.label} · ${d.mergedPv.label}` : d.label}
                           </text>
                           <text
                             x={callout.tx}
@@ -550,19 +566,22 @@ function PvDonutChart({
                         <g className="pv-donut-slice-label">
                           <text
                             x={labelPos.x}
-                            y={labelPos.y - 6}
+                            y={labelPos.y - 11}
                             textAnchor="middle"
                             dominantBaseline="central"
                             fill="#ffffff"
-                            fontSize={11.5}
+                            fontSize={10.5}
                             fontWeight={700}
                             fontFamily="JetBrains Mono, monospace"
                           >
                             {d.label}
+                            {d.mergedPv && (
+                              <tspan fill={d.mergedPv.color}> · {d.mergedPv.label}</tspan>
+                            )}
                           </text>
                           <text
                             x={labelPos.x}
-                            y={labelPos.y + 8}
+                            y={labelPos.y + 1.5}
                             textAnchor="middle"
                             dominantBaseline="central"
                             fill={d.textColor}
@@ -572,12 +591,26 @@ function PvDonutChart({
                           >
                             {d.sharePct.toFixed(1)}%
                           </text>
+                          {d.isMerged && (
+                            <text
+                              x={labelPos.x}
+                              y={labelPos.y + 13.5}
+                              textAnchor="middle"
+                              dominantBaseline="central"
+                              fill="#e8ebf3"
+                              fontSize={9}
+                              fontWeight={500}
+                              fontFamily="JetBrains Mono, monospace"
+                            >
+                              {d.kwh.toFixed(1)} kWh
+                            </text>
+                          )}
                         </g>
                       ) : (
                         <g className="pv-donut-slice-label">
                           <text
                             x={labelPos.x}
-                            y={labelPos.y - 13.5}
+                            y={labelPos.y - 14.5}
                             textAnchor="middle"
                             dominantBaseline="central"
                             fill="#ffffff"
@@ -587,6 +620,9 @@ function PvDonutChart({
                             fontFamily="JetBrains Mono, monospace"
                           >
                             {d.label}
+                            {d.mergedPv && (
+                              <tspan fill={d.mergedPv.color}> · {d.mergedPv.label}</tspan>
+                            )}
                           </text>
                           <text
                             x={labelPos.x}
@@ -594,7 +630,7 @@ function PvDonutChart({
                             textAnchor="middle"
                             dominantBaseline="central"
                             fill={d.textColor}
-                            fontSize={11.5}
+                            fontSize={12}
                             fontWeight={700}
                             fontFamily="JetBrains Mono, monospace"
                           >
@@ -602,11 +638,11 @@ function PvDonutChart({
                           </text>
                           <text
                             x={labelPos.x}
-                            y={labelPos.y + 14.5}
+                            y={labelPos.y + 15.5}
                             textAnchor="middle"
                             dominantBaseline="central"
                             fill="#e8ebf3"
-                            fontSize={9.8}
+                            fontSize={10}
                             fontWeight={500}
                             fontFamily="JetBrains Mono, monospace"
                           >
@@ -627,7 +663,7 @@ function PvDonutChart({
                     R1_OUT,
                     s.startRad,
                     s.endRad,
-                    innerSlices.length,
+                    Math.max(innerSlices.length, outerSlices.length),
                   );
                   const active = isInnerActive(s);
                   const dimmed = Boolean(hover) && !active;
@@ -849,10 +885,12 @@ function PvDonutChart({
                     <span className="sim-tooltip-label">TOTAL SHARE:</span>
                     <span className="sim-tooltip-pct">{hoveredInner.sharePct.toFixed(1)}%</span>
                   </div>
-                  <div className="sim-tooltip-row">
-                    <span className="sim-tooltip-label">{hoveredInner.directionLabel} SHARE:</span>
-                    <span>{hoveredInner.dirSharePct.toFixed(1)}%</span>
-                  </div>
+                  {hoveredInner.dirSharePct < 99.9 && (
+                    <div className="sim-tooltip-row">
+                      <span className="sim-tooltip-label">{hoveredInner.directionLabel} SHARE:</span>
+                      <span>{hoveredInner.dirSharePct.toFixed(1)}%</span>
+                    </div>
+                  )}
                   <div className="sim-tooltip-row">
                     <span className="sim-tooltip-label">ARRAY:</span>
                     <span>{hoveredInner.panelCount} panels</span>

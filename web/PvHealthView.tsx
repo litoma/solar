@@ -51,149 +51,202 @@ const STATUS_META: Record<
   },
 };
 
-type StringsHelpTermKey = "PR" | "POA" | "CAP" | "YIELD" | "MEAS" | "EXP" | "EFF";
-
-type WarrantyHelpTermKey =
+type SiteHelpTermKey =
+  | "CAP"
+  | "EFF"
+  | "YIELD"
+  | "MEAS"
+  | "EXP"
+  | "PR"
+  | "POA"
+  | "WARRANTY_CURVE"
   | "GUARANTEE_FLOOR"
   | "STC_EST_RETENTION"
-  | "EST_STC_OUTPUT"
   | "SIMULATED_PACE";
 
-type HelpSegment<T extends string = string> =
-  | string
-  | { code: string; target?: T };
+type HelpSegment = string | { code: string; target?: SiteHelpTermKey };
 
-interface HelpTermEntry<T extends string = string> {
-  key: T;
+interface HelpTermEntry {
+  key: SiteHelpTermKey;
   title: string;
-  segments: HelpSegment<T>[];
+  tabLabel?: string;
+  segments: HelpSegment[];
 }
 
-const PV_HELP_ORDER: readonly StringsHelpTermKey[] = [
+const SITE_HELP_ORDER: readonly SiteHelpTermKey[] = [
   "PR",
   "POA",
   "CAP",
+  "EFF",
   "YIELD",
   "MEAS",
   "EXP",
-  "EFF",
-];
-
-const PV_HELP_CATALOG: Record<
-  StringsHelpTermKey,
-  HelpTermEntry<StringsHelpTermKey>
-> = {
-  PR: {
-    key: "PR",
-    title: "PR",
-    segments: [
-      "温度補正後発電効率比（",
-      { code: "POA+TEMP PR" },
-      "、このサイトでは",
-      { code: "PR" },
-      "と表記）。",
-      { code: "POA", target: "POA" },
-      "に外気温と温度係数（-0.29%/°C）の温度補正を加えた",
-      { code: "EXP", target: "EXP" },
-      "に対する実測発電量の割合。80%以上で緑（正常）、70〜80%未満で黄（注意）、70%未満で赤（要確認）を表示",
-    ],
-  },
-  POA: {
-    key: "POA",
-    title: "POA",
-    segments: [
-      "パネル面内日射量（Plane of Array）。屋根勾配と各方位を考慮した入射日射量",
-    ],
-  },
-  CAP: {
-    key: "CAP",
-    title: "CAP.",
-    segments: [
-      "公称最大出力（Rated Capacity）。各系統に設置した太陽電池パネルの定格容量合計（kW）",
-    ],
-  },
-  YIELD: {
-    key: "YIELD",
-    title: "YIELD",
-    segments: ["設置容量 1kWp あたりの累計比発電量（kWh/kWp）"],
-  },
-  MEAS: {
-    key: "MEAS",
-    title: "MEAS",
-    segments: ["対象期間の実測発電量の合計値"],
-  },
-  EXP: {
-    key: "EXP",
-    title: "EXP",
-    segments: [
-      "期待発電量（Expected Energy）。BOS損失や影を除いた、",
-      { code: "PR", target: "PR" },
-      "算出の理論基準値",
-    ],
-  },
-  EFF: {
-    key: "EFF",
-    title: "EFF.",
-    segments: [
-      "モジュール変換効率（Module Efficiency）。太陽光エネルギーを電気エネルギーへ変換する効率（%）",
-    ],
-  },
-};
-
-const WARRANTY_HELP_ORDER: readonly WarrantyHelpTermKey[] = [
+  "WARRANTY_CURVE",
   "GUARANTEE_FLOOR",
   "STC_EST_RETENTION",
-  "EST_STC_OUTPUT",
   "SIMULATED_PACE",
 ];
 
-const WARRANTY_HELP_CATALOG: Record<
-  WarrantyHelpTermKey,
-  HelpTermEntry<WarrantyHelpTermKey>
-> = {
-  GUARANTEE_FLOOR: {
-    key: "GUARANTEE_FLOOR",
-    title: "GUARANTEE FLOOR",
-    segments: ["最低保証ライン（2026年 99.0% → 年-0.4% → 2055年度 87.4%）"],
-  },
-  STC_EST_RETENTION: {
-    key: "STC_EST_RETENTION",
-    title: "STC EST. RETENTION",
-    segments: ["年度累計の実測ベース推定維持率（保証下限の大幅下回り時は赤点表示）"],
-  },
-  EST_STC_OUTPUT: {
-    key: "EST_STC_OUTPUT",
-    title: "EST. STC OUTPUT",
-    segments: ["直流非パネル損失（5.5%）を割り戻した最新の推定出力率（青点の算出元）"],
-  },
-  SIMULATED_PACE: {
-    key: "SIMULATED_PACE",
-    title: "SIMULATED PACE",
-    segments: [
-      "同期間のメーカー試算（CanaTARO 日割り・年-0.4%減衰考慮）に対する実測ペース比",
-    ],
-  },
-};
+function buildSiteHelpCatalog(
+  validDays: number,
+): Record<SiteHelpTermKey, HelpTermEntry> {
+  const statusShort =
+    validDays < 3
+      ? `実測データ収集中（${validDays}/3日以上）`
+      : validDays < 60
+        ? `1年目基準値計測中（有効 ${validDays}日、冬場の影考慮により120日未満では異常判定なし）`
+        : `有効実測 ${validDays}日分の年度累計（日射量加重平均）を更新中`;
 
-function TermHelpButton({
-  title,
-  active,
-  onClick,
+  return {
+    PR: {
+      key: "PR",
+      title: "PR",
+      segments: [
+        "温度補正後発電効率比（",
+        { code: "POA+TEMP PR" },
+        "、このサイトでは",
+        { code: "PR" },
+        "と表記）。",
+        { code: "POA", target: "POA" },
+        "に外気温と温度係数（-0.29%/°C）の温度補正を加えた",
+        { code: "EXP", target: "EXP" },
+        "に対する実測発電量の割合。80%以上で緑（正常）、70〜80%未満で黄（注意）、70%未満で赤（要確認）を表示",
+      ],
+    },
+    POA: {
+      key: "POA",
+      title: "POA",
+      segments: [
+        "パネル面内日射量（Plane of Array）。屋根勾配と各方位を考慮した入射日射量",
+      ],
+    },
+    CAP: {
+      key: "CAP",
+      title: "CAP.",
+      segments: [
+        "公称最大出力（Rated Capacity）。各系統またはパネルごとの定格容量（kW）",
+      ],
+    },
+    EFF: {
+      key: "EFF",
+      title: "EFF.",
+      segments: [
+        "モジュール変換効率（Module Efficiency）。太陽光エネルギーを電気エネルギーへ変換する効率（%）",
+      ],
+    },
+    YIELD: {
+      key: "YIELD",
+      title: "YIELD",
+      segments: ["設置容量 1kWp あたりの累計比発電量（kWh/kWp）"],
+    },
+    MEAS: {
+      key: "MEAS",
+      title: "MEAS",
+      segments: ["対象期間の実測発電量の合計値"],
+    },
+    EXP: {
+      key: "EXP",
+      title: "EXP",
+      segments: [
+        "期待発電量（Expected Energy）。BOS損失や影を除いた、",
+        { code: "PR", target: "PR" },
+        "算出の理論基準値",
+      ],
+    },
+    WARRANTY_CURVE: {
+      key: "WARRANTY_CURVE",
+      title: "30-YEAR OUTPUT WARRANTY CURVE",
+      tabLabel: "WARRANTY CURVE",
+      segments: [
+        "30年出力保証ラインに対する余裕度とメーカー試算比の把握\n状態：",
+        statusShort,
+        "\n注意：気象モデルに基づく参考値（公式保証判定は IEC 61215 / JIS C 61215 準拠の STC 試験）",
+      ],
+    },
+    GUARANTEE_FLOOR: {
+      key: "GUARANTEE_FLOOR",
+      title: "GUARANTEE FLOOR",
+      segments: ["最低保証ライン（2026年 99.0% → 年-0.4% → 2055年度 87.4%）"],
+    },
+    STC_EST_RETENTION: {
+      key: "STC_EST_RETENTION",
+      title: "STC EST. RETENTION",
+      segments: [
+        "年度累計の実測ベース推定維持率（保証下限の大幅下回り時は赤点表示）\n1年目（",
+        { code: "PR ÷ 0.945" },
+        "）：前年比較不可のため直流損失（5.5%）を割り戻し算出（周囲の影を含む暫定値）\n2年目〜（",
+        { code: "(当年PR ÷ 1年目PR) × 99.5%" },
+        "）：1年目（60日以上蓄積後）基準化による建物・山の影の固定差相殺と経年劣化抽出",
+      ],
+    },
+    SIMULATED_PACE: {
+      key: "SIMULATED_PACE",
+      title: "SIMULATED PACE",
+      segments: [
+        "同期間のメーカー試算（CanaTARO 日割り・年-0.4%減衰考慮）に対する実測ペース比",
+      ],
+    },
+  };
+}
+
+let activeSiteHelpTerm: SiteHelpTermKey | null = null;
+const siteHelpListeners = new Set<() => void>();
+
+function notifySiteHelpListeners(): void {
+  for (const listener of siteHelpListeners) listener();
+}
+
+function setSiteHelpTerm(term: SiteHelpTermKey | null): void {
+  activeSiteHelpTerm = term;
+  notifySiteHelpListeners();
+}
+
+function toggleSiteHelpTerm(term: SiteHelpTermKey): void {
+  activeSiteHelpTerm = activeSiteHelpTerm === term ? null : term;
+  notifySiteHelpListeners();
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("pv-open-help", (ev: Event) => {
+    const detail = (ev as CustomEvent<string>).detail as SiteHelpTermKey | undefined;
+    if (detail && SITE_HELP_ORDER.includes(detail)) {
+      toggleSiteHelpTerm(detail);
+    }
+  });
+}
+
+function useActiveSiteHelpTerm(): SiteHelpTermKey | null {
+  const [term, setTerm] = useState<SiteHelpTermKey | null>(activeSiteHelpTerm);
+  useEffect(() => {
+    const sync = () => setTerm(activeSiteHelpTerm);
+    siteHelpListeners.add(sync);
+    return () => {
+      siteHelpListeners.delete(sync);
+    };
+  }, []);
+  return term;
+}
+
+function SiteHelpButton({
+  term,
+  activeTerm,
 }: {
-  title: string;
-  active: boolean;
-  onClick: () => void;
+  term: SiteHelpTermKey;
+  activeTerm: SiteHelpTermKey | null;
 }) {
+  const catalog = buildSiteHelpCatalog(0);
+  const entry = catalog[term];
+  const isActive = activeTerm === term;
   return (
     <button
       type="button"
-      className={`pv-health-help-btn ${active ? "is-active" : ""}`}
-      aria-label={`${title}の解説を表示`}
-      aria-expanded={active}
-      title={`${title}の用語解説`}
+      className={`pv-health-help-btn ${isActive ? "is-active" : ""}`}
+      aria-label={`${entry.title}の解説を表示`}
+      aria-expanded={isActive}
+      title={`${entry.title}の用語解説`}
       onClick={(e) => {
         e.stopPropagation();
-        onClick();
+        toggleSiteHelpTerm(term);
       }}
     >
       ?
@@ -201,29 +254,24 @@ function TermHelpButton({
   );
 }
 
-function TermHelpModal<T extends string>({
+function SiteHelpModal({
   activeTerm,
-  order,
-  catalog,
-  onSelectTerm,
-  onClose,
+  validDays,
 }: {
-  activeTerm: T | null;
-  order: readonly T[];
-  catalog: Record<T, HelpTermEntry<T>>;
-  onSelectTerm: (term: T) => void;
-  onClose: () => void;
+  activeTerm: SiteHelpTermKey | null;
+  validDays: number;
 }) {
   useEffect(() => {
     if (!activeTerm) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") setSiteHelpTerm(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeTerm, onClose]);
+  }, [activeTerm]);
 
   if (!activeTerm || typeof document === "undefined") return null;
+  const catalog = buildSiteHelpCatalog(validDays);
   const entry = catalog[activeTerm];
 
   return createPortal(
@@ -232,7 +280,7 @@ function TermHelpModal<T extends string>({
       role="dialog"
       aria-modal="true"
       aria-labelledby="pv-help-modal-title"
-      onClick={onClose}
+      onClick={() => setSiteHelpTerm(null)}
     >
       <div className="pv-help-modal" onClick={(e) => e.stopPropagation()}>
         <div className="pv-help-modal-head">
@@ -243,7 +291,7 @@ function TermHelpModal<T extends string>({
             type="button"
             className="pv-help-close-btn"
             aria-label="解説を閉じる"
-            onClick={onClose}
+            onClick={() => setSiteHelpTerm(null)}
           >
             ×
           </button>
@@ -260,7 +308,7 @@ function TermHelpModal<T extends string>({
                   key={idx}
                   type="button"
                   className="pv-inline-code is-link"
-                  onClick={() => onSelectTerm(seg.target!)}
+                  onClick={() => setSiteHelpTerm(seg.target!)}
                 >
                   {seg.code}
                 </button>
@@ -274,8 +322,8 @@ function TermHelpModal<T extends string>({
           })}
         </p>
 
-        <div className="pv-help-modal-tabs" role="tablist" aria-label="用語一覧">
-          {order.map((k) => {
+        <div className="pv-help-modal-tabs" role="tablist" aria-label="サイト用語集">
+          {SITE_HELP_ORDER.map((k) => {
             const item = catalog[k];
             const isSelected = k === activeTerm;
             return (
@@ -285,9 +333,9 @@ function TermHelpModal<T extends string>({
                 role="tab"
                 aria-selected={isSelected}
                 className={`pv-help-tab ${isSelected ? "is-active" : ""}`}
-                onClick={() => onSelectTerm(k)}
+                onClick={() => setSiteHelpTerm(k)}
               >
-                {item.title}
+                {item.tabLabel ?? item.title}
               </button>
             );
           })}
@@ -415,32 +463,7 @@ function prToneClass(status: HealthStatus): string {
 }
 
 function PvHealthView({ data }: { data: PvHealthPayload | null }) {
-  const [activeHelpTerm, setActiveHelpTerm] =
-    useState<StringsHelpTermKey | null>(null);
-  const toggleHelpTerm = (term: StringsHelpTermKey) => {
-    setActiveHelpTerm((prev) => (prev === term ? null : term));
-  };
-  const renderHelpBtn = (term: StringsHelpTermKey) => (
-    <TermHelpButton
-      title={PV_HELP_CATALOG[term].title}
-      active={activeHelpTerm === term}
-      onClick={() => toggleHelpTerm(term)}
-    />
-  );
-
-  useEffect(() => {
-    const onExternalHelp = (ev: Event) => {
-      const detail = (ev as CustomEvent<string>).detail as
-        | StringsHelpTermKey
-        | undefined;
-      if (detail && detail in PV_HELP_CATALOG) {
-        setActiveHelpTerm((prev) => (prev === detail ? null : detail));
-      }
-    };
-    window.addEventListener("pv-open-help", onExternalHelp);
-    return () => window.removeEventListener("pv-open-help", onExternalHelp);
-  }, []);
-
+  const activeHelpTerm = useActiveSiteHelpTerm();
   const health = data ?? buildFallbackHealthPayload();
   const pairMeta = STATUS_META[health.pv1VsPv3.status];
   const arrayPrStatus = classifyStringStatus(health.arrayPrPct, health.measuredValidDays);
@@ -478,7 +501,7 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
             <div className="pv-health-head-col">
               <div className="pv-health-card-kicker">
                 <span>POA+TEMP PR</span>
-                {renderHelpBtn("PR")}
+                <SiteHelpButton term="PR" activeTerm={activeHelpTerm} />
               </div>
               <div className="pv-health-sub-note">
                 Evaluates full days (≥900 min) only; today &amp; estimates excluded.
@@ -508,14 +531,11 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
               aria-valuemax={100}
               aria-label={`PR ${formatPct(health.arrayPrPct)}`}
             >
-              <div className="pv-health-term-zones" aria-hidden="true">
-                <div className="pv-health-term-zone is-check" />
-                <div className="pv-health-term-zone is-watch" />
-                <div className="pv-health-term-zone is-healthy" />
-              </div>
               <div
-                className={`pv-health-term-fill ${prToneClass(arrayPrStatus)}`}
-                style={{ width: `${prBarPct.toFixed(1)}%` }}
+                className="pv-health-term-fill-tri"
+                style={{
+                  clipPath: `inset(0 ${(100 - prBarPct).toFixed(1)}% 0 0)`,
+                }}
               />
               <div className="pv-health-term-tick is-70" aria-hidden="true" />
               <div className="pv-health-term-tick is-80" aria-hidden="true" />
@@ -525,20 +545,6 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
               <span className="pv-health-term-tick-lbl is-70">70%</span>
               <span className="pv-health-term-tick-lbl is-80">80%</span>
               <span className="pv-health-term-tick-lbl is-end">100%</span>
-            </div>
-            <div className="pv-health-threshold-legend" aria-hidden="true">
-              <span className="pv-health-th-item is-check">
-                <span className="pv-health-th-dot" />
-                要確認 &lt;70%
-              </span>
-              <span className="pv-health-th-item is-watch">
-                <span className="pv-health-th-dot" />
-                注意 70–80%
-              </span>
-              <span className="pv-health-th-item is-healthy">
-                <span className="pv-health-th-dot" />
-                正常 ≥80%
-              </span>
             </div>
             {health.measuredValidDays > 0 && (
               <div className="pv-health-basis-plain">
@@ -563,31 +569,31 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
                 <th className="is-num">
                   <span className="pv-health-th-inline">
                     <span>CAP.</span>
-                    {renderHelpBtn("CAP")}
+                    <SiteHelpButton term="CAP" activeTerm={activeHelpTerm} />
                   </span>
                 </th>
                 <th className="is-num">
                   <span className="pv-health-th-inline">
                     <span>YIELD</span>
-                    {renderHelpBtn("YIELD")}
+                    <SiteHelpButton term="YIELD" activeTerm={activeHelpTerm} />
                   </span>
                 </th>
                 <th className="is-num">
                   <span className="pv-health-th-inline">
                     <span>MEAS</span>
-                    {renderHelpBtn("MEAS")}
+                    <SiteHelpButton term="MEAS" activeTerm={activeHelpTerm} />
                   </span>
                 </th>
                 <th className="is-num">
                   <span className="pv-health-th-inline">
                     <span>EXP</span>
-                    {renderHelpBtn("EXP")}
+                    <SiteHelpButton term="EXP" activeTerm={activeHelpTerm} />
                   </span>
                 </th>
                 <th className="is-num">
                   <span className="pv-health-th-inline">
                     <span>PR</span>
-                    {renderHelpBtn("PR")}
+                    <SiteHelpButton term="PR" activeTerm={activeHelpTerm} />
                   </span>
                 </th>
               </tr>
@@ -679,19 +685,9 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
             )}
           </div>
 
-          <div className="pv-health-pair-metrics">
-            <div className="pv-health-pair-stat">
-              <span className="pv-health-pair-key">PV1</span>
-              <span className="pv-health-pair-num">
-                {health.pv1VsPv3.pv1SpecificYield.toFixed(1)} kWh/kWp
-              </span>
-            </div>
-            <div className="pv-health-pair-stat">
-              <span className="pv-health-pair-key">PV3</span>
-              <span className="pv-health-pair-num">
-                {health.pv1VsPv3.pv3SpecificYield.toFixed(1)} kWh/kWp
-              </span>
-            </div>
+          <div className="pv-health-pair-labels">
+            <span className="pv-health-pair-key">PV1</span>
+            <span className="pv-health-pair-key">PV3</span>
           </div>
 
           <div className="pv-health-gauge-wrap" aria-hidden="true">
@@ -713,34 +709,30 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
               <span>110%</span>
             </div>
           </div>
+
+          <div className="pv-health-pair-values">
+            <span className="pv-health-pair-num">
+              {health.pv1VsPv3.pv1SpecificYield.toFixed(1)}
+              <span className="pv-unit-tight">kWh/kWp</span>
+            </span>
+            <span className="pv-health-pair-num">
+              {health.pv1VsPv3.pv3SpecificYield.toFixed(1)}
+              <span className="pv-unit-tight">kWh/kWp</span>
+            </span>
+          </div>
         </div>
       </div>
 
-      <TermHelpModal
+      <SiteHelpModal
         activeTerm={activeHelpTerm}
-        order={PV_HELP_ORDER}
-        catalog={PV_HELP_CATALOG}
-        onSelectTerm={setActiveHelpTerm}
-        onClose={() => setActiveHelpTerm(null)}
+        validDays={health.measuredValidDays}
       />
     </div>
   );
 }
 
 function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
-  const [activeHelpTerm, setActiveHelpTerm] =
-    useState<WarrantyHelpTermKey | null>(null);
-  const toggleHelpTerm = (term: WarrantyHelpTermKey) => {
-    setActiveHelpTerm((prev) => (prev === term ? null : term));
-  };
-  const renderHelpBtn = (term: WarrantyHelpTermKey) => (
-    <TermHelpButton
-      title={WARRANTY_HELP_CATALOG[term].title}
-      active={activeHelpTerm === term}
-      onClick={() => toggleHelpTerm(term)}
-    />
-  );
-
+  const activeHelpTerm = useActiveSiteHelpTerm();
   const health = data ?? buildFallbackHealthPayload();
 
   // 30年保証カーブのY軸下限/上限をデータに合わせる
@@ -760,7 +752,10 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
         aria-label="30-Year Output Warranty Curve"
       >
         <div className="summary-subpage-head">
-          <span className="summary-subpage-title">30-YEAR OUTPUT WARRANTY CURVE</span>
+          <span className="summary-subpage-title pv-health-outer-title">
+            <span>30-YEAR OUTPUT WARRANTY CURVE</span>
+            <SiteHelpButton term="WARRANTY_CURVE" activeTerm={activeHelpTerm} />
+          </span>
         </div>
 
         <div className="pv-warranty-layout">
@@ -769,12 +764,12 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
               <span className="pv-health-leg-item">
                 <span className="pv-health-leg-line" />
                 <span>GUARANTEE FLOOR</span>
-                {renderHelpBtn("GUARANTEE_FLOOR")}
+                <SiteHelpButton term="GUARANTEE_FLOOR" activeTerm={activeHelpTerm} />
               </span>
               <span className="pv-health-leg-item">
                 <span className="pv-health-leg-dot" />
                 <span>STC EST. RETENTION</span>
-                {renderHelpBtn("STC_EST_RETENTION")}
+                <SiteHelpButton term="STC_EST_RETENTION" activeTerm={activeHelpTerm} />
               </span>
             </div>
 
@@ -880,8 +875,8 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
           <div className="pv-warranty-kpi-col">
             <div className="pv-health-kpi-cell pv-warranty-kpi-card">
               <div className="pv-health-kpi-label pv-health-th-inline is-left">
-                <span>EST. STC OUTPUT</span>
-                {renderHelpBtn("EST_STC_OUTPUT")}
+                <span>STC EST. RETENTION</span>
+                <SiteHelpButton term="STC_EST_RETENTION" activeTerm={activeHelpTerm} />
               </div>
               <div className="pv-health-kpi-val">
                 {formatPct(health.arrayRetentionPct)}
@@ -894,7 +889,7 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
             <div className="pv-health-kpi-cell pv-warranty-kpi-card">
               <div className="pv-health-kpi-label pv-health-th-inline is-left">
                 <span>SIMULATED PACE</span>
-                {renderHelpBtn("SIMULATED_PACE")}
+                <SiteHelpButton term="SIMULATED_PACE" activeTerm={activeHelpTerm} />
               </div>
               <div className="pv-health-kpi-val">
                 {formatPct(health.canataroPacePct)}
@@ -907,90 +902,6 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
           </div>
         </div>
       </section>
-
-      <TermHelpModal
-        activeTerm={activeHelpTerm}
-        order={WARRANTY_HELP_ORDER}
-        catalog={WARRANTY_HELP_CATALOG}
-        onSelectTerm={setActiveHelpTerm}
-        onClose={() => setActiveHelpTerm(null)}
-      />
-    </div>
-  );
-}
-
-function WarrantyGuideView({ data }: { data: PvHealthPayload | null }) {
-  const health = data ?? buildFallbackHealthPayload();
-  const statusShort =
-    health.measuredValidDays < 3
-      ? `実測データ収集中（${health.measuredValidDays}/3日以上）`
-      : health.measuredValidDays < 60
-        ? `1年目基準値計測中（有効 ${health.measuredValidDays}日、冬場の影考慮により120日未満では異常判定なし）`
-        : `有効実測 ${health.measuredValidDays}日分の年度累計（日射量加重平均）を更新中`;
-
-  return (
-    <div className="pv-guide-stack">
-      <div className="sim-summary-card pv-guide-card">
-        <div className="pv-guide-head">
-          <span className="pv-guide-title">30年出力保証の目的</span>
-          <div className="pv-guide-pills">
-            <span className="pv-guide-pill">YEAR {health.currentYear}/30</span>
-            <span className="pv-guide-pill is-yellow">
-              下限 {health.guaranteeFloorPct.toFixed(1)}%
-            </span>
-            <span className="pv-guide-pill is-cyan">
-              推定 {formatPct(health.arrayRetentionPct)}
-            </span>
-          </div>
-        </div>
-        <p className="pv-guide-lead">
-          30年出力保証ラインに対する余裕度とメーカー試算比の把握
-        </p>
-      </div>
-
-      <div className="sim-summary-card pv-guide-card">
-        <div className="pv-guide-head">
-          <span className="pv-guide-title">推定維持率の計算方法と理由</span>
-        </div>
-        <div className="pv-guide-split-grid">
-          <div className="pv-guide-subbox">
-            <div className="pv-guide-calc-head">
-              <span className="pv-guide-subbox-title">1年目（仮基準）</span>
-              <span className="pv-guide-formula">PR ÷ 0.945</span>
-            </div>
-            <p className="pv-guide-subbox-text">
-              前年比較不可のため直流損失（5.5%）の割り戻し算出（周囲の影を含む暫定値）
-            </p>
-          </div>
-          <div className="pv-guide-subbox">
-            <div className="pv-guide-calc-head">
-              <span className="pv-guide-subbox-title">2年目〜（前年基準）</span>
-              <span className="pv-guide-formula">(当年÷1年目 PR) × 99.5%</span>
-            </div>
-            <p className="pv-guide-subbox-text">
-              1年目（60日以上蓄積後）基準化による建物・山の影の固定差相殺と経年劣化抽出
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className="sim-summary-card pv-guide-card">
-        <div className="pv-guide-head">
-          <span className="pv-guide-title">更新タイミングと注意事項</span>
-        </div>
-        <div className="pv-guide-kv-list is-inline-mobile">
-          <div className="pv-guide-kv">
-            <span className="pv-guide-key">現在の状態</span>
-            <span className="pv-guide-val">{statusShort}</span>
-          </div>
-          <div className="pv-guide-kv">
-            <span className="pv-guide-key">試験基準</span>
-            <span className="pv-guide-val">
-              気象モデルに基づく参考値（公式保証判定は IEC 61215 / JIS C 61215 準拠の STC 試験）
-            </span>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
@@ -1014,8 +925,4 @@ export function mountOrUpdatePvHealthView(data: PvHealthPayload | null): void {
 
 export function mountOrUpdateWarrantyCurveView(data: PvHealthPayload | null): void {
   mountCachedRoot("pv-warranty-curve-root", <WarrantyCurveView data={data} />);
-}
-
-export function mountOrUpdateWarrantyGuideView(data: PvHealthPayload | null): void {
-  mountCachedRoot("pv-warranty-guide-root", <WarrantyGuideView data={data} />);
 }

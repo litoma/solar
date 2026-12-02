@@ -3,7 +3,6 @@ import { mountOrUpdatePvCharts, type PvMonthlyRecord } from "./PvCharts";
 import {
   mountOrUpdatePvHealthView,
   mountOrUpdateWarrantyCurveView,
-  mountOrUpdateWarrantyGuideView,
 } from "./PvHealthView";
 import type { PvHealthPayload } from "./pvHealth";
 import { DEFAULT_BUY_TARIFF, type BuyTariffConfig } from "./tariff";
@@ -492,7 +491,6 @@ function renderPvGenerationForYear(year: number): void {
 function renderPvHealthSections(pvHealth: PvHealthPayload | null): void {
   mountOrUpdatePvHealthView(pvHealth);
   mountOrUpdateWarrantyCurveView(pvHealth);
-  mountOrUpdateWarrantyGuideView(pvHealth);
 }
 
 function el<T extends HTMLElement | SVGElement>(id: string): T {

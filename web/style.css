@@ -1688,72 +1688,39 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   border-radius: 999px;
   background-color: #191b20;
   border: 1px solid #353844;
-  overflow: visible;
+  overflow: hidden;
 }
 
-.pv-health-term-zones {
+.pv-health-term-fill-tri {
   position: absolute;
   inset: 0;
-  border-radius: 999px;
-  overflow: hidden;
-  display: flex;
-  pointer-events: none;
-}
-
-.pv-health-term-zone.is-check {
-  width: 70%;
-  background-color: rgba(248, 113, 113, 0.16);
-}
-
-.pv-health-term-zone.is-watch {
-  width: 10%;
-  background-color: rgba(251, 191, 36, 0.22);
-}
-
-.pv-health-term-zone.is-healthy {
-  width: 20%;
-  background-color: rgba(74, 222, 128, 0.18);
-}
-
-.pv-health-term-fill {
-  position: relative;
-  z-index: 1;
-  height: 100%;
-  border-radius: 999px;
-  opacity: 0.78;
-  background: linear-gradient(90deg, #22c55e, #4ade80);
-}
-
-.pv-health-term-fill.is-watch {
-  background: linear-gradient(90deg, #d97706, #fbbf24);
-}
-
-.pv-health-term-fill.is-check {
-  background: linear-gradient(90deg, #dc2626, #f87171);
-}
-
-.pv-health-term-fill.is-collecting {
-  background: linear-gradient(90deg, #0284c7, #73c7ff);
+  background: linear-gradient(
+    90deg,
+    #f87171 0%,
+    #f87171 70%,
+    #fbbf24 70%,
+    #fbbf24 80%,
+    #4ade80 80%,
+    #4ade80 100%
+  );
 }
 
 .pv-health-term-tick {
   position: absolute;
-  top: -2px;
-  bottom: -2px;
-  width: 1.5px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
   z-index: 2;
   pointer-events: none;
-  background-color: #e4e7f0;
+  background-color: rgba(255, 255, 255, 0.35);
 }
 
 .pv-health-term-tick.is-70 {
   left: 70%;
-  background-color: #f87171;
 }
 
 .pv-health-term-tick.is-80 {
   left: 80%;
-  background-color: #4ade80;
 }
 
 .pv-health-term-scale {
@@ -1762,7 +1729,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   margin-top: -1px;
   font-family: var(--font-mono);
   font-size: 8.5px;
-  color: #7d8290;
+  color: #8f94a2;
 }
 
 .pv-health-term-tick-lbl {
@@ -1778,52 +1745,21 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 .pv-health-term-tick-lbl.is-70 {
   left: 70%;
   transform: translateX(-50%);
-  color: #f87171;
 }
 
 .pv-health-term-tick-lbl.is-80 {
   left: 80%;
   transform: translateX(-50%);
-  color: #4ade80;
 }
 
 .pv-health-term-tick-lbl.is-end {
   right: 0;
 }
 
-.pv-health-threshold-legend {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 3px 12px;
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  color: #a6abb9;
-}
-
-.pv-health-th-item {
+.pv-health-outer-title {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-}
-
-.pv-health-th-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.pv-health-th-item.is-check .pv-health-th-dot {
-  background-color: #f87171;
-}
-
-.pv-health-th-item.is-watch .pv-health-th-dot {
-  background-color: #fbbf24;
-}
-
-.pv-health-th-item.is-healthy .pv-health-th-dot {
-  background-color: #4ade80;
+  gap: 2px;
 }
 
 .pv-health-basis-plain {
@@ -1954,7 +1890,7 @@ button.pv-inline-code:hover {
 
 .pv-help-modal {
   width: 100%;
-  max-width: 390px;
+  max-width: 460px;
   background-color: #202229;
   border: 1px solid #404454;
   border-radius: 14px;
@@ -1996,8 +1932,9 @@ button.pv-inline-code:hover {
 .pv-help-modal-body {
   margin: 0;
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.65;
   color: #f2f4f8;
+  white-space: pre-line;
 }
 
 .pv-help-modal-tabs {
@@ -2280,27 +2217,25 @@ button.pv-inline-code:hover {
   color: #7d8290;
 }
 
-.pv-health-pair-metrics {
+.pv-health-pair-labels,
+.pv-health-pair-values {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  padding-top: 2px;
   font-family: var(--font-mono);
 }
 
-.pv-health-pair-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
+.pv-health-pair-labels {
+  margin-bottom: -4px;
 }
 
-.pv-health-pair-stat:last-child {
-  align-items: flex-end;
-  text-align: right;
+.pv-health-pair-values {
+  padding-top: 1px;
 }
 
 .pv-health-pair-key {
-  font-size: 9px;
+  font-size: 9.5px;
   color: #8f94a2;
 }
 
@@ -3926,11 +3861,6 @@ button.pv-inline-code:hover {
   .pv-health-term-scale {
     font-size: 8px;
     height: 12px;
-  }
-
-  .pv-health-threshold-legend {
-    font-size: 9px;
-    gap: 3px 10px;
   }
 
   .pv-health-valid-pill {
