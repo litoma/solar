@@ -60,6 +60,7 @@ interface SolarModelViewerElement extends HTMLElement {
 
 interface DashboardResponse {
   hasData: boolean;
+  /** 互換のため残存 (ONLINE/OFFLINE 表示判定には未使用。ブラウザ側で latest.ts と現在時刻を比較) */
   gatewayOnline?: boolean;
   config: {
     location: string;
@@ -131,10 +132,14 @@ interface DashboardResponse {
 
 // 待機買電 (PCS制御維持のための微小買電) とみなす上限 (kW = 80W)
 const STANDBY_BUY_MAX_KW = 0.08;
+// ブラウザ時刻比較での ONLINE 許容経過秒数 (7分 = 420秒):
+// 通常運転時の確定+Cron取込遅れ(120〜180秒) + 取込1回取りこぼし(+60秒) + CDNキャッシュ(最大60秒) + 画面更新間隔(約60秒) を吸収
+const ONLINE_MAX_AGE_SEC = 420;
 
 let refreshTimerId: number | null = null;
 let currentRefreshSec = 60;
 let refreshInFlight = false;
+let lastDataTs: number | null = null;
 let selectedSimYear: number | null = null;
 let latestSimYearMap: Record<number, Record<number, number>> = {};
 let latestPvYearMap: Record<number, PvMonthlyRecord[]> = {};
@@ -525,6 +530,19 @@ function renderPvHealthSections(pvHealth: PvHealthPayload | null): void {
 
 function el<T extends HTMLElement | SVGElement>(id: string): T {
   return document.getElementById(id) as unknown as T;
+}
+
+/** 最後に取得できたデータの時刻(lastDataTs)とブラウザ現在時刻の差分から ONLINE / OFFLINE 表示を更新する */
+function updateStatusPill(): void {
+  const statusPill = document.getElementById("ef-status-pill");
+  const statusText = document.getElementById("ef-status-text");
+  if (!statusPill || !statusText) return;
+
+  const isOnline =
+    lastDataTs !== null &&
+    Math.abs(Math.floor(Date.now() / 1000) - lastDataTs) <= ONLINE_MAX_AGE_SEC;
+  statusPill.dataset.state = isOnline ? "online" : "offline";
+  statusText.textContent = isOnline ? "ONLINE" : "OFFLINE";
 }
 
 function kwHtml(kw: number, unitClass = "ef-unit"): string {
@@ -970,9 +988,6 @@ function renderDashboard(data: DashboardResponse): void {
   );
   el("val-batt-bar").style.left = "0%";
 
-  const statusPill = el("ef-status-pill");
-  const statusText = el("ef-status-text");
-
   const fallbackPayback: PaybackData = data.payback || {
     targetYen: cfg.paybackTargetYen ?? 1100000,
     initialCostYen: cfg.initialCostYen ?? 3500000,
@@ -1027,11 +1042,15 @@ function renderDashboard(data: DashboardResponse): void {
       data.weather,
     );
     updateSunSceneStatus(false, false, false, null, false, false);
-    statusPill.dataset.state = "offline";
-    statusText.textContent = "OFFLINE";
+    lastDataTs = null;
+    updateStatusPill();
     return;
   }
 
+  lastDataTs =
+    typeof latest.ts === "number" && Number.isFinite(latest.ts) && latest.ts > 0
+      ? latest.ts
+      : null;
   const ts =
     typeof latest.ts === "number" ? latest.ts : Math.floor(Date.now() / 1000);
   const { text: timeText, minutesOfDay, month, year } = formatTimeJst(
@@ -1055,14 +1074,8 @@ function renderDashboard(data: DashboardResponse): void {
   );
   renderPvHealthSections(data.pvHealth ?? null);
 
-  // IoT (192.168.0.36) との接続状態: 直近データが取得できていれば ONLINE、古ければ OFFLINE
-  const clientNowSec = Math.floor(Date.now() / 1000);
-  const isOnline =
-    typeof data.gatewayOnline === "boolean"
-      ? data.gatewayOnline
-      : Math.abs(clientNowSec - ts) <= 300;
-  statusPill.dataset.state = isOnline ? "online" : "offline";
-  statusText.textContent = isOnline ? "ONLINE" : "OFFLINE";
+  // IoT (192.168.0.36) との接続状態: ブラウザ現在時刻と latest.ts の差分で判定
+  updateStatusPill();
 
   // ゲートウェイの電力値 (W -> kW)
   const pvSumW =
@@ -1428,9 +1441,12 @@ async function refresh(): Promise<void> {
       if (json.config?.refreshIntervalSec) {
         scheduleRefresh(json.config.refreshIntervalSec);
       }
+    } else {
+      updateStatusPill();
     }
   } catch (err) {
     console.warn("Dashboard fetch failed:", err);
+    updateStatusPill();
   } finally {
     refreshInFlight = false;
   }
@@ -1696,6 +1712,7 @@ function setupControls(): void {
       stopRefresh();
       stopSolarWaveLoop();
     } else if (document.visibilityState === "visible") {
+      updateStatusPill();
       refresh();
       scheduleRefresh(currentRefreshSec, true);
       startSolarWaveLoop(mv);
@@ -1746,3 +1763,4 @@ mountOrUpdatePaybackChart(
 renderPvHealthSections(null);
 refresh();
 scheduleRefresh(currentRefreshSec);
+window.setInterval(updateStatusPill, 15_000);
