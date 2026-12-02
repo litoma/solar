@@ -1185,7 +1185,6 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   flex: 0 0 100%;
   min-width: 0;
   scroll-snap-align: start;
-  scroll-snap-stop: always;
 }
 
 .pv-pager > .pv-page:first-child {
@@ -3533,7 +3532,6 @@ button.pv-inline-code:hover {
   flex: 0 0 100%;
   min-width: 0;
   scroll-snap-align: start;
-  scroll-snap-stop: always;
   display: flex;
   flex-direction: column;
   gap: 14px;

@@ -22,7 +22,6 @@ import {
   WARRANTY_START_DATE,
   getAnnualDegradationFactor,
 } from "./pvHealth";
-import { attachLoopSnapPager, type SnapPagerController } from "./snapPager";
 
 // 月別の推定発電量 (kWh)
 const MONTHLY_EST_KWH: Record<number, number> = Object.fromEntries(
@@ -319,21 +318,6 @@ function PaybackChartView({
 }) {
   const [page, setPage] = React.useState(0);
   const scrollerRef = React.useRef<HTMLDivElement>(null);
-  const pagerCtrlRef = React.useRef<SnapPagerController | null>(null);
-
-  React.useEffect(() => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    const ctrl = attachLoopSnapPager({
-      pager: el,
-      onPageChange: (idx) => setPage(idx),
-    });
-    pagerCtrlRef.current = ctrl;
-    return () => {
-      ctrl.destroy();
-      pagerCtrlRef.current = null;
-    };
-  }, []);
   const targetYen = payback.targetYen || 1100000;
   const initialCostYen = payback.initialCostYen || 3500000;
   const subsidyYen = payback.subsidyYen || 2400000;
@@ -627,8 +611,17 @@ function PaybackChartView({
     },
   ];
 
+  const onScroll = () => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const idx = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
+    if (idx !== page) setPage(idx);
+  };
   const goPage = (idx: number) => {
-    pagerCtrlRef.current?.goToPage(idx);
+    const el = scrollerRef.current;
+    if (!el) return;
+    el.scrollTo({ left: idx * el.clientWidth, behavior: "smooth" });
+    setPage(idx);
   };
 
   const currentYearLabel = String(currentYear);
@@ -636,7 +629,7 @@ function PaybackChartView({
 
   return (
     <div className="sim-container">
-      <div className="payback-pager" ref={scrollerRef}>
+      <div className="payback-pager" ref={scrollerRef} onScroll={onScroll}>
         {/* 1ページ目: 進捗バー + 回収実績/回収計画グラフ + 年次マイルストーン */}
         <div className="payback-page">
           <div className="sim-summary-grid">
