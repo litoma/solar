@@ -355,6 +355,7 @@ function buildFallbackHealthPayload(): PvHealthPayload {
       periodLabel: `${2026 + yr - 1}/10`,
       guaranteeFloorPct: getWarrantyFloorPct(yr),
       measuredRetentionPct: null,
+      simulatedPacePct: null,
       measuredPrPct: null,
       measuredDays: 0,
       isCurrentYear: yr === 1,
@@ -433,10 +434,19 @@ function WarrantyCurveTooltip({ active, payload }: CurveTooltipProps) {
       </div>
       <div className="sim-tooltip-row">
         <span className="sim-tooltip-dot is-meas" />
-        <span className="sim-tooltip-label">STC Est. Output</span>
+        <span className="sim-tooltip-label">STC Est. Retention</span>
         <span className="sim-tooltip-val">
           {pt.measuredRetentionPct !== null
             ? `${pt.measuredRetentionPct.toFixed(1)}%`
+            : "—"}
+        </span>
+      </div>
+      <div className="sim-tooltip-row">
+        <span className="sim-tooltip-dot is-pace" />
+        <span className="sim-tooltip-label">Simulated Pace</span>
+        <span className="sim-tooltip-val">
+          {pt.simulatedPacePct !== null
+            ? `${pt.simulatedPacePct.toFixed(1)}%`
             : "—"}
         </span>
       </div>
@@ -474,7 +484,12 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
   const totalSpecificYield =
     totalRatedKw > 0 ? health.totalMeasuredKwh / totalRatedKw : 0;
 
-  const prBarPct = Math.min(100, Math.max(0, health.arrayPrPct ?? 0));
+  const prRawPct = health.arrayPrPct ?? 50;
+  const prBarPct = Math.min(100, Math.max(0, ((prRawPct - 50) / 50) * 100));
+  const prAriaVal =
+    health.arrayPrPct !== null
+      ? Math.round(Math.min(100, Math.max(50, health.arrayPrPct)))
+      : 50;
 
   // PV1/PV3 ゲージバー (範囲: 90% .. 110%, 正常バンド 95% .. 105%)
   const ratioVal = health.pv1VsPv3.ratioPct;
@@ -497,15 +512,10 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
         </div>
 
         <div className="sim-summary-card pv-health-summary-card">
-          <div className="pv-health-top-row is-start">
-            <div className="pv-health-head-col">
-              <div className="pv-health-card-kicker">
-                <span>POA+TEMP PR</span>
-                <SiteHelpButton term="PR" activeTerm={activeHelpTerm} />
-              </div>
-              <div className="pv-health-sub-note">
-                Evaluates full days (≥900 min) only; today &amp; estimates excluded.
-              </div>
+          <div className="pv-health-top-row">
+            <div className="pv-health-card-kicker">
+              <span>POA+TEMP PR</span>
+              <SiteHelpButton term="PR" activeTerm={activeHelpTerm} />
             </div>
             <span
               className={`pv-health-valid-pill ${health.measuredValidDays > 0 ? "is-healthy" : ""}`}
@@ -526,8 +536,8 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
             <div
               className="pv-health-term-track"
               role="progressbar"
-              aria-valuenow={Math.round(prBarPct)}
-              aria-valuemin={0}
+              aria-valuenow={prAriaVal}
+              aria-valuemin={50}
               aria-valuemax={100}
               aria-label={`PR ${formatPct(health.arrayPrPct)}`}
             >
@@ -541,19 +551,21 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
               <div className="pv-health-term-tick is-80" aria-hidden="true" />
             </div>
             <div className="pv-health-term-scale" aria-hidden="true">
-              <span className="pv-health-term-tick-lbl is-start">0%</span>
+              <span className="pv-health-term-tick-lbl is-start">50%</span>
               <span className="pv-health-term-tick-lbl is-70">70%</span>
               <span className="pv-health-term-tick-lbl is-80">80%</span>
               <span className="pv-health-term-tick-lbl is-end">100%</span>
             </div>
-            {health.measuredValidDays > 0 && (
-              <div className="pv-health-basis-plain">
-                PR = MEAS / EXP = {health.totalMeasuredKwh.toFixed(1)}
-                <span className="pv-unit-tight">kWh</span> /{" "}
-                {health.totalExpectedPoaTempKwh.toFixed(1)}
-                <span className="pv-unit-tight">kWh</span>
-              </div>
-            )}
+            <div className="pv-health-bar-guide">
+              <span className="is-check">&lt;70% CHECK</span>
+              <span className="pv-health-bar-sep">/</span>
+              <span className="is-warn">70–80% WARN</span>
+              <span className="pv-health-bar-sep">/</span>
+              <span className="is-ok">≥80% OK</span>
+            </div>
+            <div className="pv-health-sub-note">
+              Evaluates full days (≥900 min) only; today &amp; estimates excluded.
+            </div>
           </div>
         </div>
       </div>
@@ -735,15 +747,62 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
   const activeHelpTerm = useActiveSiteHelpTerm();
   const health = data ?? buildFallbackHealthPayload();
 
+  const curveData: WarrantyYearPoint[] = health.warrantyCurve.map((pt) => ({
+    ...pt,
+    simulatedPacePct:
+      pt.simulatedPacePct ?? (pt.isCurrentYear ? health.canataroPacePct : null),
+  }));
+
   // 30年保証カーブのY軸下限/上限をデータに合わせる
   let minY = 85;
-  for (const pt of health.warrantyCurve) {
+  let maxY = 104;
+  for (const pt of curveData) {
     if (pt.measuredRetentionPct !== null && pt.measuredRetentionPct - 4 < minY) {
       minY = Math.floor(pt.measuredRetentionPct - 4);
     }
+    if (pt.measuredRetentionPct !== null && pt.measuredRetentionPct + 4 > maxY) {
+      maxY = Math.ceil(pt.measuredRetentionPct + 4);
+    }
+    if (pt.simulatedPacePct !== null && pt.simulatedPacePct + 4 > maxY) {
+      maxY = Math.ceil(pt.simulatedPacePct + 4);
+    }
   }
   minY = Math.max(50, Math.min(84, minY));
-  const maxY = 104;
+  maxY = Math.max(104, Math.ceil(maxY / 2) * 2);
+
+  const renderPointDot = (
+    keyPrefix: string,
+    getValue: (pt: WarrantyYearPoint) => number | null,
+    getColor: (pt: WarrantyYearPoint) => string,
+  ) => {
+    return (dotProps: {
+      cx?: number;
+      cy?: number;
+      payload?: WarrantyYearPoint;
+      index?: number;
+    }) => {
+      const pt = dotProps.payload;
+      if (
+        !pt ||
+        getValue(pt) === null ||
+        dotProps.cx === undefined ||
+        dotProps.cy === undefined
+      ) {
+        return <g key={`empty-${keyPrefix}-${dotProps.index ?? 0}`} />;
+      }
+      return (
+        <circle
+          key={`${keyPrefix}-dot-${pt.year}`}
+          cx={dotProps.cx}
+          cy={dotProps.cy}
+          r={4.5}
+          fill={getColor(pt)}
+          stroke="#18191d"
+          strokeWidth={1.5}
+        />
+      );
+    };
+  };
 
   return (
     <div className="summary-subpage pv-warranty-curve-subpage">
@@ -758,147 +817,112 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
           </span>
         </div>
 
-        <div className="pv-warranty-layout">
-          <div className="sim-chart-box pv-health-chart-box">
-            <div className="pv-health-chart-legend pv-warranty-legend-bar">
-              <span className="pv-health-leg-item">
-                <span className="pv-health-leg-line" />
-                <span>GUARANTEE FLOOR</span>
-                <SiteHelpButton term="GUARANTEE_FLOOR" activeTerm={activeHelpTerm} />
-              </span>
-              <span className="pv-health-leg-item">
-                <span className="pv-health-leg-dot" />
-                <span>STC EST. RETENTION</span>
-                <SiteHelpButton term="STC_EST_RETENTION" activeTerm={activeHelpTerm} />
-              </span>
-            </div>
-
-            <div className="pv-health-chart-inner">
-              <ResponsiveContainer width="100%" height={156}>
-                <ComposedChart
-                  data={health.warrantyCurve}
-                  margin={{ top: 8, right: 12, left: -14, bottom: 0 }}
-                >
-                  <defs>
-                    <linearGradient id="warrantyFloorFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#fbdd84" stopOpacity={0.22} />
-                      <stop offset="100%" stopColor="#fbdd84" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid
-                    stroke="#30333c"
-                    strokeDasharray="3 3"
-                    vertical={false}
-                  />
-                  <XAxis
-                    dataKey="calendarYear"
-                    ticks={[2026, 2030, 2035, 2040, 2045, 2050, 2055]}
-                    tickFormatter={(v) => String(v)}
-                    tick={{ fill: "#8f94a2", fontSize: 10, fontFamily: "JetBrains Mono" }}
-                    axisLine={{ stroke: "#3c3f4a" }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    domain={[minY, maxY]}
-                    tickFormatter={(v) => `${v}%`}
-                    tick={{ fill: "#8f94a2", fontSize: 10, fontFamily: "JetBrains Mono" }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip
-                    content={<WarrantyCurveTooltip />}
-                    cursor={{ stroke: "#5c6070", strokeDasharray: "3 3" }}
-                  />
-                  <ReferenceLine
-                    y={87.4}
-                    stroke="#585d6c"
-                    strokeDasharray="3 3"
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="guaranteeFloorPct"
-                    stroke="none"
-                    fill="url(#warrantyFloorFill)"
-                    isAnimationActive={false}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="guaranteeFloorPct"
-                    stroke="#fbdd84"
-                    strokeWidth={2}
-                    dot={false}
-                    activeDot={{ r: 4, fill: "#fbdd84", stroke: "#18191d", strokeWidth: 1.5 }}
-                    isAnimationActive={false}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="measuredRetentionPct"
-                    stroke="#38bdf8"
-                    strokeWidth={2}
-                    connectNulls={false}
-                    dot={(dotProps: {
-                      cx?: number;
-                      cy?: number;
-                      payload?: WarrantyYearPoint;
-                      index?: number;
-                    }) => {
-                      const pt = dotProps.payload;
-                      if (
-                        !pt ||
-                        pt.measuredRetentionPct === null ||
-                        dotProps.cx === undefined ||
-                        dotProps.cy === undefined
-                      ) {
-                        return <g key={`empty-${dotProps.index ?? 0}`} />;
-                      }
-                      const fill = pt.belowFloor ? "#f87171" : "#38bdf8";
-                      return (
-                        <circle
-                          key={`dot-${pt.year}`}
-                          cx={dotProps.cx}
-                          cy={dotProps.cy}
-                          r={4.5}
-                          fill={fill}
-                          stroke="#18191d"
-                          strokeWidth={1.5}
-                        />
-                      );
-                    }}
-                    activeDot={{ r: 5.5, fill: "#38bdf8", stroke: "#18191d", strokeWidth: 1.5 }}
-                    isAnimationActive={false}
-                  />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </div>
+        <div className="sim-chart-box pv-health-chart-box">
+          <div className="pv-health-chart-legend pv-warranty-legend-bar">
+            <span className="pv-health-leg-item">
+              <span className="pv-health-leg-line" />
+              <span>GUARANTEE FLOOR</span>
+              <SiteHelpButton term="GUARANTEE_FLOOR" activeTerm={activeHelpTerm} />
+            </span>
+            <span className="pv-health-leg-item">
+              <span className="pv-health-leg-dot" />
+              <span>STC EST. RETENTION</span>
+              <SiteHelpButton term="STC_EST_RETENTION" activeTerm={activeHelpTerm} />
+            </span>
+            <span className="pv-health-leg-item">
+              <span className="pv-health-leg-dot is-pace" />
+              <span>SIMULATED PACE</span>
+              <SiteHelpButton term="SIMULATED_PACE" activeTerm={activeHelpTerm} />
+            </span>
           </div>
 
-          <div className="pv-warranty-kpi-col">
-            <div className="pv-health-kpi-cell pv-warranty-kpi-card">
-              <div className="pv-health-kpi-label pv-health-th-inline is-left">
-                <span>STC EST. RETENTION</span>
-                <SiteHelpButton term="STC_EST_RETENTION" activeTerm={activeHelpTerm} />
-              </div>
-              <div className="pv-health-kpi-val">
-                {formatPct(health.arrayRetentionPct)}
-              </div>
-              <div className="pv-health-kpi-sub">
-                BOS 94.5% adj · γ {health.tempCoeffPctPerC}%/°C
-              </div>
-            </div>
-
-            <div className="pv-health-kpi-cell pv-warranty-kpi-card">
-              <div className="pv-health-kpi-label pv-health-th-inline is-left">
-                <span>SIMULATED PACE</span>
-                <SiteHelpButton term="SIMULATED_PACE" activeTerm={activeHelpTerm} />
-              </div>
-              <div className="pv-health-kpi-val">
-                {formatPct(health.canataroPacePct)}
-              </div>
-              <div className="pv-health-kpi-sub">
-                vs CanaTARO
-                {health.avgDayTempC !== null ? ` · ${health.avgDayTempC.toFixed(1)}°C` : ""}
-              </div>
-            </div>
+          <div className="pv-health-chart-inner">
+            <ResponsiveContainer width="100%" height={156}>
+              <ComposedChart
+                data={curveData}
+                margin={{ top: 8, right: 12, left: -14, bottom: 0 }}
+              >
+                <defs>
+                  <linearGradient id="warrantyFloorFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#fbdd84" stopOpacity={0.22} />
+                    <stop offset="100%" stopColor="#fbdd84" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid
+                  stroke="#30333c"
+                  strokeDasharray="3 3"
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="calendarYear"
+                  ticks={[2026, 2030, 2035, 2040, 2045, 2050, 2055]}
+                  tickFormatter={(v) => String(v)}
+                  tick={{ fill: "#8f94a2", fontSize: 10, fontFamily: "JetBrains Mono" }}
+                  axisLine={{ stroke: "#3c3f4a" }}
+                  tickLine={false}
+                />
+                <YAxis
+                  domain={[minY, maxY]}
+                  tickFormatter={(v) => `${v}%`}
+                  tick={{ fill: "#8f94a2", fontSize: 10, fontFamily: "JetBrains Mono" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip
+                  content={<WarrantyCurveTooltip />}
+                  cursor={{ stroke: "#5c6070", strokeDasharray: "3 3" }}
+                />
+                <ReferenceLine
+                  y={87.4}
+                  stroke="#585d6c"
+                  strokeDasharray="3 3"
+                />
+                <Area
+                  type="monotone"
+                  dataKey="guaranteeFloorPct"
+                  stroke="none"
+                  fill="url(#warrantyFloorFill)"
+                  isAnimationActive={false}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="guaranteeFloorPct"
+                  stroke="#fbdd84"
+                  strokeWidth={2}
+                  dot={false}
+                  activeDot={{ r: 4, fill: "#fbdd84", stroke: "#18191d", strokeWidth: 1.5 }}
+                  isAnimationActive={false}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="measuredRetentionPct"
+                  stroke="#38bdf8"
+                  strokeWidth={2}
+                  connectNulls={false}
+                  dot={renderPointDot(
+                    "meas",
+                    (pt) => pt.measuredRetentionPct,
+                    (pt) => (pt.belowFloor ? "#f87171" : "#38bdf8"),
+                  )}
+                  activeDot={{ r: 5.5, fill: "#38bdf8", stroke: "#18191d", strokeWidth: 1.5 }}
+                  isAnimationActive={false}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="simulatedPacePct"
+                  stroke="#a78bfa"
+                  strokeWidth={2}
+                  connectNulls={false}
+                  dot={renderPointDot(
+                    "pace",
+                    (pt) => pt.simulatedPacePct,
+                    () => "#a78bfa",
+                  )}
+                  activeDot={{ r: 5.5, fill: "#a78bfa", stroke: "#18191d", strokeWidth: 1.5 }}
+                  isAnimationActive={false}
+                />
+              </ComposedChart>
+            </ResponsiveContainer>
           </div>
         </div>
       </section>

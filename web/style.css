@@ -1444,31 +1444,6 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   line-height: 1.48;
 }
 
-.pv-warranty-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.85fr) minmax(195px, 1fr);
-  gap: 10px;
-  align-items: stretch;
-}
-
-.pv-warranty-kpi-col {
-  display: grid;
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.pv-warranty-kpi-card {
-  justify-content: center;
-  padding: 10px 12px;
-}
-
-.pv-warranty-kpi-card .pv-health-kpi-sub {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-  line-height: 1.35;
-}
-
 .pv-warranty-legend-bar {
   display: flex;
   align-items: center;
@@ -1513,17 +1488,6 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-}
-
-.pv-health-top-row.is-start {
-  align-items: flex-start;
-}
-
-.pv-health-head-col {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
 }
 
 .pv-health-sub-note {
@@ -1697,10 +1661,10 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   background: linear-gradient(
     90deg,
     #f87171 0%,
-    #f87171 70%,
-    #fbbf24 70%,
-    #fbbf24 80%,
-    #4ade80 80%,
+    #f87171 40%,
+    #fbbf24 40%,
+    #fbbf24 60%,
+    #4ade80 60%,
     #4ade80 100%
   );
 }
@@ -1716,11 +1680,11 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 }
 
 .pv-health-term-tick.is-70 {
-  left: 70%;
+  left: 40%;
 }
 
 .pv-health-term-tick.is-80 {
-  left: 80%;
+  left: 60%;
 }
 
 .pv-health-term-scale {
@@ -1743,12 +1707,12 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 }
 
 .pv-health-term-tick-lbl.is-70 {
-  left: 70%;
+  left: 40%;
   transform: translateX(-50%);
 }
 
 .pv-health-term-tick-lbl.is-80 {
-  left: 80%;
+  left: 60%;
   transform: translateX(-50%);
 }
 
@@ -1762,21 +1726,35 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   gap: 2px;
 }
 
-.pv-health-basis-plain {
+.pv-health-bar-guide {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  line-height: 1.4;
-  color: #cfd3df;
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.pv-health-bar-guide .is-check {
+  color: #f87171;
+}
+
+.pv-health-bar-guide .is-warn {
+  color: #fbbf24;
+}
+
+.pv-health-bar-guide .is-ok {
+  color: #4ade80;
+}
+
+.pv-health-bar-sep {
+  color: #5c6070;
 }
 
 .pv-unit-tight {
   margin-left: 0.12em;
   font-size: 0.92em;
-}
-
-.pv-health-basis-lhs {
-  font-weight: 600;
-  color: #f2f4f8;
 }
 
 .pv-health-th-inline {
@@ -1820,8 +1798,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   background-color: rgba(251, 221, 132, 0.12);
 }
 
-.pv-spec-table .pv-health-help-btn,
-.pv-warranty-kpi-card .pv-health-help-btn {
+.pv-spec-table .pv-health-help-btn {
   width: 13px;
   height: 13px;
   font-size: 8.5px;
@@ -2299,6 +2276,10 @@ button.pv-inline-code:hover {
   background-color: #38bdf8;
 }
 
+.pv-health-leg-dot.is-pace {
+  background-color: #a78bfa;
+}
+
 .pv-health-chart-inner {
   width: 100%;
   min-width: 0;
@@ -2312,8 +2293,12 @@ button.pv-inline-code:hover {
   background-color: #38bdf8;
 }
 
-.pv-health-tooltip .sim-tooltip-dot.is-pr {
+.pv-health-tooltip .sim-tooltip-dot.is-pace {
   background-color: #a78bfa;
+}
+
+.pv-health-tooltip .sim-tooltip-dot.is-pr {
+  background-color: #4ade80;
 }
 
 .pv-health-tip-days {
@@ -3709,7 +3694,7 @@ button.pv-inline-code:hover {
   }
 
   .pv-dim-svg {
-    width: 88%;
+    width: 96%;
   }
 
   .pv-spec-table-card {
@@ -3872,8 +3857,9 @@ button.pv-inline-code:hover {
     font-size: 9px;
   }
 
-  .pv-health-basis-plain {
-    font-size: 9.8px;
+  .pv-health-bar-guide {
+    font-size: 9.2px;
+    gap: 4px;
   }
 
   .pv-health-dir-col {
@@ -3896,21 +3882,6 @@ button.pv-inline-code:hover {
 
   .pv-donut-svg-stage {
     max-width: 310px;
-  }
-
-  .pv-warranty-layout {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-
-  .pv-warranty-kpi-col {
-    grid-template-rows: none;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .pv-warranty-kpi-card {
-    padding: 8px 10px;
   }
 
   .pv-guide-stack {

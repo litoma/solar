@@ -156,6 +156,7 @@ export interface WarrantyYearPoint {
   guaranteeFloorPct: number;
   measuredRetentionPct: number | null;
   measuredPrPct: number | null;
+  simulatedPacePct: number | null;
   measuredDays: number;
   isCurrentYear: boolean;
   belowFloor: boolean;
@@ -539,7 +540,7 @@ export function evaluatePvHealth(params: {
 
   const yearBuckets = new Map<
     number,
-    { actualKwh: number; expectedKwh: number; days: number }
+    { actualKwh: number; expectedKwh: number; canataroKwh: number; days: number }
   >();
 
   for (const row of matchedRows) {
@@ -568,17 +569,25 @@ export function evaluatePvHealth(params: {
     const [yNum, mNum] = parseIsoParts(row.jst_date);
     const monthEst = CANATARO_BY_MONTH.get(mNum) ?? 0;
     const daysInMonth = new Date(Date.UTC(yNum, mNum, 0)).getUTCDate();
-    canataroExpectedForMatchedDays += monthEst / Math.max(1, daysInMonth);
+    const degFactor = getAnnualDegradationFactor(yNum, mNum);
+    const dayCanataro = (monthEst * degFactor) / Math.max(1, daysInMonth);
+    canataroExpectedForMatchedDays += dayCanataro;
 
     if (!latestDataDate || row.jst_date > latestDataDate) {
       latestDataDate = row.jst_date;
     }
 
     const wYear = getWarrantyYearForDate(row.jst_date);
-    const yb = yearBuckets.get(wYear) ?? { actualKwh: 0, expectedKwh: 0, days: 0 };
+    const yb = yearBuckets.get(wYear) ?? {
+      actualKwh: 0,
+      expectedKwh: 0,
+      canataroKwh: 0,
+      days: 0,
+    };
     yb.actualKwh += p1 + p2 + p3 + p4;
     yb.expectedKwh +=
       exp.pv1_exp_kwh + exp.pv2_exp_kwh + exp.pv3_exp_kwh + exp.pv4_exp_kwh;
+    yb.canataroKwh += dayCanataro;
     yb.days += 1;
     yearBuckets.set(wYear, yb);
   }
@@ -718,6 +727,8 @@ export function evaluatePvHealth(params: {
       guaranteeFloorPct: floorPct,
       measuredRetentionPct: retPct,
       measuredPrPct: yrPrPct,
+      simulatedPacePct:
+        yb && yb.canataroKwh > 0.5 ? round1((yb.actualKwh / yb.canataroKwh) * 100) : null,
       measuredDays: yb?.days ?? 0,
       isCurrentYear: yr === currentYear,
       belowFloor,

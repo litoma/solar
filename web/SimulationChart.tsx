@@ -358,8 +358,13 @@ function SimulationChartView({
 
       {/* 中段: 月別発電量グラフ (ACTUAL=PV1〜4積み上げ + ESTIMATED重ね枠) */}
       <section className="summary-graph-block" aria-label="Monthly Generation">
-        <div className="summary-subpage-head">
-          <span className="summary-subpage-title">MONTHLY GENERATION</span>
+        <div className="pv-specs-title-wrap">
+          <div className="summary-subpage-head">
+            <span className="summary-subpage-title">MONTHLY GENERATION</span>
+          </div>
+          <div className="sim-note pv-specs-note">
+            by CanaTARO Ver2.46.0 (−0.4%/yr degradation applied)
+          </div>
         </div>
 
         <div className="sim-chart-box">
@@ -523,10 +528,6 @@ function SimulationChartView({
             </div>
           );
         })}
-      </div>
-
-      <div className="sim-note">
-        Generation estimates by CanaTARO Ver2.46.0 (−0.4%/yr degradation)
       </div>
     </div>
   );
