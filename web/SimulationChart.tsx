@@ -305,17 +305,17 @@ function SimulationChartView({
             <span className="sim-summary-title">
               ANNUAL TOTAL (ACTUAL / ESTIMATED)
             </span>
-          </div>
-          <div className="sim-annual-top-row">
-            <div className="sim-summary-val">
-              {totalActualKwh.toLocaleString("ja-JP")}
-              <span className="sim-summary-sep">/</span>
-              <span className="sim-summary-target">
-                {annualEstimatedKwh.toLocaleString("ja-JP")} kWh
-              </span>
-            </div>
             <span className="pv-health-floor-pill sim-annual-pct-pill">
               {totalPct.toFixed(1)}%
+            </span>
+          </div>
+          <div className="sim-summary-val">
+            {totalActualKwh.toLocaleString("ja-JP")}
+            <span className="sim-annual-unit">kWh</span>
+            <span className="sim-summary-sep">/</span>
+            <span className="sim-summary-target">
+              {annualEstimatedKwh.toLocaleString("ja-JP")}
+              <span className="pv-unit-tight">kWh</span>
             </span>
           </div>
           <div

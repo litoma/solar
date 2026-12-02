@@ -424,7 +424,7 @@ function WarrantyCurveTooltip({ active, payload }: CurveTooltipProps) {
   return (
     <div className="sim-tooltip pv-health-tooltip">
       <div className="sim-tooltip-head">
-        <span>{pt.calendarYear} (YEAR {pt.year} / 30)</span>
+        <span>{pt.calendarYear}</span>
         <span className="sim-tooltip-pct">{pt.periodLabel}–</span>
       </div>
       <div className="sim-tooltip-row">
@@ -743,6 +743,45 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
   );
 }
 
+function WarrantyXAxisTick({
+  x = 0,
+  y = 0,
+  payload,
+}: {
+  x?: number;
+  y?: number;
+  payload?: { value?: number };
+}) {
+  const calYr = Number(payload?.value ?? 2026);
+  const yrNum = calYr - 2026 + 1;
+  return (
+    <g transform={`translate(${x},${y})`}>
+      <text
+        x={0}
+        y={0}
+        dy={10}
+        textAnchor="middle"
+        fill="#8f94a2"
+        fontSize={9.5}
+        fontFamily="JetBrains Mono"
+      >
+        {calYr}
+      </text>
+      <text
+        x={0}
+        y={0}
+        dy={21}
+        textAnchor="middle"
+        fill="#6e7382"
+        fontSize={8.5}
+        fontFamily="JetBrains Mono"
+      >
+        Y{yrNum}
+      </text>
+    </g>
+  );
+}
+
 function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
   const activeHelpTerm = useActiveSiteHelpTerm();
   const health = data ?? buildFallbackHealthPayload();
@@ -831,10 +870,10 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
           </div>
 
           <div className="pv-health-chart-inner">
-            <ResponsiveContainer width="100%" height={156}>
+            <ResponsiveContainer width="100%" height={164}>
               <ComposedChart
                 data={curveData}
-                margin={{ top: 8, right: 12, left: -14, bottom: 0 }}
+                margin={{ top: 8, right: 16, left: -14, bottom: 2 }}
               >
                 <defs>
                   <linearGradient id="warrantyFloorFill" x1="0" y1="0" x2="0" y2="1">
@@ -850,8 +889,9 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
                 <XAxis
                   dataKey="calendarYear"
                   ticks={[2026, 2030, 2035, 2040, 2045, 2050, 2055]}
-                  tickFormatter={(v) => String(v)}
-                  tick={{ fill: "#8f94a2", fontSize: 10, fontFamily: "JetBrains Mono" }}
+                  interval={0}
+                  height={32}
+                  tick={<WarrantyXAxisTick />}
                   axisLine={{ stroke: "#3c3f4a" }}
                   tickLine={false}
                 />

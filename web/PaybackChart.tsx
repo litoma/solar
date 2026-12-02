@@ -1,4 +1,5 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import {
   Bar,
@@ -968,19 +969,28 @@ function PaybackChartView({
         </div>
       </div>
 
-      <div className="payback-dots" role="tablist" aria-label="Payback pages">
-        {[0, 1].map((i) => (
-          <button
-            key={i}
-            type="button"
-            role="tab"
-            aria-selected={page === i}
-            aria-label={`ページ ${i + 1}`}
-            className={`payback-dot${page === i ? " is-active" : ""}`}
-            onClick={() => goPage(i)}
-          />
-        ))}
-      </div>
+      {(() => {
+        const dotsEl = (
+          <div className="payback-dots" role="tablist" aria-label="Payback pages">
+            {[0, 1].map((i) => (
+              <button
+                key={i}
+                type="button"
+                role="tab"
+                aria-selected={page === i}
+                aria-label={`ページ ${i + 1}`}
+                className={`payback-dot${page === i ? " is-active" : ""}`}
+                onClick={() => goPage(i)}
+              />
+            ))}
+          </div>
+        );
+        const portalHost =
+          typeof document !== "undefined"
+            ? document.getElementById("payback-dots-root")
+            : null;
+        return portalHost ? createPortal(dotsEl, portalHost) : dotsEl;
+      })()}
     </div>
   );
 }

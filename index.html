@@ -323,15 +323,15 @@
             <div id="summary-charts-root"></div>
           </div>
         </div>
-
-        <div class="pv-dots summary-dots" id="summary-dots" role="tablist" aria-label="Summary pages">
-          <button type="button" role="tab" aria-selected="true" aria-label="ページ 1" class="pv-dot is-active"
-            data-page="0"></button>
-          <button type="button" role="tab" aria-selected="false" aria-label="ページ 2" class="pv-dot"
-            data-page="1"></button>
-        </div>
       </div>
     </section>
+
+    <div class="pv-dots summary-dots" id="summary-dots" role="tablist" aria-label="Summary pages">
+      <button type="button" role="tab" aria-selected="true" aria-label="ページ 1" class="pv-dot is-active"
+        data-page="0"></button>
+      <button type="button" role="tab" aria-selected="false" aria-label="ページ 2" class="pv-dot"
+        data-page="1"></button>
+    </div>
 
     <!-- 2. PV STRINGS ウィジェット (1ページ目: 屋根配置図 + 4方角 / 2ページ目: パネル詳細・寸法図) -->
     <section class="ef-shell ef-shell-solar" aria-label="PV Strings Monitor">
@@ -744,17 +744,17 @@
             <div id="pv-health-root"></div>
           </div>
         </div>
-
-        <div class="pv-dots" id="pv-dots" role="tablist" aria-label="PV Strings pages">
-          <button type="button" role="tab" aria-selected="true" aria-label="ページ 1" class="pv-dot is-active"
-            data-page="0"></button>
-          <button type="button" role="tab" aria-selected="false" aria-label="ページ 2" class="pv-dot"
-            data-page="1"></button>
-          <button type="button" role="tab" aria-selected="false" aria-label="ページ 3" class="pv-dot"
-            data-page="2"></button>
-        </div>
       </div>
     </section>
+
+    <div class="pv-dots" id="pv-dots" role="tablist" aria-label="PV Strings pages">
+      <button type="button" role="tab" aria-selected="true" aria-label="ページ 1" class="pv-dot is-active"
+        data-page="0"></button>
+      <button type="button" role="tab" aria-selected="false" aria-label="ページ 2" class="pv-dot"
+        data-page="1"></button>
+      <button type="button" role="tab" aria-selected="false" aria-label="ページ 3" class="pv-dot"
+        data-page="2"></button>
+    </div>
 
     <!-- 3. PV GENERATION ウィジェット (1ページ目: 推定vs実績比較 / 2ページ目: PV別・方位別実績+30年保証カーブ / 3ページ目: 解説・注記) -->
     <section class="ef-shell ef-shell-solar" aria-label="PV Generation">
@@ -792,15 +792,15 @@
             <div id="pv-warranty-curve-root"></div>
           </div>
         </div>
-
-        <div class="pv-dots" id="pv-gen-dots" role="tablist" aria-label="PV Generation pages">
-          <button type="button" role="tab" aria-selected="true" aria-label="ページ 1" class="pv-dot is-active"
-            data-page="0"></button>
-          <button type="button" role="tab" aria-selected="false" aria-label="ページ 2" class="pv-dot"
-            data-page="1"></button>
-        </div>
       </div>
     </section>
+
+    <div class="pv-dots" id="pv-gen-dots" role="tablist" aria-label="PV Generation pages">
+      <button type="button" role="tab" aria-selected="true" aria-label="ページ 1" class="pv-dot is-active"
+        data-page="0"></button>
+      <button type="button" role="tab" aria-selected="false" aria-label="ページ 2" class="pv-dot"
+        data-page="1"></button>
+    </div>
 
     <!-- 4. PAYBACK PLAN ウィジェット (投資回収計画と実績進捗・Recharts) -->
     <section class="ef-shell ef-shell-payback" aria-label="Investment Payback Plan">
@@ -820,6 +820,8 @@
         <div id="payback-chart-root"></div>
       </div>
     </section>
+
+    <div id="payback-dots-root" class="payback-dots-slot"></div>
 
     <!-- 5. BMS STATUS ウィジェット (PACK → TEMP → CELL の順) -->
     <section class="ef-shell ef-shell-battery" aria-label="BMS Status Monitor">

@@ -171,12 +171,24 @@ body {
   background-color: #0f1012;
   border: none;
   border-radius: 20px;
-  padding: 16px 16px 24px;
+  padding: 16px 16px 20px;
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
 }
 
 .ef-shell + .ef-shell {
   margin-top: 36px;
+}
+
+.page > .pv-dots,
+.page > .summary-dots,
+.page > .payback-dots-slot {
+  margin: 10px 0 22px;
+}
+
+.page > .pv-dots + .ef-shell,
+.page > .summary-dots + .ef-shell,
+.page > .payback-dots-slot + .ef-shell {
+  margin-top: 0;
 }
 
 .ef-shell-solar,
@@ -1655,6 +1667,13 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   overflow: hidden;
 }
 
+.pv-health-term-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2ea05d 0%, #4ade80 100%);
+  transition: width 0.4s ease;
+}
+
 .pv-health-term-fill-tri {
   position: absolute;
   inset: 0;
@@ -2561,7 +2580,7 @@ button.pv-inline-code:hover {
   padding: 0;
   border: none;
   border-radius: 50%;
-  background-color: #4a4c55;
+  background-color: #5e616e;
   cursor: pointer;
   transition: background-color 0.2s ease, transform 0.2s ease;
 }
@@ -2577,10 +2596,6 @@ button.pv-inline-code:hover {
 
 .summary-pager > .pv-page {
   padding: 0 16px;
-}
-
-.summary-dots {
-  margin-top: 12px;
 }
 
 .summary-dots .pv-dot.is-active {
@@ -3016,17 +3031,18 @@ button.pv-inline-code:hover {
   color: #c2b99f;
 }
 
-.sim-annual-top-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
 .sim-annual-pct-pill {
   font-size: 11px;
   padding: 2px 8px;
   flex-shrink: 0;
+}
+
+.sim-annual-unit {
+  margin-left: 3px;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 500;
+  color: #b8bbc6;
 }
 
 .sim-annual-main {
@@ -3526,7 +3542,6 @@ button.pv-inline-code:hover {
   display: flex;
   justify-content: center;
   gap: 8px;
-  margin-top: 10px;
 }
 
 .payback-dot {
@@ -3535,7 +3550,7 @@ button.pv-inline-code:hover {
   padding: 0;
   border: none;
   border-radius: 50%;
-  background-color: #4a4c55;
+  background-color: #5e616e;
   cursor: pointer;
   transition: background-color 0.2s ease, transform 0.2s ease;
 }
@@ -3581,7 +3596,13 @@ button.pv-inline-code:hover {
   }
 
   .ef-shell {
-    padding: 16px 12px 24px;
+    padding: 16px 12px 18px;
+  }
+
+  .page > .pv-dots,
+  .page > .summary-dots,
+  .page > .payback-dots-slot {
+    margin: 9px 0 20px;
   }
 
   .summary-pager {
@@ -4022,6 +4043,10 @@ button.pv-inline-code:hover {
     grid-template-columns: 1fr;
   }
 
+  .sim-annual-card .sim-summary-title {
+    font-size: 10.5px;
+  }
+
   .sim-annual-pct-pill {
     font-size: 10px;
     padding: 2px 7px;
@@ -4033,6 +4058,10 @@ button.pv-inline-code:hover {
 
   .sim-annual-card .sim-summary-val {
     font-size: 21px;
+  }
+
+  .sim-annual-unit {
+    font-size: 13px;
   }
 
   .sim-annual-card .sim-summary-sep {

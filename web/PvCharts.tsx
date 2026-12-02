@@ -214,16 +214,6 @@ function polarToCart(r: number, rad: number): { x: number; y: number } {
 }
 
 /**
- * 上向き半円アーチの SVG パス (底辺を y=CY に揃える)
- */
-function describeSemiCircleArch(r: number): string {
-  return (
-    `M ${(CX - r).toFixed(2)} ${CY.toFixed(2)} ` +
-    `A ${r} ${r} 0 0 1 ${(CX + r).toFixed(2)} ${CY.toFixed(2)} Z`
-  );
-}
-
-/**
  * 内半径 rIn〜外半径 rOut・開始角〜終了角 の半円ドーナツ扇形 SVG パスを生成する
  */
 function describeAnnularSector(
@@ -428,12 +418,6 @@ function PvDonutChart({
                 d={describeAnnularSector(R1_IN, R2_OUT, START_RAD, END_RAD)}
                 fill="#30333d"
               />
-              <path
-                d={describeSemiCircleArch(R_HOLE - 2)}
-                fill="#24262d"
-                stroke="#3f424c"
-                strokeWidth={1.2}
-              />
               <text
                 x={CX}
                 y={CY - 34}
@@ -526,7 +510,7 @@ function PvDonutChart({
                           <polyline
                             points={`${callout.lx1.toFixed(1)},${callout.ly1.toFixed(1)} ${callout.lx2.toFixed(1)},${callout.ly2.toFixed(1)}`}
                             fill="none"
-                            stroke={d.color}
+                            stroke={d.textColor}
                             strokeWidth={1}
                             strokeOpacity={0.85}
                           />
@@ -535,24 +519,24 @@ function PvDonutChart({
                             y={callout.ty - 5}
                             textAnchor={callout.textAnchor}
                             dominantBaseline="central"
-                            fill={d.textColor}
+                            fill="#ffffff"
                             fontSize={10.5}
                             fontWeight={700}
                             fontFamily="JetBrains Mono, monospace"
                           >
-                            {d.mergedPv ? `${d.label} · ${d.mergedPv.label}` : d.label}
+                            {d.mergedPv ? `${d.label}/${d.mergedPv.label}` : d.label}
                           </text>
                           <text
                             x={callout.tx}
                             y={callout.ty + 7}
                             textAnchor={callout.textAnchor}
                             dominantBaseline="central"
-                            fill="#eef0f6"
                             fontSize={10}
                             fontWeight={600}
                             fontFamily="JetBrains Mono, monospace"
                           >
-                            {d.sharePct.toFixed(1)}% · {d.kwh.toFixed(1)}kWh
+                            <tspan fill={d.textColor}>{d.sharePct.toFixed(1)}%</tspan>
+                            <tspan fill="#e8ebf3"> · {d.kwh.toFixed(1)}kWh</tspan>
                           </text>
                         </g>
                       ) : isCompact ? (
@@ -567,10 +551,7 @@ function PvDonutChart({
                             fontWeight={700}
                             fontFamily="JetBrains Mono, monospace"
                           >
-                            {d.label}
-                            {d.mergedPv && (
-                              <tspan fill={d.mergedPv.color}> · {d.mergedPv.label}</tspan>
-                            )}
+                            {d.mergedPv ? `${d.label}/${d.mergedPv.label}` : d.label}
                           </text>
                           <text
                             x={labelPos.x}
@@ -612,10 +593,7 @@ function PvDonutChart({
                             letterSpacing="0.04em"
                             fontFamily="JetBrains Mono, monospace"
                           >
-                            {d.label}
-                            {d.mergedPv && (
-                              <tspan fill={d.mergedPv.color}> · {d.mergedPv.label}</tspan>
-                            )}
+                            {d.mergedPv ? `${d.label}/${d.mergedPv.label}` : d.label}
                           </text>
                           <text
                             x={labelPos.x}
@@ -703,7 +681,7 @@ function PvDonutChart({
                             y={callout.ty - 5}
                             textAnchor={callout.textAnchor}
                             dominantBaseline="central"
-                            fill={s.color}
+                            fill="#ffffff"
                             fontSize={10}
                             fontWeight={700}
                             fontFamily="JetBrains Mono, monospace"
@@ -715,7 +693,7 @@ function PvDonutChart({
                             y={callout.ty + 6}
                             textAnchor={callout.textAnchor}
                             dominantBaseline="central"
-                            fill="#eef0f6"
+                            fill={s.color}
                             fontSize={9.5}
                             fontWeight={600}
                             fontFamily="JetBrains Mono, monospace"
@@ -795,16 +773,10 @@ function PvDonutChart({
                 })}
               </g>
 
-              {/* 中央の半円: 選択年と年間総発電量 */}
-              <path
-                d={describeSemiCircleArch(R_HOLE - 2)}
-                fill="#24262d"
-                stroke="#454852"
-                strokeWidth={1.2}
-              />
+              {/* 中央エリア: 選択年と年間総発電量 */}
               <text
                 x={CX}
-                y={CY - 34}
+                y={CY - 33}
                 textAnchor="middle"
                 dominantBaseline="central"
                 fill="#fbdd84"
