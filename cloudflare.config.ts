@@ -15,6 +15,9 @@ export default defineConfig({
         name: "epcube-solar",
         id: process.env.CLOUDFLARE_D1_ID,
       }),
+      R2: bindings.r2({
+        name: "epcube-solar",
+      }),
       ASSETS: bindings.assets(),
       // Workers VPC Service (epcube-gw -> zmshabin Tunnel -> 192.168.0.36:80)
       EP_GATEWAY: bindings.vpcService({

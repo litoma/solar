@@ -132,6 +132,8 @@ interface DashboardResponse {
 
 // 待機買電 (PCS制御維持のための微小買電) とみなす上限 (kW = 80W)
 const STANDBY_BUY_MAX_KW = 0.08;
+const R2_DASHBOARD_URL = "https://r2.yusukesakai.com/dashboard.json";
+const API_DASHBOARD_URL = "/api/dashboard";
 // ブラウザ時刻比較での ONLINE 許容経過秒数 (7分 = 420秒):
 // 通常運転時の確定+Cron取込遅れ(120〜180秒) + 取込1回取りこぼし(+60秒) + CDNキャッシュ(最大60秒) + 画面更新間隔(約60秒) を吸収
 const ONLINE_MAX_AGE_SEC = 420;
@@ -1430,11 +1432,31 @@ function scheduleRefresh(intervalSec: number, forceRestart = false): void {
   refreshTimerId = window.setInterval(refresh, sec * 1000);
 }
 
+function shouldUseApiDirectly(): boolean {
+  const src = new URLSearchParams(window.location.search).get("source");
+  if (src === "api") return true;
+  if (src === "r2") return false;
+  const host = window.location.hostname;
+  return host === "localhost" || host === "127.0.0.1" || host === "::1";
+}
+
+async function fetchDashboardResponse(): Promise<Response> {
+  if (shouldUseApiDirectly()) {
+    return fetch(API_DASHBOARD_URL, { cache: "no-store" });
+  }
+  const resp = await fetch(R2_DASHBOARD_URL, { cache: "no-store" });
+  if (resp.status === 404) {
+    // 初回 Cron 書き出し前などで R2 未生成時のみ Worker API へフォールバック
+    return fetch(API_DASHBOARD_URL, { cache: "no-store" });
+  }
+  return resp;
+}
+
 async function refresh(): Promise<void> {
   if (document.hidden || refreshInFlight) return;
   refreshInFlight = true;
   try {
-    const resp = await fetch("/api/dashboard", { cache: "no-store" });
+    const resp = await fetchDashboardResponse();
     if (resp.ok) {
       const json = (await resp.json()) as DashboardResponse;
       renderDashboard(json);

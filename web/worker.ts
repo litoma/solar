@@ -42,6 +42,7 @@ export interface SiteConfig {
 
 export interface Env {
   DB: D1Database;
+  R2?: R2Bucket;
   ASSETS: Fetcher;
   EP_GATEWAY?: Fetcher;
   EMAIL?: SendEmail;
@@ -318,9 +319,10 @@ interface DailySummaryRow {
   last_ts: number | null;
 }
 
-// /api/dashboard のエッジキャッシュ (Cache API)。D1 へのアクセスを最大で約1分に1回に抑える
+// /api/dashboard のエッジキャッシュ (Cache API) および R2 JSON 配信用 Cache-Control TTL
 const DASHBOARD_CACHE_MIN_SEC = 10;
 const DASHBOARD_CACHE_MAX_SEC = 60;
+const DASHBOARD_R2_KEY = "dashboard.json";
 // 1分値 ts の分が確定し、毎分 Cron 取り込みで反映されるまでの目安秒数
 const NEXT_DATA_ARRIVAL_SEC = 150;
 
@@ -1237,6 +1239,24 @@ async function handleScheduledIngest(
     cfg.timezoneOffsetMinutes,
     gatewayFetchError,
   );
+
+  if (env.R2) {
+    let shouldPublishR2 = parsedMinutes.length > 0 || Boolean(snapshot);
+    if (!shouldPublishR2) {
+      try {
+        shouldPublishR2 = (await env.R2.head(DASHBOARD_R2_KEY)) === null;
+      } catch (err) {
+        console.error("Failed to check R2 dashboard snapshot:", err);
+      }
+    }
+    if (shouldPublishR2) {
+      try {
+        await writeDashboardToR2(env);
+      } catch (err) {
+        console.error("Failed to write dashboard.json to R2:", err);
+      }
+    }
+  }
 }
 
 function parseEmailList(raw: string | undefined): string[] {
@@ -1471,6 +1491,23 @@ async function evaluateGatewayAlert(
 }
 
 /**
+ * ダッシュボード用 JSON スナップショットを R2 (r2.yusukesakai.com/dashboard.json) へ書き出す
+ */
+async function writeDashboardToR2(
+  env: Env,
+  prebuilt?: { body: Record<string, unknown>; ttlSec: number },
+): Promise<void> {
+  if (!env.R2) return;
+  const { body, ttlSec } = prebuilt ?? (await buildDashboard(env));
+  await env.R2.put(DASHBOARD_R2_KEY, JSON.stringify(body), {
+    httpMetadata: {
+      contentType: "application/json; charset=utf-8",
+      cacheControl: `public, max-age=${ttlSec}`,
+    },
+  });
+}
+
+/**
  * /api/dashboard を Cache API で短時間キャッシュする。
  * データ更新は毎分1回なので、閲覧者やタブの数に関係なく D1 へのアクセスは最大で約1分に1回になる。
  */
@@ -1496,6 +1533,13 @@ async function handleDashboardCached(
   }
 
   const { body, ttlSec } = await buildDashboard(env);
+  if (env.R2) {
+    ctx.waitUntil(
+      writeDashboardToR2(env, { body, ttlSec }).catch((err) => {
+        console.error("Failed to backfill dashboard.json to R2:", err);
+      }),
+    );
+  }
   const json = JSON.stringify(body);
   if (cache) {
     // Cache API に保存するコピーには max-age を設定し、確実にエッジで ttlSec 秒保持させる
