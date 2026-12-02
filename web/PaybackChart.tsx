@@ -86,11 +86,15 @@ const DEFAULT_TIERS: SellPriceTier[] = [
 ];
 
 // 回収実績・回収計画はともに緑系 (#57f293 / #4bc77c)
+const PAYBACK_ACTUAL_FILL = "#57f293";
 const PAYBACK_STROKE = "#4bc77c";
+const PAYBACK_PLAN_FILL = "rgba(75, 199, 124, 0.35)";
 const PAYBACK_TEXT = "#57f293";
 
 // 売電実績・売電計画は SUMMARY の SELL と同じ青系 (#88cdff / #74aede)
+const SELL_ACTUAL_FILL = "#88cdff";
 const SELL_STROKE = "#74aede";
+const SELL_PLAN_FILL = "rgba(116, 174, 222, 0.35)";
 const SELL_TEXT = "#88cdff";
 
 function getSellPriceForYear(tiers: SellPriceTier[], yr: number): number {
@@ -146,6 +150,44 @@ function formatCompactYen(yen: number): string {
     return `¥${Math.round(yen / 1_000)}k`;
   }
   return `¥${Math.round(yen)}`;
+}
+
+function SplitLegendSwatch({
+  actualFill,
+  planFill,
+  stroke,
+}: {
+  actualFill: string;
+  planFill: string;
+  stroke: string;
+}) {
+  return (
+    <svg
+      className="payback-legend-split"
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      aria-hidden="true"
+    >
+      {/* 左上 (白抜き側 = PLAN): 半透明塗り + 点線枠 */}
+      <polygon points="1,11 1,1 11,1" fill={planFill} />
+      <path
+        d="M 1 10.5 V 1 H 10.5"
+        fill="none"
+        stroke={stroke}
+        strokeWidth="1.2"
+        strokeDasharray="2.2 1.6"
+      />
+      {/* 右下 (塗り側 = ACTUAL): べた塗り + 実線枠 */}
+      <polygon points="1,11 11,1 11,11" fill={actualFill} />
+      <path
+        d="M 1.5 11 H 11 V 1.5"
+        fill="none"
+        stroke={stroke}
+        strokeWidth="1.2"
+      />
+    </svg>
+  );
 }
 
 function CustomPaybackTooltip({
@@ -551,7 +593,7 @@ function PaybackChartView({
                   </span>
                 </div>
                 <span className="payback-net-formula">
-                  総額 {formatCompactYen(initialCostYen)} − 補助金{" "}
+                  Total {formatCompactYen(initialCostYen)} − Subsidy{" "}
                   {formatCompactYen(subsidyYen)}
                 </span>
               </div>
@@ -587,11 +629,19 @@ function PaybackChartView({
             <div className="sim-chart-box">
             <div className="summary-chart-legend sim-chart-legend" aria-label="Payback Legend">
               <span className="summary-legend-item">
-                <span className="payback-legend-swatch is-sell" aria-hidden="true" />
+                <SplitLegendSwatch
+                  actualFill={SELL_ACTUAL_FILL}
+                  planFill={SELL_PLAN_FILL}
+                  stroke={SELL_STROKE}
+                />
                 <span style={{ color: SELL_TEXT }}>SELL PLAN/ACTUAL</span>
               </span>
               <span className="summary-legend-item">
-                <span className="payback-legend-swatch is-payback" aria-hidden="true" />
+                <SplitLegendSwatch
+                  actualFill={PAYBACK_ACTUAL_FILL}
+                  planFill={PAYBACK_PLAN_FILL}
+                  stroke={PAYBACK_STROKE}
+                />
                 <span style={{ color: PAYBACK_TEXT }}>PAYBACK PLAN/ACTUAL</span>
               </span>
             </div>
@@ -602,13 +652,21 @@ function PaybackChartView({
                 margin={{ top: 14, right: 16, left: -8, bottom: 2 }}
               >
                 <defs>
-                  <linearGradient id="paybackAreaFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={PAYBACK_TEXT} stopOpacity={0.28} />
+                  <linearGradient id="paybackActualFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={PAYBACK_ACTUAL_FILL} stopOpacity={0.42} />
+                    <stop offset="100%" stopColor={PAYBACK_ACTUAL_FILL} stopOpacity={0.14} />
+                  </linearGradient>
+                  <linearGradient id="paybackPlanFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={PAYBACK_TEXT} stopOpacity={0.22} />
                     <stop offset="100%" stopColor={PAYBACK_TEXT} stopOpacity={0.02} />
                   </linearGradient>
-                  <linearGradient id="sellAreaFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={SELL_TEXT} stopOpacity={0.34} />
-                    <stop offset="100%" stopColor={SELL_TEXT} stopOpacity={0.03} />
+                  <linearGradient id="sellActualFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={SELL_ACTUAL_FILL} stopOpacity={0.42} />
+                    <stop offset="100%" stopColor={SELL_ACTUAL_FILL} stopOpacity={0.14} />
+                  </linearGradient>
+                  <linearGradient id="sellPlanFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={SELL_TEXT} stopOpacity={0.26} />
+                    <stop offset="100%" stopColor={SELL_TEXT} stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid
@@ -681,12 +739,26 @@ function PaybackChartView({
                   }}
                 />
                 <Area
-                  name="PAYBACK PLAN/ACTUAL"
+                  name="PAYBACK ACTUAL"
                   type="monotone"
-                  dataKey="projectedCumMan"
+                  dataKey="actualCumMan"
+                  stackId="payback"
                   stroke={PAYBACK_STROKE}
                   strokeWidth={2}
-                  fill="url(#paybackAreaFill)"
+                  fill="url(#paybackActualFill)"
+                  dot={false}
+                  activeDot={false}
+                  isAnimationActive={false}
+                />
+                <Area
+                  name="PAYBACK PLAN"
+                  type="monotone"
+                  dataKey="projectedDeltaMan"
+                  stackId="payback"
+                  stroke={PAYBACK_STROKE}
+                  strokeWidth={2}
+                  strokeDasharray="3 2.5"
+                  fill="url(#paybackPlanFill)"
                   dot={(dotProps: {
                     cx?: number;
                     cy?: number;
@@ -731,12 +803,26 @@ function PaybackChartView({
                   isAnimationActive={false}
                 />
                 <Area
-                  name="SELL PLAN/ACTUAL"
+                  name="SELL ACTUAL"
                   type="monotone"
-                  dataKey="sellProjectedCumMan"
+                  dataKey="sellActualCumMan"
+                  stackId="sell"
+                  stroke={actualSellYen > 0 ? SELL_STROKE : "none"}
+                  strokeWidth={1.8}
+                  fill="url(#sellActualFill)"
+                  dot={false}
+                  activeDot={false}
+                  isAnimationActive={false}
+                />
+                <Area
+                  name="SELL PLAN"
+                  type="monotone"
+                  dataKey="sellProjectedDeltaMan"
+                  stackId="sell"
                   stroke={SELL_STROKE}
                   strokeWidth={1.8}
-                  fill="url(#sellAreaFill)"
+                  strokeDasharray="3 2.5"
+                  fill="url(#sellPlanFill)"
                   dot={{
                     r: 2,
                     fill: SELL_TEXT,

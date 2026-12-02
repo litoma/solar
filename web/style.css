@@ -3177,7 +3177,7 @@ button.pv-inline-code:hover {
   margin-left: auto;
   font-family: var(--font-mono);
   font-size: 11px;
-  color: #a8acb8;
+  color: #c2b99f;
   white-space: nowrap;
 }
 
@@ -3288,22 +3288,9 @@ button.pv-inline-code:hover {
   border: 1px dashed #d7bd72;
 }
 
-.payback-legend-swatch {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
+.payback-legend-split {
+  display: block;
   flex-shrink: 0;
-}
-
-.payback-legend-swatch.is-sell {
-  background-color: rgba(136, 205, 255, 0.32);
-  border: 1.5px solid #88cdff;
-}
-
-.payback-legend-swatch.is-payback {
-  background-color: rgba(87, 242, 147, 0.28);
-  border: 1.5px solid #57f293;
 }
 
 .sim-tooltip {
