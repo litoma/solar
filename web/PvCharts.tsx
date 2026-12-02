@@ -188,16 +188,16 @@ type HoverTarget =
   | { kind: "pv"; key: PvKey; x: number; y: number }
   | { kind: "dir"; key: DirectionKey; x: number; y: number };
 
-// 上半円グラフ配置 (CENTER 0..64 / INNER 68..128 / OUTER 132..188)
-const SVG_W = 440;
-const SVG_H = 248;
-const CX = 220;
-const CY = 224;
-const R_HOLE = 64;
-const R1_IN = 68;
-const R1_OUT = 128;
-const R2_IN = 132;
-const R2_OUT = 188;
+// 上半円グラフ配置 (CENTER 0..66 / INNER 70..134 / OUTER 138..198)
+const SVG_W = 424;
+const SVG_H = 240;
+const CX = 212;
+const CY = 220;
+const R_HOLE = 66;
+const R1_IN = 70;
+const R1_OUT = 134;
+const R2_IN = 138;
+const R2_OUT = 198;
 const RING_GAP_PX = 2.6;
 const START_RAD = -Math.PI; // 左端 (9時)
 const END_RAD = 0; // 右端 (3時)
@@ -362,6 +362,25 @@ function buildRingSlices(annual: AnnualPvBreakdown): {
   return { innerSlices, outerSlices };
 }
 
+function renderDirectionTitle(
+  d: OuterArcSlice,
+  dirSize: number,
+  pvSize: number,
+): React.ReactNode {
+  return (
+    <>
+      <tspan fontSize={dirSize} fontWeight={800} letterSpacing="0.04em">
+        {d.label}
+      </tspan>
+      {d.mergedPv && (
+        <tspan fontSize={pvSize} fontWeight={600} letterSpacing="0.01em">
+          /{d.mergedPv.label}
+        </tspan>
+      )}
+    </>
+  );
+}
+
 function PvDonutChart({
   annual,
   selectedYear,
@@ -516,15 +535,13 @@ function PvDonutChart({
                           />
                           <text
                             x={callout.tx}
-                            y={callout.ty - 5}
+                            y={callout.ty - 6}
                             textAnchor={callout.textAnchor}
                             dominantBaseline="central"
                             fill="#ffffff"
-                            fontSize={10.5}
-                            fontWeight={700}
                             fontFamily="JetBrains Mono, monospace"
                           >
-                            {d.mergedPv ? `${d.label}/${d.mergedPv.label}` : d.label}
+                            {renderDirectionTitle(d, 12.5, 9.5)}
                           </text>
                           <text
                             x={callout.tx}
@@ -543,15 +560,13 @@ function PvDonutChart({
                         <g className="pv-donut-slice-label">
                           <text
                             x={labelPos.x}
-                            y={labelPos.y - 11}
+                            y={labelPos.y - 12}
                             textAnchor="middle"
                             dominantBaseline="central"
                             fill="#ffffff"
-                            fontSize={10.5}
-                            fontWeight={700}
                             fontFamily="JetBrains Mono, monospace"
                           >
-                            {d.mergedPv ? `${d.label}/${d.mergedPv.label}` : d.label}
+                            {renderDirectionTitle(d, 12.5, 9.5)}
                           </text>
                           <text
                             x={labelPos.x}
@@ -584,20 +599,17 @@ function PvDonutChart({
                         <g className="pv-donut-slice-label">
                           <text
                             x={labelPos.x}
-                            y={labelPos.y - 14.5}
+                            y={labelPos.y - 16}
                             textAnchor="middle"
                             dominantBaseline="central"
                             fill="#ffffff"
-                            fontSize={12.5}
-                            fontWeight={700}
-                            letterSpacing="0.04em"
                             fontFamily="JetBrains Mono, monospace"
                           >
-                            {d.mergedPv ? `${d.label}/${d.mergedPv.label}` : d.label}
+                            {renderDirectionTitle(d, 15.5, 11)}
                           </text>
                           <text
                             x={labelPos.x}
-                            y={labelPos.y + 0.5}
+                            y={labelPos.y + 1}
                             textAnchor="middle"
                             dominantBaseline="central"
                             fill={d.textColor}
@@ -609,7 +621,7 @@ function PvDonutChart({
                           </text>
                           <text
                             x={labelPos.x}
-                            y={labelPos.y + 15.5}
+                            y={labelPos.y + 16}
                             textAnchor="middle"
                             dominantBaseline="central"
                             fill="#e8ebf3"

@@ -1630,9 +1630,17 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 .pv-health-term-main {
   display: flex;
   align-items: baseline;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 4px 10px;
   font-family: var(--font-mono);
+}
+
+.pv-health-term-val-group {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
 }
 
 .pv-health-year-num {
@@ -1749,9 +1757,11 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 5px;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 9.8px;
   line-height: 1.35;
 }
 
@@ -2345,18 +2355,6 @@ button.pv-inline-code:hover {
   background-color: #a78bfa;
 }
 
-.pv-health-tooltip .sim-tooltip-dot.is-pr {
-  background-color: #4ade80;
-}
-
-.pv-health-tip-days {
-  margin-top: 4px;
-  padding-top: 4px;
-  border-top: 1px solid #353844;
-  font-size: 9.5px;
-  color: #8f94a2;
-}
-
 .pv-health-footnote {
   display: flex;
   flex-direction: column;
@@ -2451,15 +2449,28 @@ button.pv-inline-code:hover {
   letter-spacing: 0.02em;
 }
 
+.pv-qty-group {
+  display: inline-flex;
+  flex-direction: column;
+  text-align: left;
+}
+
 .pv-qty-line {
-  display: block;
+  display: grid;
+  grid-template-columns: 2ch minmax(5ch, auto);
+  align-items: baseline;
+  column-gap: 4px;
   line-height: 1.35;
+}
+
+.pv-qty-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .pv-spec-qty-dir {
   color: #9da1ae;
   font-size: 10.5px;
-  margin-left: 2px;
 }
 
 .pv-spec-unit {
@@ -3162,7 +3173,7 @@ button.pv-inline-code:hover {
 .pv-donut-svg-stage {
   position: relative;
   width: 100%;
-  max-width: 440px;
+  max-width: 460px;
   margin: 0 auto;
 }
 
@@ -3330,6 +3341,13 @@ button.pv-inline-code:hover {
 
 .sim-month-cell.is-current .sim-month-name {
   color: #fbdd84;
+  font-weight: 700;
+}
+
+.sim-month-cell.is-current .sim-month-val,
+.sim-month-cell.is-current .sim-month-val small,
+.sim-month-cell.is-current .sim-month-pct {
+  font-weight: 700;
 }
 
 .sim-month-val {
@@ -3808,6 +3826,11 @@ button.pv-inline-code:hover {
     padding: 1px 4px;
   }
 
+  .pv-qty-line {
+    grid-template-columns: 2ch minmax(4.8ch, auto);
+    column-gap: 3px;
+  }
+
   .pv-spec-qty-dir {
     font-size: 8.5px;
   }
@@ -3912,9 +3935,17 @@ button.pv-inline-code:hover {
     font-size: 9px;
   }
 
+  .pv-health-term-main {
+    gap: 4px 6px;
+  }
+
+  .pv-health-year-num {
+    font-size: 18px;
+  }
+
   .pv-health-bar-guide {
-    font-size: 9.2px;
-    gap: 4px;
+    font-size: 8.3px;
+    gap: 2.5px;
   }
 
   .pv-health-dir-col {
@@ -3936,7 +3967,7 @@ button.pv-inline-code:hover {
   }
 
   .pv-donut-svg-stage {
-    max-width: 390px;
+    max-width: 100%;
   }
 
   .pv-guide-stack {
@@ -4091,7 +4122,7 @@ button.pv-inline-code:hover {
   }
 
   .pv-donut-card {
-    padding: 8px 6px;
+    padding: 8px 2px 6px;
   }
 
   .sim-months-grid {

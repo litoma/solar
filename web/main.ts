@@ -918,11 +918,17 @@ const BATTERY_MODE_NAMES: Record<number, string> = {
   3: "バックアップモード",
 };
 
+const BATTERY_MODE_LABELS: Record<number, string> = {
+  1: "GREEN MODE",
+  2: "TOU MODE",
+  3: "BACKUP MODE",
+};
+
 function renderBatteryRangeAndReserve(
   capKwh: number,
   mode: number | null | undefined,
   reserveMap: Record<number, number> | undefined,
-): { minSocPct: number; minKwh: number } {
+): { minSocPct: number; minKwh: number; modeLabel: string } {
   const modeKey = typeof mode === "number" && Number.isFinite(mode) ? Math.trunc(mode) : 1;
   const rawPct = reserveMap?.[modeKey] ?? reserveMap?.[1] ?? 10;
   const minSocPct = Math.max(0, Math.min(100, rawPct));
@@ -931,11 +937,22 @@ function renderBatteryRangeAndReserve(
   const minEl = el<HTMLElement>("val-batt-min");
   minEl.innerHTML = `MIN ${minSocPct}% (${minKwh.toFixed(1)}<span class="ef-kwh-unit">kWh</span>)`;
   const modeName = BATTERY_MODE_NAMES[modeKey] ?? `MODE ${modeKey}`;
+  const modeLabel =
+    typeof mode === "number" && Number.isFinite(mode)
+      ? (BATTERY_MODE_LABELS[modeKey] ?? `MODE ${modeKey}`)
+      : "--";
   minEl.title = `放電下限 ${minSocPct}% (${modeName})`;
+
+  const stateEl = el<HTMLElement>("val-batt-state");
+  stateEl.textContent = modeLabel;
+  stateEl.title =
+    typeof mode === "number" && Number.isFinite(mode)
+      ? `${modeName}（放電下限 ${minSocPct}%）`
+      : "動作モード未取得";
 
   el("val-batt-cap").innerHTML =
     `MAX 100% (${capKwh.toFixed(1)}<span class="ef-kwh-unit">kWh</span>)`;
-  return { minSocPct, minKwh };
+  return { minSocPct, minKwh, modeLabel };
 }
 
 function renderDashboard(data: DashboardResponse): void {
@@ -1205,17 +1222,12 @@ function renderDashboard(data: DashboardResponse): void {
     cfg.batteryReservePctByMode,
   );
 
-  let battStateLabel = "IDLE";
-  if (battCharging) battStateLabel = "CHARGING";
-  else if (battDischarging) battStateLabel = "DISCHARGING";
-  const displayBattKw =
-    battStateLabel === "IDLE"
-      ? 0
-      : battDischarging
-        ? inferredBattDischargeKw
-        : battAbsKw;
+  const displayBattKw = battDischarging
+    ? inferredBattDischargeKw
+    : battCharging
+      ? battAbsKw
+      : 0;
 
-  el("val-batt-state").textContent = battStateLabel;
   el("val-batt-kw").innerHTML = kwHtml(displayBattKw);
   el("val-batt-soc").innerHTML =
     `${soc}% (${storedKwh.toFixed(1)}<span class="ef-kwh-unit">kWh</span>)`;

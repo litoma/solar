@@ -52,11 +52,14 @@ const STATUS_META: Record<
 };
 
 type SiteHelpTermKey =
+  | "CANATARO"
   | "CAP"
+  | "DC"
   | "EFF"
   | "EXP"
   | "GUARANTEE_FLOOR"
   | "MEAS"
+  | "PCS"
   | "POA"
   | "PR"
   | "PV_RETENTION"
@@ -74,11 +77,14 @@ interface HelpTermEntry {
 }
 
 const SITE_HELP_ORDER: readonly SiteHelpTermKey[] = [
+  "CANATARO",
   "CAP",
+  "DC",
   "EFF",
   "EXP",
   "GUARANTEE_FLOOR",
   "MEAS",
+  "PCS",
   "POA",
   "PR",
   "PV_RETENTION",
@@ -120,11 +126,29 @@ function buildSiteHelpCatalog(
         "パネル面内日射量（Plane of Array）。屋根勾配と各方位を考慮した入射日射量",
       ],
     },
+    CANATARO: {
+      key: "CANATARO",
+      title: "CanaTARO",
+      segments: [
+        "カナディアンソーラー製の発電量シミュレーションツール（Ver2.46.0・東京都練馬区 6.065kW条件で試算）。月別予測発電量や ",
+        { code: "SIMULATED PACE", target: "SIMULATED_PACE" },
+        " の比較基準値",
+      ],
+    },
     CAP: {
       key: "CAP",
       title: "CAP.",
       segments: [
         "公称最大出力（Rated Capacity）。各系統またはパネルごとの定格容量（kW）",
+      ],
+    },
+    DC: {
+      key: "DC",
+      title: "DC",
+      segments: [
+        "直流電力（Direct Current）。太陽光パネルが発電した直後の電力で、",
+        { code: "PCS", target: "PCS" },
+        " による交流（AC）変換前の系統別（PV1〜4）実測値",
       ],
     },
     EFF: {
@@ -153,6 +177,15 @@ function buildSiteHelpCatalog(
         "算出の理論基準値",
       ],
     },
+    PCS: {
+      key: "PCS",
+      title: "PCS",
+      segments: [
+        "パワーコンディショナ（Power Conditioning System）。パネルの ",
+        { code: "DC", target: "DC" },
+        " 出力を家庭・売電用の交流（AC）へ変換し蓄電池と連系制御する装置（本構成では変換損失・補機消費等が発生）",
+      ],
+    },
     WARRANTY_CURVE: {
       key: "WARRANTY_CURVE",
       title: "30-YEAR OUTPUT WARRANTY CURVE",
@@ -174,7 +207,9 @@ function buildSiteHelpCatalog(
       segments: [
         "年度累計の実測ベース推定出力維持率（保証下限の大幅下回り時は赤点表示）\n1年目（",
         { code: "PR ÷ 0.945" },
-        "）：前年比較不可のため直流損失（5.5%）を割り戻し算出（周囲の影を含む暫定値）\n2年目〜（",
+        "）：前年比較不可のため ",
+        { code: "DC", target: "DC" },
+        " 損失（5.5%）を割り戻し算出（周囲の影を含む暫定値）\n2年目〜（",
         { code: "(当年PR ÷ 1年目PR) × 99.5%" },
         "）：1年目（60日以上蓄積後）基準化による建物・山の影の固定差相殺と経年劣化抽出",
       ],
@@ -183,7 +218,13 @@ function buildSiteHelpCatalog(
       key: "SIMULATED_PACE",
       title: "SIMULATED PACE",
       segments: [
-        "同期間のメーカー試算（CanaTARO 日割り・年-0.4%減衰考慮）に対する実測ペース比\n算出条件：全日実測日（900分以上）のPV系統合算値（DC）のみ対象（不完全日・推計日・当日は除外のため、全日・PCS出力集計の月別グラフと数値差あり）",
+        "同期間のメーカー試算（",
+        { code: "CanaTARO", target: "CANATARO" },
+        " 日割り・年-0.4%減衰考慮）に対する実測ペース比\n算出条件：全日実測日（900分以上）のPV系統合算値（",
+        { code: "DC", target: "DC" },
+        "）のみ対象（不完全日・推計日・当日は除外のため、全日・",
+        { code: "PCS", target: "PCS" },
+        " 出力集計の月別グラフと数値差あり）",
       ],
     },
   };
@@ -423,10 +464,6 @@ function WarrantyCurveTooltip({ active, payload }: CurveTooltipProps) {
   const pt = payload[0].payload;
   return (
     <div className="sim-tooltip pv-health-tooltip">
-      <div className="sim-tooltip-head">
-        <span>{pt.calendarYear}</span>
-        <span className="sim-tooltip-pct">{pt.periodLabel}–</span>
-      </div>
       <div className="sim-tooltip-row">
         <span className="sim-tooltip-dot is-floor" />
         <span className="sim-tooltip-label">Guarantee Floor</span>
@@ -450,16 +487,6 @@ function WarrantyCurveTooltip({ active, payload }: CurveTooltipProps) {
             : "—"}
         </span>
       </div>
-      {pt.measuredPrPct !== null && (
-        <div className="sim-tooltip-row">
-          <span className="sim-tooltip-dot is-pr" />
-          <span className="sim-tooltip-label">PR</span>
-          <span className="sim-tooltip-val">{pt.measuredPrPct.toFixed(1)}%</span>
-        </div>
-      )}
-      {pt.measuredDays > 0 && (
-        <div className="pv-health-tip-days">Valid Days: {pt.measuredDays} d</div>
-      )}
     </div>
   );
 }
@@ -528,17 +555,19 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
 
           <div className="pv-health-term-box">
             <div className="pv-health-term-main">
-              <span className={`pv-health-year-num ${prToneClass(arrayPrStatus)}`}>
-                {formatPct(health.arrayPrPct)}
+              <span className="pv-health-term-val-group">
+                <span className={`pv-health-year-num ${prToneClass(arrayPrStatus)}`}>
+                  {formatPct(health.arrayPrPct)}
+                </span>
+                <span className="pv-health-year-denom">/ 100%</span>
               </span>
-              <span className="pv-health-year-denom">/ 100%</span>
-            </div>
-            <div className="pv-health-bar-guide">
-              <span className="is-check">&lt;70% CHECK</span>
-              <span className="pv-health-bar-sep">/</span>
-              <span className="is-warn">70–80% WARN</span>
-              <span className="pv-health-bar-sep">/</span>
-              <span className="is-ok">≥80% OK</span>
+              <div className="pv-health-bar-guide">
+                <span className="is-check">&lt;70% CHECK</span>
+                <span className="pv-health-bar-sep">/</span>
+                <span className="is-warn">70–80% WARN</span>
+                <span className="pv-health-bar-sep">/</span>
+                <span className="is-ok">≥80% OK</span>
+              </div>
             </div>
             <div
               className="pv-health-term-track"
