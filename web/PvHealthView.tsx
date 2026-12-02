@@ -465,13 +465,17 @@ function WarrantyCurveTooltip({ active, payload }: CurveTooltipProps) {
   return (
     <div className="sim-tooltip pv-health-tooltip">
       <div className="sim-tooltip-row">
-        <span className="sim-tooltip-dot is-floor" />
-        <span className="sim-tooltip-label">Guarantee Floor</span>
+        <span className="pv-health-tip-key">
+          <span className="sim-tooltip-dot is-floor" />
+          <span className="sim-tooltip-label">Guarantee Floor</span>
+        </span>
         <span className="sim-tooltip-val">{pt.guaranteeFloorPct.toFixed(1)}%</span>
       </div>
       <div className="sim-tooltip-row">
-        <span className="sim-tooltip-dot is-meas" />
-        <span className="sim-tooltip-label">PV Retention</span>
+        <span className="pv-health-tip-key">
+          <span className="sim-tooltip-dot is-meas" />
+          <span className="sim-tooltip-label">PV Retention</span>
+        </span>
         <span className="sim-tooltip-val">
           {pt.measuredRetentionPct !== null
             ? `${pt.measuredRetentionPct.toFixed(1)}%`
@@ -479,8 +483,10 @@ function WarrantyCurveTooltip({ active, payload }: CurveTooltipProps) {
         </span>
       </div>
       <div className="sim-tooltip-row">
-        <span className="sim-tooltip-dot is-pace" />
-        <span className="sim-tooltip-label">Simulated Pace</span>
+        <span className="pv-health-tip-key">
+          <span className="sim-tooltip-dot is-pace" />
+          <span className="sim-tooltip-label">Simulated Pace</span>
+        </span>
         <span className="sim-tooltip-val">
           {pt.simulatedPacePct !== null
             ? `${pt.simulatedPacePct.toFixed(1)}%`

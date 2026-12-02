@@ -327,7 +327,7 @@ function SimulationChartView({
             aria-label={`Achievement ${totalPct.toFixed(1)}%`}
           >
             <div
-              className="pv-health-term-fill"
+              className={`pv-health-term-fill${totalPct >= 100 ? " is-full" : ""}`}
               style={{
                 width: `${Math.min(100, Math.max(totalPct, totalActualRaw > 0 ? 1.5 : 0)).toFixed(1)}%`,
               }}

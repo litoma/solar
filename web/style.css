@@ -1662,8 +1662,8 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   color: #4ade80;
   background-color: rgba(74, 222, 128, 0.1);
   border: 1px solid rgba(74, 222, 128, 0.28);
-  border-radius: 6px;
-  padding: 2px 6px;
+  border-radius: 999px;
+  padding: 2px 8px;
 }
 
 .pv-health-term-track {
@@ -1677,9 +1677,17 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 
 .pv-health-term-fill {
   height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #2ea05d 0%, #4ade80 100%);
+  border-radius: 0;
+  background: linear-gradient(90deg, #c7ab5c 0%, #fbdd84 100%);
   transition: width 0.4s ease;
+}
+
+.pv-health-term-fill.is-green {
+  background: linear-gradient(90deg, #3c9e64 0%, #57f293 100%);
+}
+
+.pv-health-term-fill.is-full {
+  border-radius: 999px;
 }
 
 .pv-health-term-fill-tri {
@@ -2195,12 +2203,13 @@ button.pv-inline-code:hover {
 .pv-health-gauge-pin {
   position: absolute;
   top: 50%;
-  width: 10px;
-  height: 10px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   transform: translate(-50%, -50%);
   border: 2px solid #18191d;
   background-color: #73c7ff;
+  z-index: 2;
 }
 
 .pv-health-gauge-pin.is-healthy {
@@ -2343,6 +2352,25 @@ button.pv-inline-code:hover {
   min-width: 0;
 }
 
+.pv-health-tooltip .sim-tooltip-row {
+  gap: 14px;
+  width: 100%;
+}
+
+.pv-health-tooltip .pv-health-tip-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pv-health-tooltip .sim-tooltip-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
 .pv-health-tooltip .sim-tooltip-dot.is-floor {
   background-color: #fbdd84;
 }
@@ -2353,6 +2381,14 @@ button.pv-inline-code:hover {
 
 .pv-health-tooltip .sim-tooltip-dot.is-pace {
   background-color: #a78bfa;
+}
+
+.pv-health-tooltip .sim-tooltip-val {
+  margin-left: auto;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #eef0f6;
+  font-weight: 600;
 }
 
 .pv-health-footnote {
@@ -3129,6 +3165,22 @@ button.pv-inline-code:hover {
   color: #8a8e99;
 }
 
+.payback-val-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.payback-net-formula {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #a8acb8;
+  white-space: nowrap;
+}
+
 .payback-progress-sub {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -3236,9 +3288,22 @@ button.pv-inline-code:hover {
   border: 1px dashed #d7bd72;
 }
 
-.payback-legend-split {
-  display: block;
+.payback-legend-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
   flex-shrink: 0;
+}
+
+.payback-legend-swatch.is-sell {
+  background-color: rgba(136, 205, 255, 0.32);
+  border: 1.5px solid #88cdff;
+}
+
+.payback-legend-swatch.is-payback {
+  background-color: rgba(87, 242, 147, 0.28);
+  border: 1.5px solid #57f293;
 }
 
 .sim-tooltip {
@@ -3398,7 +3463,7 @@ button.pv-inline-code:hover {
    ========================================================================== */
 .payback-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 10px;
 }
 
@@ -4115,6 +4180,22 @@ button.pv-inline-code:hover {
   .sim-pv-breakdown {
     font-size: 10px;
     gap: 0 4px;
+  }
+
+  .payback-val-row .sim-summary-val {
+    font-size: 18px;
+  }
+
+  .payback-val-row .sim-summary-sep {
+    font-size: 14px;
+  }
+
+  .payback-val-row .sim-summary-target {
+    font-size: 12.5px;
+  }
+
+  .payback-net-formula {
+    font-size: 10px;
   }
 
   .payback-progress-sub {

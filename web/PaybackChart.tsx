@@ -2,10 +2,9 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import {
-  Bar,
+  Area,
   CartesianGrid,
   ComposedChart,
-  ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -87,15 +86,11 @@ const DEFAULT_TIERS: SellPriceTier[] = [
 ];
 
 // 回収実績・回収計画はともに緑系 (#57f293 / #4bc77c)
-const PAYBACK_ACTUAL_FILL = "#57f293";
 const PAYBACK_STROKE = "#4bc77c";
-const PAYBACK_PLAN_FILL = "rgba(75, 199, 124, 0.35)";
 const PAYBACK_TEXT = "#57f293";
 
 // 売電実績・売電計画は SUMMARY の SELL と同じ青系 (#88cdff / #74aede)
-const SELL_ACTUAL_FILL = "#88cdff";
 const SELL_STROKE = "#74aede";
-const SELL_PLAN_FILL = "rgba(116, 174, 222, 0.35)";
 const SELL_TEXT = "#88cdff";
 
 function getSellPriceForYear(tiers: SellPriceTier[], yr: number): number {
@@ -151,101 +146,6 @@ function formatCompactYen(yen: number): string {
     return `¥${Math.round(yen / 1_000)}k`;
   }
   return `¥${Math.round(yen)}`;
-}
-
-function segmentBarPath(
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  roundTop: boolean,
-  r = 4,
-): string {
-  if (w <= 0 || h <= 0) return "";
-  if (!roundTop) {
-    return `M ${x} ${y} H ${x + w} V ${y + h} H ${x} Z`;
-  }
-  const rad = Math.min(r, w / 2, h);
-  const x2 = x + w;
-  const y2 = y + h;
-  return (
-    `M ${x} ${y2} ` +
-    `L ${x} ${y + rad} ` +
-    `Q ${x} ${y} ${x + rad} ${y} ` +
-    `L ${x2 - rad} ${y} ` +
-    `Q ${x2} ${y} ${x2} ${y + rad} ` +
-    `L ${x2} ${y2} Z`
-  );
-}
-
-function renderStackedBarShape(
-  fill: string,
-  stroke: string,
-  dashed: boolean,
-  shouldRoundTop: (payload?: YearlyMilestonePoint) => boolean,
-) {
-  return (rawProps: unknown): React.ReactElement => {
-    const p = (rawProps ?? {}) as {
-      x?: number;
-      y?: number;
-      width?: number;
-      height?: number;
-      payload?: YearlyMilestonePoint;
-    };
-    const x = Number(p.x ?? 0);
-    const y = Number(p.y ?? 0);
-    const w = Number(p.width ?? 0);
-    const h = Number(p.height ?? 0);
-    if (w <= 0 || h <= 0) return <g />;
-    const pathD = segmentBarPath(x, y, w, h, shouldRoundTop(p.payload), 4);
-    return (
-      <path
-        d={pathD}
-        fill={fill}
-        stroke={stroke}
-        strokeWidth={1.15}
-        strokeDasharray={dashed ? "3 2.5" : undefined}
-      />
-    );
-  };
-}
-
-function SplitLegendSwatch({
-  actualFill,
-  planFill,
-  stroke,
-}: {
-  actualFill: string;
-  planFill: string;
-  stroke: string;
-}) {
-  return (
-    <svg
-      className="payback-legend-split"
-      width="12"
-      height="12"
-      viewBox="0 0 12 12"
-      aria-hidden="true"
-    >
-      {/* 左上 (白抜き側 = PLAN): 半透明塗り + 点線枠 */}
-      <polygon points="1,11 1,1 11,1" fill={planFill} />
-      <path
-        d="M 1 10.5 V 1 H 10.5"
-        fill="none"
-        stroke={stroke}
-        strokeWidth="1.2"
-        strokeDasharray="2.2 1.6"
-      />
-      {/* 右下 (塗り側 = ACTUAL): べた塗り + 実線枠 */}
-      <polygon points="1,11 11,1 11,11" fill={actualFill} />
-      <path
-        d="M 1.5 11 H 11 V 1.5"
-        fill="none"
-        stroke={stroke}
-        strokeWidth="1.2"
-      />
-    </svg>
-  );
 }
 
 function CustomPaybackTooltip({
@@ -642,12 +542,33 @@ function PaybackChartView({
                   {actualPct.toFixed(2)}%
                 </span>
               </div>
-              <div className="sim-summary-val">
-                ¥{payback.totalBenefitYen.toLocaleString("ja-JP")}
-                <span className="sim-summary-sep">/</span>
-                <span className="sim-summary-target">
-                  ¥{targetYen.toLocaleString("ja-JP")}
+              <div className="payback-val-row">
+                <div className="sim-summary-val">
+                  ¥{payback.totalBenefitYen.toLocaleString("ja-JP")}
+                  <span className="sim-summary-sep">/</span>
+                  <span className="sim-summary-target">
+                    ¥{targetYen.toLocaleString("ja-JP")}
+                  </span>
+                </div>
+                <span className="payback-net-formula">
+                  総額 {formatCompactYen(initialCostYen)} − 補助金{" "}
+                  {formatCompactYen(subsidyYen)}
                 </span>
+              </div>
+              <div
+                className="pv-health-term-track"
+                role="progressbar"
+                aria-valuenow={Math.round(actualPct)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label={`Payback progress ${actualPct.toFixed(2)}%`}
+              >
+                <div
+                  className={`pv-health-term-fill is-green${actualPct >= 100 ? " is-full" : ""}`}
+                  style={{
+                    width: `${Math.min(100, Math.max(actualPct, payback.totalBenefitYen > 0 ? 1.5 : 0)).toFixed(1)}%`,
+                  }}
+                />
               </div>
               <div className="payback-progress-sub">
                 Active {payback.activeDays}{" "}
@@ -666,19 +587,11 @@ function PaybackChartView({
             <div className="sim-chart-box">
             <div className="summary-chart-legend sim-chart-legend" aria-label="Payback Legend">
               <span className="summary-legend-item">
-                <SplitLegendSwatch
-                  actualFill={SELL_ACTUAL_FILL}
-                  planFill={SELL_PLAN_FILL}
-                  stroke={SELL_STROKE}
-                />
+                <span className="payback-legend-swatch is-sell" aria-hidden="true" />
                 <span style={{ color: SELL_TEXT }}>SELL PLAN/ACTUAL</span>
               </span>
               <span className="summary-legend-item">
-                <SplitLegendSwatch
-                  actualFill={PAYBACK_ACTUAL_FILL}
-                  planFill={PAYBACK_PLAN_FILL}
-                  stroke={PAYBACK_STROKE}
-                />
+                <span className="payback-legend-swatch is-payback" aria-hidden="true" />
                 <span style={{ color: PAYBACK_TEXT }}>PAYBACK PLAN/ACTUAL</span>
               </span>
             </div>
@@ -686,22 +599,28 @@ function PaybackChartView({
             <ResponsiveContainer width="100%" height={252}>
               <ComposedChart
                 data={points}
-                margin={{ top: 14, right: 14, left: -8, bottom: 2 }}
-                barGap={2}
-                barCategoryGap="20%"
+                margin={{ top: 14, right: 16, left: -8, bottom: 2 }}
               >
+                <defs>
+                  <linearGradient id="paybackAreaFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={PAYBACK_TEXT} stopOpacity={0.28} />
+                    <stop offset="100%" stopColor={PAYBACK_TEXT} stopOpacity={0.02} />
+                  </linearGradient>
+                  <linearGradient id="sellAreaFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={SELL_TEXT} stopOpacity={0.34} />
+                    <stop offset="100%" stopColor={SELL_TEXT} stopOpacity={0.03} />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid
                   stroke="#383942"
                   strokeDasharray="3 3"
                   vertical={false}
                 />
                 {hasCurrentYear ? (
-                  <ReferenceArea
-                    x1={currentYearLabel}
-                    x2={currentYearLabel}
-                    fill="#fbdd84"
-                    fillOpacity={0.08}
-                    stroke="none"
+                  <ReferenceLine
+                    x={currentYearLabel}
+                    stroke="rgba(251, 221, 132, 0.5)"
+                    strokeDasharray="3 3"
                   />
                 ) : null}
                 <XAxis
@@ -746,7 +665,7 @@ function PaybackChartView({
                   tickLine={false}
                 />
                 <Tooltip
-                  cursor={{ fill: "rgba(251, 221, 132, 0.08)" }}
+                  cursor={{ stroke: "#5c6070", strokeDasharray: "3 3" }}
                   content={<CustomPaybackTooltip targetYen={targetYen} />}
                 />
                 <ReferenceLine
@@ -761,61 +680,76 @@ function PaybackChartView({
                     fontFamily: "JetBrains Mono, monospace",
                   }}
                 />
-                <Bar
-                  name="SELL ACTUAL"
-                  dataKey="sellActualCumMan"
-                  stackId="sell"
-                  fill={SELL_ACTUAL_FILL}
-                  maxBarSize={16}
+                <Area
+                  name="PAYBACK PLAN/ACTUAL"
+                  type="monotone"
+                  dataKey="projectedCumMan"
+                  stroke={PAYBACK_STROKE}
+                  strokeWidth={2}
+                  fill="url(#paybackAreaFill)"
+                  dot={(dotProps: {
+                    cx?: number;
+                    cy?: number;
+                    payload?: YearlyMilestonePoint;
+                    index?: number;
+                  }) => {
+                    const pt = dotProps.payload;
+                    if (!pt || dotProps.cx === undefined || dotProps.cy === undefined) {
+                      return <g key={`pb-empty-${dotProps.index ?? 0}`} />;
+                    }
+                    if (pt.isBreakEvenYear) {
+                      return (
+                        <circle
+                          key={`pb-dot-${pt.yearIndex}`}
+                          cx={dotProps.cx}
+                          cy={dotProps.cy}
+                          r={4}
+                          fill={PAYBACK_TEXT}
+                          stroke="#fbdd84"
+                          strokeWidth={1.8}
+                        />
+                      );
+                    }
+                    return (
+                      <circle
+                        key={`pb-dot-${pt.yearIndex}`}
+                        cx={dotProps.cx}
+                        cy={dotProps.cy}
+                        r={2.5}
+                        fill={PAYBACK_TEXT}
+                        stroke="#18191d"
+                        strokeWidth={1}
+                      />
+                    );
+                  }}
+                  activeDot={{
+                    r: 5,
+                    fill: PAYBACK_TEXT,
+                    stroke: "#18191d",
+                    strokeWidth: 1.5,
+                  }}
                   isAnimationActive={false}
-                  shape={renderStackedBarShape(
-                    SELL_ACTUAL_FILL,
-                    SELL_STROKE,
-                    false,
-                    (p) => (p?.sellProjectedDeltaMan ?? 0) <= 0,
-                  )}
                 />
-                <Bar
-                  name="SELL PLAN"
-                  dataKey="sellProjectedDeltaMan"
-                  stackId="sell"
-                  fill={SELL_PLAN_FILL}
-                  maxBarSize={16}
+                <Area
+                  name="SELL PLAN/ACTUAL"
+                  type="monotone"
+                  dataKey="sellProjectedCumMan"
+                  stroke={SELL_STROKE}
+                  strokeWidth={1.8}
+                  fill="url(#sellAreaFill)"
+                  dot={{
+                    r: 2,
+                    fill: SELL_TEXT,
+                    stroke: "#18191d",
+                    strokeWidth: 1,
+                  }}
+                  activeDot={{
+                    r: 4.5,
+                    fill: SELL_TEXT,
+                    stroke: "#18191d",
+                    strokeWidth: 1.5,
+                  }}
                   isAnimationActive={false}
-                  shape={renderStackedBarShape(
-                    SELL_PLAN_FILL,
-                    SELL_STROKE,
-                    true,
-                    () => true,
-                  )}
-                />
-                <Bar
-                  name="PAYBACK ACTUAL"
-                  dataKey="actualCumMan"
-                  stackId="payback"
-                  fill={PAYBACK_ACTUAL_FILL}
-                  maxBarSize={16}
-                  isAnimationActive={false}
-                  shape={renderStackedBarShape(
-                    PAYBACK_ACTUAL_FILL,
-                    PAYBACK_STROKE,
-                    false,
-                    (p) => (p?.projectedDeltaMan ?? 0) <= 0,
-                  )}
-                />
-                <Bar
-                  name="PAYBACK PLAN"
-                  dataKey="projectedDeltaMan"
-                  stackId="payback"
-                  fill={PAYBACK_PLAN_FILL}
-                  maxBarSize={16}
-                  isAnimationActive={false}
-                  shape={renderStackedBarShape(
-                    PAYBACK_PLAN_FILL,
-                    PAYBACK_STROKE,
-                    true,
-                    () => true,
-                  )}
                 />
               </ComposedChart>
             </ResponsiveContainer>
@@ -843,25 +777,9 @@ function PaybackChartView({
           </div>
         </div>
 
-        {/* 2ページ目: 回収目標 / 計画ペイ期間 / 電気料金・売電単価設定 */}
+        {/* 2ページ目: 計画ペイ期間 / 電気料金・売電単価設定 */}
         <div className="payback-page">
           <div className="payback-kpi-grid">
-            <div className="sim-summary-card">
-              <div className="sim-summary-head">
-                <span className="sim-summary-title">実質自己負担 (回収目標)</span>
-                <span className="ef-outline-badge payback-badge-gold">
-                  補助金控除後
-                </span>
-              </div>
-              <div className="sim-summary-val">
-                ¥{targetYen.toLocaleString("ja-JP")}
-              </div>
-              <div className="payback-kpi-sub">
-                総額 {formatCompactYen(initialCostYen)} − 補助金{" "}
-                {formatCompactYen(subsidyYen)}
-              </div>
-            </div>
-
             <div className="sim-summary-card">
               <div className="sim-summary-head">
                 <span className="sim-summary-title">計画ペイ期間 (試算)</span>
