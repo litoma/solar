@@ -25,9 +25,12 @@ import {
   getAnnualDegradationFactor,
 } from "./pvHealth";
 
-// 月別の推定発電量 (kWh)
+// 月別の推定発電量 (kWh) と英語短縮月名
 const MONTHLY_EST_KWH: Record<number, number> = Object.fromEntries(
   CANATARO_BASE_SIMULATION.map((m) => [m.month, m.estimatedKwh]),
+);
+const MONTH_SHORT_LABELS: Record<number, string> = Object.fromEntries(
+  CANATARO_BASE_SIMULATION.map((m) => [m.month, m.label]),
 );
 
 const DAYS_IN_MONTH: Record<number, number> = {
@@ -1230,29 +1233,45 @@ export function PaybackChartView({
                     key={seg.key}
                     className="payback-fit-segment"
                     style={{ flex: `${seg.flexWeight.toFixed(2)} 1 0` }}
+                    title={`${seg.periodLabel}: ¥${seg.priceYen}/kWh`}
                   >
                     <div className="payback-fit-arrow-row">
                       <svg
                         className="payback-fit-arrow-head"
-                        viewBox="0 0 6 8"
+                        viewBox="0 0 7 9"
                         aria-hidden="true"
                       >
-                        <polygon points="6,0.5 0,4 6,7.5" fill="currentColor" />
+                        <line
+                          x1="0.75"
+                          y1="0.5"
+                          x2="0.75"
+                          y2="8.5"
+                          stroke="currentColor"
+                          strokeWidth="1"
+                        />
+                        <polygon points="7,1 1.5,4.5 7,8" fill="currentColor" />
                       </svg>
                       <span className="payback-fit-arrow-line" />
-                      <span className="payback-fit-period">{seg.periodLabel}</span>
+                      <span className="payback-fit-price-inline">
+                        ¥{seg.priceYen}
+                        <small>/kWh</small>
+                      </span>
                       <span className="payback-fit-arrow-line" />
                       <svg
                         className="payback-fit-arrow-head"
-                        viewBox="0 0 6 8"
+                        viewBox="0 0 7 9"
                         aria-hidden="true"
                       >
-                        <polygon points="0,0.5 6,4 0,7.5" fill="currentColor" />
+                        <polygon points="0,1 5.5,4.5 0,8" fill="currentColor" />
+                        <line
+                          x1="6.25"
+                          y1="0.5"
+                          x2="6.25"
+                          y2="8.5"
+                          stroke="currentColor"
+                          strokeWidth="1"
+                        />
                       </svg>
-                    </div>
-                    <div className="payback-fit-price">
-                      ¥{seg.priceYen}
-                      <small>/kWh</small>
                     </div>
                   </div>
                 ))}
@@ -1307,50 +1326,84 @@ export function PaybackChartView({
                 </span>
               </div>
 
-              <div className="payback-basefee-row">
-                <div className="payback-basefee-main">
-                  <span className="payback-tier-stage">比較基準 (未導入) / 〜2027/09</span>
-                  <span className="payback-basefee-val">
-                    基本料金 ¥{buyTariff.baselineBaseFeeYen.toLocaleString("ja-JP")}
-                    <span className="payback-tier-unit">/月</span>
-                  </span>
-                </div>
-                <span className="payback-tiers-note">
-                  太陽光なし側は現行3段階契約のまま将来も継続比較
-                </span>
-              </div>
+              <div className="payback-contract-cols">
+                <div className="payback-contract-pane">
+                  <div className="payback-contract-head">
+                    <span className="payback-tier-stage">
+                      〜2027/09 (および未導入比較基準)
+                    </span>
+                    <span className="payback-tiers-note">
+                      太陽光なし側は将来も現行継続
+                    </span>
+                  </div>
 
-              <div
-                className="payback-tier-grid"
-                style={{ "--tier-cols": 3 } as React.CSSProperties}
-              >
-                {buyTierItems.map((tier) => (
-                  <div key={tier.stage} className="payback-tier-cell">
+                  <div className="payback-basefee-row">
+                    <div className="payback-basefee-main">
+                      <span className="payback-tier-stage">基本料金</span>
+                      <span className="payback-basefee-val">
+                        ¥{buyTariff.baselineBaseFeeYen.toLocaleString("ja-JP")}
+                        <span className="payback-tier-unit">/月</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    className="payback-tier-grid"
+                    style={{ "--tier-cols": 3 } as React.CSSProperties}
+                  >
+                    {buyTierItems.map((tier) => (
+                      <div key={tier.stage} className="payback-tier-cell">
+                        <div className="payback-tier-head">
+                          <span className="payback-tier-stage">{tier.stage}</span>
+                          <span className="payback-tier-range">{tier.range}</span>
+                        </div>
+                        <div className="payback-tier-price">
+                          ¥{tier.price}
+                          <span className="payback-tier-unit">/kWh</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="payback-contract-pane is-switch">
+                  <div className="payback-contract-head">
+                    <span className="payback-tier-stage is-switch">
+                      2027/10〜 (導入側 契約切替)
+                    </span>
+                    <span className="payback-tiers-note">
+                      基本料金無料・単一従量へ変更
+                    </span>
+                  </div>
+
+                  <div className="payback-basefee-row payback-switch-row">
+                    <div className="payback-basefee-main">
+                      <span className="payback-tier-stage is-switch">基本料金</span>
+                      <span className="payback-basefee-val">
+                        ¥{POST_SWITCH_BASE_FEE_YEN}
+                        <span className="payback-tier-unit">/月</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="payback-tier-cell payback-switch-rate-cell">
                     <div className="payback-tier-head">
-                      <span className="payback-tier-stage">{tier.stage}</span>
-                      <span className="payback-tier-range">{tier.range}</span>
+                      <span className="payback-tier-stage is-switch">
+                        従量課金 (一律)
+                      </span>
+                      <span className="payback-tier-range">全使用量共通</span>
                     </div>
                     <div className="payback-tier-price">
-                      ¥{tier.price}
+                      ¥{POST_SWITCH_UNIT_YEN_PER_KWH}
                       <span className="payback-tier-unit">/kWh</span>
                     </div>
                   </div>
-                ))}
-              </div>
 
-              <div className="payback-basefee-row payback-switch-row">
-                <div className="payback-basefee-main">
-                  <span className="payback-tier-stage is-switch">2027/10〜 導入側切替</span>
-                  <span className="payback-basefee-val">
-                    基本料金 ¥{POST_SWITCH_BASE_FEE_YEN}
-                    <span className="payback-tier-unit">/月</span>
-                    {" ＋ "}一律 ¥{POST_SWITCH_UNIT_YEN_PER_KWH}
-                    <span className="payback-tier-unit">/kWh</span>
+                  <span className="payback-tiers-note payback-contract-diff-note">
+                    削減額 = (未導入基本料 + 3段階従量) − (買電量 × ¥
+                    {POST_SWITCH_UNIT_YEN_PER_KWH})
                   </span>
                 </div>
-                <span className="payback-tiers-note">
-                  削減額 = (未導入基本料+3段階従量) − (買電量 × ¥{POST_SWITCH_UNIT_YEN_PER_KWH})
-                </span>
               </div>
             </div>
 
@@ -1398,17 +1451,17 @@ export function PaybackChartView({
                       }`}
                     >
                       <div className="payback-basis-month">
-                        <span>{p.month}月</span>
+                        <span>{MONTH_SHORT_LABELS[p.month] || p.month}</span>
                         {p.loadSource === "actual" || p.solarSource === "actual" ? (
-                          <span className="payback-basis-badge">実</span>
+                          <span className="payback-basis-badge">ACT</span>
                         ) : null}
                       </div>
-                      <div className="payback-basis-row">
-                        <span className="is-lbl">消</span>
+                      <div className="payback-basis-row is-use">
+                        <span className="is-lbl">USE</span>
                         <span>{Math.round(p.loadKwh)}</span>
                       </div>
-                      <div className="payback-basis-row">
-                        <span className="is-lbl">発</span>
+                      <div className="payback-basis-row is-solar">
+                        <span className="is-lbl">SOLAR</span>
                         <span>{Math.round(p.solarBaseKwh)}</span>
                       </div>
                     </div>

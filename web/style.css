@@ -3658,8 +3658,8 @@ button.pv-inline-code:hover {
 }
 
 .payback-fit-arrow-head {
-  width: 6px;
-  height: 8px;
+  width: 7px;
+  height: 9px;
   flex-shrink: 0;
   opacity: 0.85;
 }
@@ -3671,29 +3671,58 @@ button.pv-inline-code:hover {
   background-color: rgba(136, 205, 255, 0.65);
 }
 
-.payback-fit-period {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: #a9d9ff;
+.payback-fit-price-inline {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #eaf5ff;
   white-space: nowrap;
   padding: 0 5px;
 }
 
-.payback-fit-price {
-  margin-top: 2px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #eaf5ff;
-  white-space: nowrap;
-  text-align: center;
-}
-
-.payback-fit-price small {
-  font-size: 9px;
+.payback-fit-price-inline small {
+  font-size: 8.5px;
   font-weight: 400;
   color: #b4d8f5;
   margin-left: 1px;
+}
+
+.payback-contract-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+
+.payback-contract-pane {
+  background-color: #191a20;
+  border: 1px solid #353742;
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.payback-contract-pane.is-switch {
+  border-color: rgba(87, 242, 147, 0.34);
+  background: linear-gradient(180deg, rgba(87, 242, 147, 0.06) 0%, rgba(25, 26, 32, 0.96) 100%);
+}
+
+.payback-contract-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.payback-switch-rate-cell {
+  border-color: rgba(87, 242, 147, 0.28);
+}
+
+.payback-contract-diff-note {
+  margin-top: auto;
+  line-height: 1.4;
 }
 
 .payback-switch-row {
@@ -3799,7 +3828,18 @@ button.pv-inline-code:hover {
 
 .payback-basis-row .is-lbl {
   font-size: 8.5px;
+  font-weight: 600;
   color: #7e8392;
+}
+
+.payback-basis-row.is-use,
+.payback-basis-row.is-use .is-lbl {
+  color: #57f293;
+}
+
+.payback-basis-row.is-solar,
+.payback-basis-row.is-solar .is-lbl {
+  color: #fbdd84;
 }
 
 .payback-milestones-grid {
@@ -4446,13 +4486,54 @@ button.pv-inline-code:hover {
     font-size: 9.5px;
   }
 
-  .payback-fit-period {
-    font-size: 9px;
+  .payback-fit-price-inline {
+    font-size: 9.5px;
     padding: 0 3px;
   }
 
-  .payback-fit-price {
-    font-size: 10px;
+  .payback-fit-price-inline small {
+    font-size: 7.5px;
+  }
+
+  .payback-contract-cols {
+    gap: 6px;
+  }
+
+  .payback-contract-pane {
+    padding: 7px 6px;
+    gap: 6px;
+  }
+
+  .payback-contract-pane .payback-tier-grid {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .payback-contract-pane .payback-tier-cell {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 5px 7px;
+  }
+
+  .payback-contract-pane .payback-tier-head {
+    gap: 4px;
+  }
+
+  .payback-contract-pane .payback-tier-price {
+    font-size: 12px;
+  }
+
+  .payback-contract-pane .payback-basefee-row {
+    padding: 5px 7px;
+  }
+
+  .payback-contract-pane .payback-basefee-val {
+    font-size: 13px;
+  }
+
+  .payback-contract-pane .payback-tiers-note {
+    font-size: 9.5px;
   }
 
   .payback-formula-item {
@@ -4467,6 +4548,18 @@ button.pv-inline-code:hover {
 
   .payback-monthly-basis-grid {
     grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .payback-basis-cell {
+    padding: 4px 4px;
+  }
+
+  .payback-basis-row {
+    font-size: 9px;
+  }
+
+  .payback-basis-row .is-lbl {
+    font-size: 8px;
   }
 
   .payback-milestones-grid {
