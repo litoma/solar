@@ -439,9 +439,9 @@ function PvDonutChart({
               />
               <text
                 x={CX}
-                y={CY - 34}
+                y={CY - 20}
                 textAnchor="middle"
-                dominantBaseline="central"
+                dominantBaseline="alphabetic"
                 fill="#d7bd72"
                 fontSize={10.5}
                 fontWeight={600}
@@ -452,9 +452,9 @@ function PvDonutChart({
               </text>
               <text
                 x={CX}
-                y={CY - 14}
+                y={CY}
                 textAnchor="middle"
-                dominantBaseline="central"
+                dominantBaseline="alphabetic"
                 fill="#9397a5"
                 fontSize={11.5}
                 fontFamily="JetBrains Mono, monospace"
@@ -788,9 +788,9 @@ function PvDonutChart({
               {/* 中央エリア: 選択年と年間総発電量 */}
               <text
                 x={CX}
-                y={CY - 33}
+                y={CY - 22}
                 textAnchor="middle"
-                dominantBaseline="central"
+                dominantBaseline="alphabetic"
                 fill="#fbdd84"
                 fontSize={10}
                 fontWeight={600}
@@ -801,9 +801,9 @@ function PvDonutChart({
               </text>
               <text
                 x={CX}
-                y={CY - 13}
+                y={CY}
                 textAnchor="middle"
-                dominantBaseline="central"
+                dominantBaseline="alphabetic"
                 fill="#f2f4f8"
                 fontSize={totalFontSize}
                 fontWeight={600}

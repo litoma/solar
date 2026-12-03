@@ -176,13 +176,13 @@ body {
 }
 
 .ef-shell + .ef-shell {
-  margin-top: 36px;
+  margin-top: 54px;
 }
 
 .page > .pv-dots,
 .page > .summary-dots,
 .page > .payback-dots-slot {
-  margin: 10px 0 22px;
+  margin: 14px 0 38px;
 }
 
 .page > .pv-dots + .ef-shell,
@@ -3601,79 +3601,92 @@ button.pv-inline-code:hover {
 
 .payback-fit-row {
   display: flex;
-  align-items: center;
-  padding: 6px 16px 6px 0;
+  align-items: flex-start;
+  padding: 4px 16px 6px 0;
   font-family: var(--font-mono);
 }
 
 .payback-fit-axis-label {
   width: 44px;
-  padding-right: 8px;
-  text-align: right;
+  padding-right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
   flex-shrink: 0;
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.04em;
   color: #88cdff;
+  line-height: 18px;
+}
+
+.payback-fit-help-btn {
+  margin-left: 0 !important;
+  width: 13px !important;
+  height: 13px !important;
+  font-size: 8.5px !important;
+  border-color: rgba(136, 205, 255, 0.45) !important;
+  color: #88cdff !important;
 }
 
 .payback-fit-bands {
   flex: 1;
   min-width: 0;
   display: flex;
-  align-items: stretch;
-  gap: 4px;
+  align-items: flex-start;
 }
 
 .payback-fit-spacer {
   min-width: 0;
 }
 
-.payback-fit-band {
+.payback-fit-segment {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  align-items: center;
   min-width: 0;
-  border-radius: 6px;
-  padding: 4px 8px;
+  padding: 0 2px;
 }
 
-.payback-fit-band.is-tone-0 {
-  background: linear-gradient(180deg, rgba(136, 205, 255, 0.24) 0%, rgba(136, 205, 255, 0.12) 100%);
-  border: 1px solid rgba(136, 205, 255, 0.58);
-}
-
-.payback-fit-band.is-tone-1 {
-  background: linear-gradient(180deg, rgba(94, 159, 212, 0.22) 0%, rgba(94, 159, 212, 0.1) 100%);
-  border: 1px solid rgba(116, 174, 222, 0.48);
-}
-
-.payback-fit-band.is-tone-2 {
-  background: linear-gradient(180deg, rgba(64, 122, 179, 0.24) 0%, rgba(64, 122, 179, 0.1) 100%);
-  border: 1px solid rgba(90, 156, 216, 0.44);
-}
-
-.payback-fit-top {
+.payback-fit-arrow-row {
+  width: 100%;
   display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 2px 6px;
-  flex-wrap: wrap;
+  align-items: center;
+  color: #88cdff;
+  height: 18px;
+}
+
+.payback-fit-arrow-head {
+  width: 6px;
+  height: 8px;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.payback-fit-arrow-line {
+  flex: 1;
+  min-width: 4px;
+  height: 1px;
+  background-color: rgba(136, 205, 255, 0.65);
 }
 
 .payback-fit-period {
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   color: #a9d9ff;
   white-space: nowrap;
+  padding: 0 5px;
 }
 
 .payback-fit-price {
+  margin-top: 2px;
   font-size: 11px;
   font-weight: 700;
   color: #eaf5ff;
   white-space: nowrap;
+  text-align: center;
 }
 
 .payback-fit-price small {
@@ -3681,6 +3694,112 @@ button.pv-inline-code:hover {
   font-weight: 400;
   color: #b4d8f5;
   margin-left: 1px;
+}
+
+.payback-switch-row {
+  border-color: rgba(87, 242, 147, 0.32);
+  background: linear-gradient(180deg, rgba(87, 242, 147, 0.08) 0%, rgba(29, 30, 35, 0.96) 100%);
+}
+
+.payback-tier-stage.is-switch {
+  color: #57f293;
+}
+
+.payback-formula-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.payback-formula-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  background-color: #1d1e23;
+  border: 1px solid #383b45;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #cdd0da;
+}
+
+.payback-formula-tag {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: #d7bd72;
+  min-width: 78px;
+}
+
+.payback-formula-body {
+  min-width: 0;
+}
+
+.payback-formula-body code {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: #e6ecf8;
+  background-color: #272932;
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+
+.payback-monthly-basis-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.payback-basis-cell {
+  background-color: #191a20;
+  border: 1px solid #353742;
+  border-radius: 7px;
+  padding: 4px 5px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: #c7cad4;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.payback-basis-cell.is-actual {
+  border-color: rgba(87, 242, 147, 0.48);
+  background-color: rgba(87, 242, 147, 0.06);
+}
+
+.payback-basis-month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 9px;
+  font-weight: 600;
+  color: #9ba0ae;
+  border-bottom: 1px solid #2b2d36;
+  padding-bottom: 1px;
+  margin-bottom: 1px;
+}
+
+.payback-basis-badge {
+  font-size: 8px;
+  color: #57f293;
+  font-weight: 700;
+}
+
+.payback-basis-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 9.5px;
+  line-height: 1.25;
+}
+
+.payback-basis-row .is-lbl {
+  font-size: 8.5px;
+  color: #7e8392;
 }
 
 .payback-milestones-grid {
@@ -3779,7 +3898,7 @@ button.pv-inline-code:hover {
   .page > .pv-dots,
   .page > .summary-dots,
   .page > .payback-dots-slot {
-    margin: 9px 0 20px;
+    margin: 12px 0 34px;
   }
 
   .summary-pager {
@@ -4318,44 +4437,36 @@ button.pv-inline-code:hover {
   }
 
   .payback-fit-row {
-    padding: 6px 2px 4px;
-    gap: 5px;
+    padding: 4px 16px 4px 0;
   }
 
   .payback-fit-axis-label {
-    width: auto;
-    padding-right: 0;
+    width: 44px;
+    padding-right: 4px;
     font-size: 9.5px;
-  }
-
-  .payback-fit-bands {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
-  }
-
-  .payback-fit-spacer {
-    display: none;
-  }
-
-  .payback-fit-band {
-    padding: 4px 3px;
-    align-items: center;
-    text-align: center;
-  }
-
-  .payback-fit-top {
-    flex-direction: column;
-    align-items: center;
-    gap: 1px;
   }
 
   .payback-fit-period {
     font-size: 9px;
+    padding: 0 3px;
   }
 
   .payback-fit-price {
+    font-size: 10px;
+  }
+
+  .payback-formula-item {
+    flex-direction: column;
+    gap: 3px;
     font-size: 10.5px;
+  }
+
+  .payback-formula-tag {
+    min-width: 0;
+  }
+
+  .payback-monthly-basis-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
   .payback-milestones-grid {

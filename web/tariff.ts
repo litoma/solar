@@ -61,6 +61,47 @@ export function calcMonthlySelfBenefitYen(
   return energySaving + baseDiff;
 }
 
+export const POST_SWITCH_CONTRACT_START_YM = "2027-10";
+export const POST_SWITCH_BASE_FEE_YEN = 0;
+export const POST_SWITCH_UNIT_YEN_PER_KWH = 38;
+
+/**
+ * 2027年10月以降の契約切替対象月 (基本料金0円・従量単価38円/kWh) かどうかを判定する
+ */
+export function isPostSwitchContractYm(ym: string): boolean {
+  return ym >= POST_SWITCH_CONTRACT_START_YM;
+}
+
+/**
+ * 対象年月に応じた月次の電気代削減メリット (円) を計算する
+ * - 太陽光未導入時の比較基準: 現在の3段階料金 + baselineBaseFeeYen
+ * - 太陽光導入時:
+ *   - 2027-09 以前: 現行3段階料金 + baseFeeYen
+ *   - 2027-10 以降: 基本料金0円 + 買電量×38円/kWh の単純従量プランへ切替
+ */
+export function calcMonthlyBillSavingYen(
+  buyKwh: number,
+  selfKwh: number,
+  ym: string,
+  tariff: BuyTariffConfig = DEFAULT_BUY_TARIFF,
+  monthFraction = 1,
+): number {
+  const b = Math.max(0, Number.isFinite(buyKwh) ? buyKwh : 0);
+  const s = Math.max(0, Number.isFinite(selfKwh) ? selfKwh : 0);
+  const frac = Math.max(0, Math.min(1, Number.isFinite(monthFraction) ? monthFraction : 1));
+  if (isPostSwitchContractYm(ym)) {
+    const withoutSolarBill =
+      tariff.baselineBaseFeeYen * frac + calcTieredEnergyYen(b + s, tariff);
+    const withSolarBill =
+      POST_SWITCH_BASE_FEE_YEN * frac + b * POST_SWITCH_UNIT_YEN_PER_KWH;
+    return withoutSolarBill - withSolarBill;
+  }
+  const baseDiff = (tariff.baselineBaseFeeYen - tariff.baseFeeYen) * frac;
+  return (
+    calcTieredEnergyYen(b + s, tariff) - calcTieredEnergyYen(b, tariff) + baseDiff
+  );
+}
+
 /**
  * 月間累計買電量に対して直近追加分 addKwh がかかる従量電力量料金 (円)
  */

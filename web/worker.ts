@@ -1,8 +1,10 @@
 import {
   DEFAULT_BUY_TARIFF,
+  POST_SWITCH_UNIT_YEN_PER_KWH,
   calcMarginalPeriodEnergyYen,
-  calcMonthlySelfBenefitYen,
+  calcMonthlyBillSavingYen,
   getMarginalTierRate,
+  isPostSwitchContractYm,
   type BuyTariffConfig,
 } from "./tariff";
 import {
@@ -1811,12 +1813,18 @@ async function buildDashboard(
     monthAcc[ym] = cur;
   }
 
-  // 月別の累計 kWh (買電量 〜 買電量 + 自家消費量) を基準に 3段階料金差額で回収額を算出
+  // 月別の累計 kWh (買電量 〜 買電量 + 自家消費量) を基準に契約切替(2027/10〜)含め回収額を算出
   for (const [ym, acc] of Object.entries(monthAcc)) {
-    const selfBenefit = calcMonthlySelfBenefitYen(
+    const ymYear = Number(ym.slice(0, 4)) || 2026;
+    const ymMonth = Number(ym.slice(5, 7)) || 1;
+    const daysInYm = new Date(Date.UTC(ymYear, ymMonth, 0)).getUTCDate() || 30;
+    const monthFrac = Math.min(1, acc.days / daysInYm);
+    const selfBenefit = calcMonthlyBillSavingYen(
       acc.buyKwh,
       acc.selfKwh,
+      ym,
       cfg.buyTariff,
+      monthFrac,
     );
     const monthBenefit = selfBenefit + acc.sellYen;
     totalSellYen += acc.sellYen;
@@ -1985,11 +1993,12 @@ async function buildDashboard(
     Math.max(0, (today?.solar_kwh ?? 0) - sellDayKwhFromSeries);
   const todaySelfEffectiveRate =
     curMonthSelfKwh > 0.01
-      ? calcMonthlySelfBenefitYen(
+      ? calcMonthlyBillSavingYen(
           curMonthBuyKwh,
           curMonthSelfKwh,
+          currentYmKey,
           cfg.buyTariff,
-          false,
+          0,
         ) / curMonthSelfKwh
       : getMarginalTierRate(curMonthBuyKwh, cfg.buyTariff);
 
@@ -2056,7 +2065,9 @@ async function buildDashboard(
     Math.max(0, Number(latest?.load_day_kwh ?? today?.load_kwh ?? 0)),
   );
   const todayBuyCostYen = Math.round(
-    calcMarginalPeriodEnergyYen(curMonthBuyKwh, buyTodayTarget, cfg.buyTariff),
+    isPostSwitchContractYm(currentYmKey)
+      ? buyTodayTarget * POST_SWITCH_UNIT_YEN_PER_KWH
+      : calcMarginalPeriodEnergyYen(curMonthBuyKwh, buyTodayTarget, cfg.buyTariff),
   );
   const todaySelfSolar = Math.max(0, solarTodayTarget - sellDayKwhFromSeries);
   const todaySolarValueYen = Math.round(

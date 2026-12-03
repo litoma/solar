@@ -5,6 +5,7 @@ import {
   Area,
   CartesianGrid,
   ComposedChart,
+  ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -13,7 +14,9 @@ import {
 } from "recharts";
 import {
   DEFAULT_BUY_TARIFF,
-  calcMonthlySelfBenefitYen,
+  POST_SWITCH_BASE_FEE_YEN,
+  POST_SWITCH_UNIT_YEN_PER_KWH,
+  calcMonthlyBillSavingYen,
   type BuyTariffConfig,
 } from "./tariff";
 import {
@@ -41,6 +44,57 @@ const DAYS_IN_MONTH: Record<number, number> = {
   11: 30,
   12: 31,
 };
+
+// 月別実績として採用する最小観測日数
+const FULL_MONTH_MIN_DAYS = 15;
+
+interface PreMoveBillingEntry {
+  ym: string;
+  days: number;
+  kwh: number;
+}
+
+// 引っ越し前住宅の東京電力実測CSV実績 (2024/11〜2026/09)
+const PRE_MOVE_TEPCO_USAGE: readonly PreMoveBillingEntry[] = [
+  { ym: "2024/11", days: 31, kwh: 289 },
+  { ym: "2024/12", days: 30, kwh: 269 },
+  { ym: "2025/01", days: 31, kwh: 383 },
+  { ym: "2025/02", days: 31, kwh: 430 },
+  { ym: "2025/03", days: 28, kwh: 418 },
+  { ym: "2025/04", days: 31, kwh: 318 },
+  { ym: "2025/05", days: 30, kwh: 266 },
+  { ym: "2025/06", days: 31, kwh: 301 },
+  { ym: "2025/07", days: 30, kwh: 481 },
+  { ym: "2025/08", days: 31, kwh: 576 },
+  { ym: "2025/09", days: 31, kwh: 561 },
+  { ym: "2025/10", days: 30, kwh: 352 },
+  { ym: "2025/11", days: 31, kwh: 305 },
+  { ym: "2025/12", days: 30, kwh: 316 },
+  { ym: "2026/01", days: 31, kwh: 378 },
+  { ym: "2026/02", days: 31, kwh: 420 },
+  { ym: "2026/03", days: 28, kwh: 349 },
+  { ym: "2026/04", days: 31, kwh: 308 },
+  { ym: "2026/05", days: 30, kwh: 251 },
+  { ym: "2026/06", days: 31, kwh: 275 },
+  { ym: "2026/07", days: 30, kwh: 375 },
+  { ym: "2026/08", days: 31, kwh: 519 },
+  { ym: "2026/09", days: 27, kwh: 337 },
+];
+
+/**
+ * 古い順から指数重み w_i = 2^i を与えて直近重視の加重平均を求める
+ */
+function weightedRecentAverage(valuesOldestFirst: number[]): number {
+  if (valuesOldestFirst.length === 0) return 0;
+  let weightedSum = 0;
+  let weightTotal = 0;
+  for (let i = 0; i < valuesOldestFirst.length; i++) {
+    const w = 2 ** i;
+    weightedSum += valuesOldestFirst[i] * w;
+    weightTotal += w;
+  }
+  return weightTotal > 0 ? weightedSum / weightTotal : valuesOldestFirst[0];
+}
 
 export interface SellPriceTier {
   startYear: number;
@@ -241,31 +295,47 @@ function CustomPaybackTooltip({
   );
 }
 
-function PaybackChartView({
-  payback,
-  buyTariff,
-  currentYear,
-  currentMonth,
-}: {
-  payback: PaybackData;
-  buyTariff: BuyTariffConfig;
-  currentYear: number;
-  currentMonth: number;
-}) {
-  const [page, setPage] = React.useState(0);
-  const [isNarrow, setIsNarrow] = React.useState(() =>
-    typeof window !== "undefined"
-      ? window.matchMedia("(max-width: 680px)").matches
-      : false,
-  );
-  React.useEffect(() => {
-    if (typeof window === "undefined") return;
-    const mq = window.matchMedia("(max-width: 680px)");
-    const onChange = () => setIsNarrow(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  const scrollerRef = React.useRef<HTMLDivElement>(null);
+export interface MonthlyBaselineProfile {
+  month: number;
+  loadKwh: number;
+  solarBaseKwh: number;
+  loadSource: "actual" | "csv";
+  solarSource: "actual" | "canataro";
+  loadSampleCount: number;
+  solarSampleCount: number;
+}
+
+export interface ComputedPaybackModel {
+  targetYen: number;
+  initialCostYen: number;
+  subsidyYen: number;
+  tiers: SellPriceTier[];
+  startYear: number;
+  startMonth: number;
+  startDay: number;
+  sellStartDate: string;
+  sellStartYear: number;
+  sellStartMonth: number;
+  observedDailyBuyKwh: number;
+  monthlyProfiles: Record<number, MonthlyBaselineProfile>;
+  points: YearlyMilestonePoint[];
+  annualSellKwhByYear: Record<number, number>;
+  planBreakEvenYear: number;
+  planBreakEvenMonth: number;
+  planYearsPart: number;
+  planMonthsPart: number;
+  actualSellYen: number;
+}
+
+/**
+ * 実績加重平均・CSV消費基準・日平均残存買電・2027/10契約切替を反映した年間/月次回収予測を算出する
+ */
+export function computePaybackModel(
+  payback: PaybackData,
+  buyTariff: BuyTariffConfig,
+  currentYear: number,
+  currentMonth: number,
+): ComputedPaybackModel {
   const targetYen = payback.targetYen || 1100000;
   const initialCostYen = payback.initialCostYen || 3500000;
   const subsidyYen = payback.subsidyYen || 2400000;
@@ -273,21 +343,6 @@ function PaybackChartView({
     payback.sellPriceSchedule && payback.sellPriceSchedule.length > 0
       ? payback.sellPriceSchedule
       : DEFAULT_TIERS;
-  const fallbackSelfRatio =
-    typeof payback.selfConsumeRatio === "number"
-      ? Math.max(0.05, Math.min(1.0, payback.selfConsumeRatio))
-      : 0.65;
-  const actualSelfKwh =
-    typeof payback.totalSelfKwh === "number" && Number.isFinite(payback.totalSelfKwh)
-      ? Math.max(0, payback.totalSelfKwh)
-      : Math.max(0, (payback.totalSolarKwh || 0) - (payback.totalSellKwh || 0));
-  const actualSellKwh = Math.max(0, payback.totalSellKwh || 0);
-  const actualSplitTotal = actualSelfKwh + actualSellKwh;
-  const selfRatio =
-    payback.activeDays > 0 && actualSplitTotal >= 1
-      ? Math.max(0, Math.min(1, actualSelfKwh / actualSplitTotal))
-      : fallbackSelfRatio;
-  const exportRatio = 1 - selfRatio;
 
   // 導入開始年月 (SOLAR_START_YM・DB最古日付・月別実績のうち最も早い年月を使用)
   const ymCandidates: string[] = [];
@@ -346,37 +401,144 @@ function PaybackChartView({
       ? Math.max(0.4, Math.min(8.0, payback.totalBuyKwh / payback.activeDays))
       : 1.2;
 
-  // 指定した年月 (カレンダー基準) の想定回収メリット (初月日割り・年-0.4%出力減衰を反映)
-  const plannedMonthBenefitDetail = (
+  const monthEntriesSorted = Object.entries(payback.byYearMonth || {}).sort(
+    ([a], [b]) => a.localeCompare(b),
+  );
+  const monthlyProfiles: Record<number, MonthlyBaselineProfile> = {};
+  for (let m = 1; m <= 12; m++) {
+    const stdDays = DAYS_IN_MONTH[m] || 30;
+    const actualLoadSamples: number[] = [];
+    const actualSolarSamples: number[] = [];
+
+    for (const [ym, stat] of monthEntriesSorted) {
+      const mNum = Number(ym.slice(5, 7));
+      const yNum = Number(ym.slice(0, 4));
+      if (mNum !== m || !stat || stat.days < FULL_MONTH_MIN_DAYS) continue;
+      if (typeof stat.selfKwh === "number" && typeof stat.buyKwh === "number") {
+        const monthlyLoad = ((stat.selfKwh + stat.buyKwh) / stat.days) * stdDays;
+        if (Number.isFinite(monthlyLoad) && monthlyLoad > 0) {
+          actualLoadSamples.push(monthlyLoad);
+        }
+      }
+      if (stat.solarKwh > 0 && Number.isFinite(yNum)) {
+        const deg = getAnnualDegradationFactor(yNum, m, startYear, startMonth);
+        const year0Solar = ((stat.solarKwh / stat.days) * stdDays) / Math.max(0.5, deg);
+        if (Number.isFinite(year0Solar) && year0Solar > 0) {
+          actualSolarSamples.push(year0Solar);
+        }
+      }
+    }
+
+    const csvLoadSamples = PRE_MOVE_TEPCO_USAGE.filter(
+      (row) => Number(row.ym.slice(5, 7)) === m && row.days > 0,
+    ).map((row) => (row.kwh / row.days) * stdDays);
+
+    const hasActualLoad = actualLoadSamples.length > 0;
+    const loadKwh = hasActualLoad
+      ? weightedRecentAverage(actualLoadSamples)
+      : weightedRecentAverage(csvLoadSamples);
+    const hasActualSolar = actualSolarSamples.length > 0;
+    const solarBaseKwh = hasActualSolar
+      ? weightedRecentAverage(actualSolarSamples)
+      : MONTHLY_EST_KWH[m] ?? 500;
+
+    monthlyProfiles[m] = {
+      month: m,
+      loadKwh,
+      solarBaseKwh,
+      loadSource: hasActualLoad ? "actual" : "csv",
+      solarSource: hasActualSolar ? "actual" : "canataro",
+      loadSampleCount: hasActualLoad ? actualLoadSamples.length : csvLoadSamples.length,
+      solarSampleCount: hasActualSolar ? actualSolarSamples.length : 0,
+    };
+  }
+
+  const currentYmKey = `${currentYear}-${String(currentMonth).padStart(2, "0")}`;
+
+  const computeModeledMonthBenefit = (
     calYear: number,
     calMonth: number,
-  ): { totalYen: number; sellYen: number } => {
-    const daysInMonth =
-      new Date(Date.UTC(calYear, calMonth, 0)).getUTCDate() ||
-      DAYS_IN_MONTH[calMonth] ||
-      30;
-    const monthFraction =
-      calYear === startYear && calMonth === startMonth && startDay > 1
-        ? Math.max(0, daysInMonth - startDay + 1) / daysInMonth
-        : 1;
+    daysInMonth: number,
+    monthFraction: number,
+  ): { totalYen: number; sellYen: number; sellKwh: number } => {
+    if (monthFraction <= 0) return { totalYen: 0, sellYen: 0, sellKwh: 0 };
+    const profile = monthlyProfiles[calMonth];
+    const stdDays = DAYS_IN_MONTH[calMonth] || 30;
+    const scale = (daysInMonth / stdDays) * monthFraction;
     const degFactor = getAnnualDegradationFactor(
       calYear,
       calMonth,
       startYear,
       startMonth,
     );
-    const estGen = (MONTHLY_EST_KWH[calMonth] ?? 500) * monthFraction * degFactor;
-    const estSelf = estGen * selfRatio;
-    const estSell = estGen * exportRatio;
-    const estBuy = observedDailyBuyKwh * daysInMonth * monthFraction;
-    const selfSaving = calcMonthlySelfBenefitYen(estBuy, estSelf, buyTariff);
-    const sellYen = estSell * sellPriceForCalendarYm(calYear, calMonth);
-    return { totalYen: selfSaving + sellYen, sellYen };
+    const estLoad = (profile?.loadKwh ?? 350) * scale;
+    const estGen =
+      (profile?.solarBaseKwh ?? MONTHLY_EST_KWH[calMonth] ?? 500) * scale * degFactor;
+    const buyFloor = Math.min(estLoad, observedDailyBuyKwh * daysInMonth * monthFraction);
+    const estSelf = Math.min(estGen, Math.max(0, estLoad - buyFloor));
+    const estBuy = Math.max(0, estLoad - estSelf);
+    const estSell = Math.max(0, estGen - estSelf);
+    const ym = `${calYear}-${String(calMonth).padStart(2, "0")}`;
+    const selfSaving = calcMonthlyBillSavingYen(
+      estBuy,
+      estSelf,
+      ym,
+      buyTariff,
+      monthFraction,
+    );
+    const sellPrice = sellPriceForCalendarYm(calYear, calMonth);
+    const sellYen = estSell * sellPrice;
+    return {
+      totalYen: selfSaving + sellYen,
+      sellYen,
+      sellKwh: sellPrice > 0 ? estSell : 0,
+    };
   };
-  const plannedMonthBenefitYen = (calYear: number, calMonth: number): number =>
-    plannedMonthBenefitDetail(calYear, calMonth).totalYen;
 
-  // 月次ステップで計画回収期間を計算
+  const plannedMonthBenefitDetail = (
+    calYear: number,
+    calMonth: number,
+  ): { totalYen: number; sellYen: number; sellKwh: number } => {
+    const daysInMonth =
+      new Date(Date.UTC(calYear, calMonth, 0)).getUTCDate() ||
+      DAYS_IN_MONTH[calMonth] ||
+      30;
+    const ym = `${calYear}-${String(calMonth).padStart(2, "0")}`;
+    const stat = payback.byYearMonth?.[ym];
+    const sellPrice = sellPriceForCalendarYm(calYear, calMonth);
+    const actualSellForMonth = stat
+      ? typeof stat.sellYen === "number" && Number.isFinite(stat.sellYen)
+        ? stat.sellYen
+        : (stat.sellKwh || 0) * sellPrice
+      : 0;
+
+    if (stat && ym < currentYmKey) {
+      return {
+        totalYen: stat.benefitYen || 0,
+        sellYen: actualSellForMonth,
+        sellKwh: sellPrice > 0 ? stat.sellKwh || 0 : 0,
+      };
+    }
+    if (stat && ym === currentYmKey) {
+      const recordedDays = Math.min(daysInMonth, Math.max(0, stat.days || 0));
+      const remFraction = Math.max(0, daysInMonth - recordedDays) / daysInMonth;
+      const fullForecast = computeModeledMonthBenefit(calYear, calMonth, daysInMonth, 1);
+      return {
+        totalYen: (stat.benefitYen || 0) + fullForecast.totalYen * remFraction,
+        sellYen: actualSellForMonth + fullForecast.sellYen * remFraction,
+        sellKwh:
+          (sellPrice > 0 ? stat.sellKwh || 0 : 0) +
+          fullForecast.sellKwh * remFraction,
+      };
+    }
+
+    const monthFraction =
+      calYear === startYear && calMonth === startMonth && startDay > 1
+        ? Math.max(0, daysInMonth - startDay + 1) / daysInMonth
+        : 1;
+    return computeModeledMonthBenefit(calYear, calMonth, daysInMonth, monthFraction);
+  };
+
   let cumPlanYen = 0;
   let paybackMonthsCount = 0;
   let planBreakEvenYear = startYear;
@@ -385,7 +547,7 @@ function PaybackChartView({
     const absM = startYear * 12 + (startMonth - 1) + step;
     const y = Math.floor(absM / 12);
     const m = (absM % 12) + 1;
-    cumPlanYen += plannedMonthBenefitYen(y, m);
+    cumPlanYen += plannedMonthBenefitDetail(y, m).totalYen;
     paybackMonthsCount = step + 1;
     if (cumPlanYen >= targetYen) {
       planBreakEvenYear = y;
@@ -396,13 +558,11 @@ function PaybackChartView({
   const planYearsPart = Math.floor(paybackMonthsCount / 12);
   const planMonthsPart = paybackMonthsCount % 12;
 
-  // グラフ表示範囲は最低12年間 (2026〜2037年) または計画達成翌年まで
   const endYear = Math.min(
     startYear + 15,
     Math.max(startYear + 11, planBreakEvenYear + 1),
   );
 
-  // 売電実績合計 (API提供値優先、未提供時は月別売電量から換算)
   const fallbackSellYenFromMonths = Object.entries(payback.byYearMonth || {}).reduce(
     (sum, [ym, stat]) => {
       if (typeof stat.sellYen === "number" && Number.isFinite(stat.sellYen)) {
@@ -421,6 +581,7 @@ function PaybackChartView({
   );
 
   const points: YearlyMilestonePoint[] = [];
+  const annualSellKwhByYear: Record<number, number> = {};
   let runningPlanYen = 0;
   let runningSellPlanYen = 0;
 
@@ -433,11 +594,14 @@ function PaybackChartView({
     const lastMonth = 12;
     let yrPlanYen = 0;
     let yrSellPlanYen = 0;
+    let yrSellKwh = 0;
     for (let m = firstMonth; m <= lastMonth; m++) {
       const detail = plannedMonthBenefitDetail(calYear, m);
       yrPlanYen += detail.totalYen;
       yrSellPlanYen += detail.sellYen;
+      yrSellKwh += detail.sellKwh;
     }
+    annualSellKwhByYear[calYear] = Math.round(yrSellKwh * 10) / 10;
     yrPlanYen = Math.round(yrPlanYen);
     yrSellPlanYen = Math.round(yrSellPlanYen);
     runningPlanYen += yrPlanYen;
@@ -486,6 +650,76 @@ function PaybackChartView({
       isBreakEvenYear: calYear === planBreakEvenYear,
     });
   }
+
+  return {
+    targetYen,
+    initialCostYen,
+    subsidyYen,
+    tiers,
+    startYear,
+    startMonth,
+    startDay,
+    sellStartDate,
+    sellStartYear,
+    sellStartMonth,
+    observedDailyBuyKwh,
+    monthlyProfiles,
+    points,
+    annualSellKwhByYear,
+    planBreakEvenYear,
+    planBreakEvenMonth,
+    planYearsPart,
+    planMonthsPart,
+    actualSellYen,
+  };
+}
+
+export function PaybackChartView({
+  payback,
+  buyTariff,
+  currentYear,
+  currentMonth,
+}: {
+  payback: PaybackData;
+  buyTariff: BuyTariffConfig;
+  currentYear: number;
+  currentMonth: number;
+}) {
+  const [page, setPage] = React.useState(0);
+  const [isNarrow, setIsNarrow] = React.useState(() =>
+    typeof window !== "undefined"
+      ? window.matchMedia("(max-width: 680px)").matches
+      : false,
+  );
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(max-width: 680px)");
+    const onChange = () => setIsNarrow(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  const scrollerRef = React.useRef<HTMLDivElement>(null);
+  const model = React.useMemo(
+    () => computePaybackModel(payback, buyTariff, currentYear, currentMonth),
+    [payback, buyTariff, currentYear, currentMonth],
+  );
+  const {
+    targetYen,
+    initialCostYen,
+    subsidyYen,
+    tiers,
+    startYear,
+    sellStartDate,
+    sellStartYear,
+    observedDailyBuyKwh,
+    monthlyProfiles,
+    points,
+    planBreakEvenYear,
+    planBreakEvenMonth,
+    planYearsPart,
+    planMonthsPart,
+    actualSellYen,
+  } = model;
 
   const targetMan = Math.round((targetYen / 10000) * 10) / 10;
   const maxYMan =
@@ -548,32 +782,47 @@ function PaybackChartView({
   const hasBreakEvenYear = breakEvenIdx >= 0;
   const breakEvenYm = `${planBreakEvenYear}/${String(planBreakEvenMonth).padStart(2, "0")}`;
   const sellStartYearLabel = String(sellStartYear);
-  const hasSellStartYear = points.some((pt) => pt.label === sellStartYearLabel);
-  const sellStartFormatted = sellStartDate.replace(/-/g, "/");
+  const sellStartIdx = points.findIndex((pt) => pt.label === sellStartYearLabel);
+  const hasSellStartYear = sellStartIdx >= 0;
+  const sellStartFormatted = sellStartDate.slice(0, 7).replace(/-/g, "/");
 
-  const preFitSpanYears = Math.max(
-    0,
-    sellStartYear - startYear + (sellStartMonth - 1) / 12,
+  // グラフ横軸 ('27〜'31 / '31〜'37) の中央位置に合わせた第1期・第2期FIT矢羽根レンジ
+  const fmtShortYear = (y: number): string => `'${String(y).slice(-2)}`;
+  const fitStartIdx = Math.max(0, sellStartIdx);
+  const tier1 = tiers[0] ?? DEFAULT_TIERS[0];
+  const tier2 = tiers[1] ?? DEFAULT_TIERS[1];
+  const tier1EndYear = sellStartYear + (tier1.endYear ?? 4);
+  const tier2EndYear = sellStartYear + (tier2.endYear ?? 10);
+  const tier1EndIdx = Math.min(
+    points.length - 1,
+    Math.max(fitStartIdx + 1, tier1EndYear - startYear),
   );
-  const fitBands = tiers.map((t, idx) => {
-    const periodLabel =
-      t.endYear === null
-        ? `Y${t.startYear}+`
-        : t.startYear === t.endYear
-          ? `Y${t.startYear}`
-          : `Y${t.startYear}–${t.endYear}`;
-    const spanYears =
-      t.endYear !== null
-        ? Math.max(1, t.endYear - t.startYear + 1)
-        : Math.max(1.8, endYear - (sellStartYear + t.startYear - 1) + 1.5);
-    return {
-      key: `${t.startYear}-${t.endYear ?? "open"}-${idx}`,
-      periodLabel,
-      priceYen: t.priceYenPerKwh,
-      flexWeight: spanYears,
-      toneIdx: Math.min(2, idx),
-    };
-  });
+  const tier2EndIdx = Math.min(
+    points.length - 1,
+    Math.max(tier1EndIdx + 1, tier2EndYear - startYear),
+  );
+  const fitLeftSpacerCols = fitStartIdx + 0.5;
+  const fitRightSpacerCols = Math.max(0.5, points.length - 0.5 - tier2EndIdx);
+  const fitArrowSegments = [
+    {
+      key: "fit-1",
+      periodLabel: `${fmtShortYear(sellStartYear)}～${fmtShortYear(startYear + tier1EndIdx)}`,
+      priceYen: tier1.priceYenPerKwh,
+      flexWeight: Math.max(1, tier1EndIdx - fitStartIdx),
+    },
+    {
+      key: "fit-2",
+      periodLabel: `${fmtShortYear(startYear + tier1EndIdx)}～${fmtShortYear(startYear + tier2EndIdx)}`,
+      priceYen: tier2.priceYenPerKwh,
+      flexWeight: Math.max(1, tier2EndIdx - tier1EndIdx),
+    },
+  ];
+  const actualLoadMonthCount = Object.values(monthlyProfiles).filter(
+    (p) => p.loadSource === "actual",
+  ).length;
+  const actualSolarMonthCount = Object.values(monthlyProfiles).filter(
+    (p) => p.solarSource === "actual",
+  ).length;
 
   return (
     <div className="sim-container">
@@ -681,10 +930,12 @@ function PaybackChartView({
                   vertical={false}
                 />
                 {hasCurrentYear ? (
-                  <ReferenceLine
-                    x={currentYearLabel}
-                    stroke="rgba(251, 221, 132, 0.55)"
-                    strokeDasharray="3 3"
+                  <ReferenceArea
+                    x1={currentYearLabel}
+                    x2={currentYearLabel}
+                    fill="#fbdd84"
+                    fillOpacity={0.08}
+                    stroke="none"
                   />
                 ) : null}
                 {hasSellStartYear ? (
@@ -697,16 +948,16 @@ function PaybackChartView({
                     }) => {
                       const vx = Number(lblProps?.viewBox?.x ?? 0);
                       const vy = Number(lblProps?.viewBox?.y ?? 0);
-                      const vh = Number(lblProps?.viewBox?.height ?? 0);
                       if (!Number.isFinite(vx) || !Number.isFinite(vy)) {
                         return <g />;
                       }
-                      const ty = vy + Math.max(48, vh * 0.44);
+                      const ty = vy + 14;
                       return (
                         <g className="payback-sell-start-label">
                           <text
                             x={vx + 5}
                             y={ty}
+                            textAnchor="start"
                             fill="#88cdff"
                             fontSize={9.5}
                             fontWeight={600}
@@ -717,6 +968,7 @@ function PaybackChartView({
                           <text
                             x={vx + 5}
                             y={ty + 11}
+                            textAnchor="start"
                             fill="#b8e3ff"
                             fontSize={9.5}
                             fontFamily="JetBrains Mono, monospace"
@@ -738,14 +990,20 @@ function PaybackChartView({
                     }) => {
                       const vx = Number(lblProps?.viewBox?.x ?? 0);
                       const vy = Number(lblProps?.viewBox?.y ?? 0);
-                      const vh = Number(lblProps?.viewBox?.height ?? 0);
                       if (!Number.isFinite(vx) || !Number.isFinite(vy)) {
                         return <g />;
                       }
-                      const placeLeft = breakEvenIdx >= 3;
+                      const placeLeft =
+                        hasSellStartYear && breakEvenIdx >= sellStartIdx
+                          ? breakEvenIdx > points.length - 4
+                          : breakEvenIdx >= 3;
+                      const nearSellStart =
+                        hasSellStartYear &&
+                        Math.abs(breakEvenIdx - sellStartIdx) <=
+                          (placeLeft ? 5 : 2);
                       const tx = placeLeft ? vx - 6 : vx + 6;
                       const anchor = placeLeft ? "end" : "start";
-                      const ty = vy + Math.min(24, Math.max(14, vh * 0.08));
+                      const ty = vy + (nearSellStart ? 39 : 14);
                       return (
                         <g className="payback-breakeven-label">
                           <text
@@ -775,6 +1033,7 @@ function PaybackChartView({
                   />
                 ) : null}
                 <XAxis
+                  scale="band"
                   dataKey="label"
                   interval={0}
                   tick={(tickProps: {
@@ -942,30 +1201,68 @@ function PaybackChartView({
             </ResponsiveContainer>
 
             <div className="payback-fit-row" aria-label="FIT Sell Tariff Periods">
-              <span className="payback-fit-axis-label">FIT</span>
+              <div className="payback-fit-axis-label">
+                <span>FIT</span>
+                <button
+                  type="button"
+                  className="pv-health-help-btn payback-fit-help-btn"
+                  aria-label="FITの解説を表示"
+                  title="FITの用語解説"
+                  onClick={() => {
+                    window.dispatchEvent(
+                      new CustomEvent("pv-open-help", { detail: "FIT" }),
+                    );
+                  }}
+                >
+                  ?
+                </button>
+              </div>
               <div className="payback-fit-bands">
-                {preFitSpanYears > 0.05 ? (
+                {fitLeftSpacerCols > 0 ? (
                   <div
                     className="payback-fit-spacer"
-                    style={{ flex: `${preFitSpanYears.toFixed(2)} 1 0` }}
+                    style={{ flex: `${fitLeftSpacerCols.toFixed(2)} 1 0` }}
                     aria-hidden="true"
                   />
                 ) : null}
-                {fitBands.map((b) => (
+                {fitArrowSegments.map((seg) => (
                   <div
-                    key={b.key}
-                    className={`payback-fit-band is-tone-${b.toneIdx}`}
-                    style={{ flex: `${b.flexWeight.toFixed(2)} 1 0` }}
+                    key={seg.key}
+                    className="payback-fit-segment"
+                    style={{ flex: `${seg.flexWeight.toFixed(2)} 1 0` }}
                   >
-                    <div className="payback-fit-top">
-                      <span className="payback-fit-period">{b.periodLabel}</span>
-                      <span className="payback-fit-price">
-                        ¥{b.priceYen}
-                        <small>/kWh</small>
-                      </span>
+                    <div className="payback-fit-arrow-row">
+                      <svg
+                        className="payback-fit-arrow-head"
+                        viewBox="0 0 6 8"
+                        aria-hidden="true"
+                      >
+                        <polygon points="6,0.5 0,4 6,7.5" fill="currentColor" />
+                      </svg>
+                      <span className="payback-fit-arrow-line" />
+                      <span className="payback-fit-period">{seg.periodLabel}</span>
+                      <span className="payback-fit-arrow-line" />
+                      <svg
+                        className="payback-fit-arrow-head"
+                        viewBox="0 0 6 8"
+                        aria-hidden="true"
+                      >
+                        <polygon points="0,0.5 6,4 0,7.5" fill="currentColor" />
+                      </svg>
+                    </div>
+                    <div className="payback-fit-price">
+                      ¥{seg.priceYen}
+                      <small>/kWh</small>
                     </div>
                   </div>
                 ))}
+                {fitRightSpacerCols > 0 ? (
+                  <div
+                    className="payback-fit-spacer"
+                    style={{ flex: `${fitRightSpacerCols.toFixed(2)} 1 0` }}
+                    aria-hidden="true"
+                  />
+                ) : null}
               </div>
             </div>
           </div>
@@ -999,35 +1296,27 @@ function PaybackChartView({
           </div>
         </div>
 
-        {/* 2ページ目: 買電単価・基本料金設定 */}
+        {/* 2ページ目: 買電契約比較条件 + 月別試算モデル・算出根拠 */}
         <div className="payback-page">
           <div className="payback-settings-grid">
             <div className="sim-summary-card payback-settings-card">
               <div className="sim-summary-head">
-                <span className="sim-summary-title">買電単価・基本料金設定</span>
+                <span className="sim-summary-title">買電契約・料金比較条件</span>
                 <span className="ef-outline-badge payback-badge-muted">
-                  月次積算買電基準
+                  2027/10 契約切替反映
                 </span>
               </div>
 
               <div className="payback-basefee-row">
                 <div className="payback-basefee-main">
-                  <span className="payback-tier-stage">基本料金</span>
+                  <span className="payback-tier-stage">比較基準 (未導入) / 〜2027/09</span>
                   <span className="payback-basefee-val">
-                    {buyTariff.baseFeeYen > 0 ? (
-                      <>
-                        ¥{buyTariff.baseFeeYen.toLocaleString("ja-JP")}
-                        <span className="payback-tier-unit">/月</span>
-                      </>
-                    ) : (
-                      "なし (¥0)"
-                    )}
+                    基本料金 ¥{buyTariff.baselineBaseFeeYen.toLocaleString("ja-JP")}
+                    <span className="payback-tier-unit">/月</span>
                   </span>
                 </div>
                 <span className="payback-tiers-note">
-                  {buyTariff.baselineBaseFeeYen === buyTariff.baseFeeYen
-                    ? "削減額試算では同額相殺"
-                    : `比較基準 ¥${buyTariff.baselineBaseFeeYen.toLocaleString("ja-JP")}/月との差額反映`}
+                  太陽光なし側は現行3段階契約のまま将来も継続比較
                 </span>
               </div>
 
@@ -1047,6 +1336,84 @@ function PaybackChartView({
                     </div>
                   </div>
                 ))}
+              </div>
+
+              <div className="payback-basefee-row payback-switch-row">
+                <div className="payback-basefee-main">
+                  <span className="payback-tier-stage is-switch">2027/10〜 導入側切替</span>
+                  <span className="payback-basefee-val">
+                    基本料金 ¥{POST_SWITCH_BASE_FEE_YEN}
+                    <span className="payback-tier-unit">/月</span>
+                    {" ＋ "}一律 ¥{POST_SWITCH_UNIT_YEN_PER_KWH}
+                    <span className="payback-tier-unit">/kWh</span>
+                  </span>
+                </div>
+                <span className="payback-tiers-note">
+                  削減額 = (未導入基本料+3段階従量) − (買電量 × ¥{POST_SWITCH_UNIT_YEN_PER_KWH})
+                </span>
+              </div>
+            </div>
+
+            <div className="sim-summary-card payback-settings-card payback-formula-card">
+              <div className="sim-summary-head">
+                <span className="sim-summary-title">消費・発電・売電 算出式 (月別試算根拠)</span>
+                <span className="ef-outline-badge payback-badge-gold">
+                  実績反映: 消費{actualLoadMonthCount}ヶ月 / 発電{actualSolarMonthCount}ヶ月
+                </span>
+              </div>
+
+              <div className="payback-formula-list">
+                <div className="payback-formula-item">
+                  <span className="payback-formula-tag">消費量 Lₘ</span>
+                  <span className="payback-formula-body">
+                    新居15日以上の確定月があればその日割り値を、未観測月は旧居TEPCO実績CSV（2024/11〜2026/09, 総使用量÷日数×月日数）を直近重視の指数加重平均 <code>wᵢ = 2ⁱ</code>（1:2:4…）で算出。
+                  </span>
+                </div>
+                <div className="payback-formula-item">
+                  <span className="payback-formula-tag">発電量 Gᵧ,ₘ</span>
+                  <span className="payback-formula-body">
+                    15日以上の確定月は年0基準へ割戻し同加重平均 <code>wᵢ = 2ⁱ</code>、未観測月は CanaTARO 試算値を採用し、各年の経年劣化率 <code>-0.4%/年</code> を乗算。
+                  </span>
+                </div>
+                <div className="payback-formula-item">
+                  <span className="payback-formula-tag">配分・売電 E</span>
+                  <span className="payback-formula-body">
+                    実測日平均買電 <code>{observedDailyBuyKwh.toFixed(2)} kWh/日</code> から残存買電下限{" "}
+                    <code>B_floor = min(Lₘ, 日平均買電×日数)</code> を確保し、自家消費{" "}
+                    <code>S = min(G, max(0, Lₘ − B_floor))</code>、買電{" "}
+                    <code>B = Lₘ − S</code>、売電 <code>E = max(0, G − S)</code>（確定月は実測値、当月は実績+残日数按分）。
+                  </span>
+                </div>
+              </div>
+
+              <div className="payback-monthly-basis-grid" aria-label="Monthly baseline values">
+                {Array.from({ length: 12 }, (_, idx) => monthlyProfiles[idx + 1]).map(
+                  (p) => (
+                    <div
+                      key={p.month}
+                      className={`payback-basis-cell${
+                        p.loadSource === "actual" || p.solarSource === "actual"
+                          ? " is-actual"
+                          : ""
+                      }`}
+                    >
+                      <div className="payback-basis-month">
+                        <span>{p.month}月</span>
+                        {p.loadSource === "actual" || p.solarSource === "actual" ? (
+                          <span className="payback-basis-badge">実</span>
+                        ) : null}
+                      </div>
+                      <div className="payback-basis-row">
+                        <span className="is-lbl">消</span>
+                        <span>{Math.round(p.loadKwh)}</span>
+                      </div>
+                      <div className="payback-basis-row">
+                        <span className="is-lbl">発</span>
+                        <span>{Math.round(p.solarBaseKwh)}</span>
+                      </div>
+                    </div>
+                  ),
+                )}
               </div>
             </div>
           </div>
