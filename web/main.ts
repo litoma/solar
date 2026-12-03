@@ -21,6 +21,7 @@ import {
   type DailyFlowEdge,
   type MonthlyTotalsData,
 } from "./SummaryCharts";
+import { applyTheme, getActiveTheme } from "./theme";
 
 interface SolarMaterial {
   name: string;
@@ -1510,6 +1511,26 @@ function setupControls(): void {
   const topBar = document.querySelector<HTMLElement>(".top-bar");
   const infoBtn = document.getElementById("top-bar-info-btn");
   const infoBox = document.getElementById("top-bar-about");
+  const themeBtn = document.getElementById("theme-toggle-btn");
+
+  const syncThemeBtn = () => {
+    if (!themeBtn) return;
+    const isLight = getActiveTheme() === "light";
+    const label = isLight
+      ? "ダークモードに切り替え"
+      : "ライトモードに切り替え";
+    themeBtn.setAttribute("aria-label", label);
+    themeBtn.setAttribute("title", label);
+    themeBtn.setAttribute("aria-pressed", isLight ? "true" : "false");
+  };
+  syncThemeBtn();
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      const next = getActiveTheme() === "light" ? "dark" : "light";
+      applyTheme(next, true);
+      syncThemeBtn();
+    });
+  }
 
   const mobileMq = window.matchMedia("(max-width: 680px)");
 

@@ -20,6 +20,7 @@ export interface PvSeriesItem {
   key: PvKey;
   label: string;
   color: string;
+  textColor: string;
   fill: string;
   direction: DirectionKey;
   panelCount: number;
@@ -48,6 +49,7 @@ export const PV_SERIES: PvSeriesItem[] = [
     key: "pv1",
     label: "PV1",
     color: CSS_VAR.pv1,
+    textColor: CSS_VAR.pv1Text,
     fill: "color-mix(in srgb, var(--color-pv1) 34%, transparent)",
     direction: "west",
     panelCount: 5,
@@ -56,6 +58,7 @@ export const PV_SERIES: PvSeriesItem[] = [
     key: "pv2",
     label: "PV2",
     color: CSS_VAR.pv2,
+    textColor: CSS_VAR.pv2Text,
     fill: "color-mix(in srgb, var(--color-pv2) 34%, transparent)",
     direction: "east",
     panelCount: 4,
@@ -64,6 +67,7 @@ export const PV_SERIES: PvSeriesItem[] = [
     key: "pv3",
     label: "PV3",
     color: CSS_VAR.pv3,
+    textColor: CSS_VAR.pv3Text,
     fill: "color-mix(in srgb, var(--color-pv3) 34%, transparent)",
     direction: "west",
     panelCount: 3,
@@ -72,6 +76,7 @@ export const PV_SERIES: PvSeriesItem[] = [
     key: "pv4",
     label: "PV4",
     color: CSS_VAR.pv4,
+    textColor: CSS_VAR.pv4Text,
     fill: "color-mix(in srgb, var(--color-pv4) 34%, transparent)",
     direction: "north",
     panelCount: 3,
@@ -191,6 +196,7 @@ interface InnerArcSlice {
   sharePct: number;
   dirSharePct: number;
   color: string;
+  textColor: string;
   fill: string;
   startRad: number;
   endRad: number;
@@ -357,6 +363,7 @@ function buildRingSlices(annual: AnnualPvBreakdown): {
         sharePct: (item.kwh / annual.total) * 100,
         dirSharePct: dirKwh > 0 ? (item.kwh / dirKwh) * 100 : 0,
         color: item.meta.color,
+        textColor: item.meta.textColor,
         fill: item.meta.fill,
         startRad: pvStart,
         endRad: pvEnd,
@@ -734,7 +741,7 @@ function PvDonutChart({
                             y={callout.ty + 6}
                             textAnchor={callout.textAnchor}
                             dominantBaseline="central"
-                            fill={s.color}
+                            fill={s.textColor}
                             fontSize={9.5}
                             fontWeight={600}
                             fontFamily="JetBrains Mono, monospace"
@@ -761,7 +768,7 @@ function PvDonutChart({
                             y={labelPos.y + 8}
                             textAnchor="middle"
                             dominantBaseline="central"
-                            fill={s.color}
+                            fill={s.textColor}
                             fontSize={10.5}
                             fontWeight={700}
                             fontFamily="JetBrains Mono, monospace"
@@ -788,7 +795,7 @@ function PvDonutChart({
                             y={labelPos.y + 0.5}
                             textAnchor="middle"
                             dominantBaseline="central"
-                            fill={s.color}
+                            fill={s.textColor}
                             fontSize={11.5}
                             fontWeight={700}
                             fontFamily="JetBrains Mono, monospace"
@@ -865,7 +872,7 @@ function PvDonutChart({
               {hoveredInner ? (
                 <>
                   <div className="sim-tooltip-title">
-                    <span style={{ color: hoveredInner.color }}>{hoveredInner.label}</span>
+                    <span style={{ color: hoveredInner.textColor }}>{hoveredInner.label}</span>
                     <span className="pv-quad-dir">{hoveredInner.directionLabel}</span>
                   </div>
                   <div className="sim-tooltip-row">

@@ -65,11 +65,15 @@ export const CSS_VAR = {
   batteryTrack: "var(--color-battery-track)",
   batteryIdle: "var(--color-battery-idle)",
 
-  // PV1〜4 (現行色厳密維持)
+  // PV1〜4 (現行色厳密維持 + ライトモード文字視認用テキスト変数)
   pv1: "var(--color-pv1)",
   pv2: "var(--color-pv2)",
   pv3: "var(--color-pv3)",
   pv4: "var(--color-pv4)",
+  pv1Text: "var(--color-pv1-text)",
+  pv2Text: "var(--color-pv2-text)",
+  pv3Text: "var(--color-pv3-text)",
+  pv4Text: "var(--color-pv4-text)",
 
   // 方位リング (PV1〜4対向外周リング)
   dirWestStroke: "var(--color-dir-west-stroke)",
@@ -126,3 +130,30 @@ export function resolveCssColor(varName: string, fallback: string): string {
     .trim();
   return val || fallback;
 }
+
+export type ThemeMode = "dark" | "light";
+export const THEME_STORAGE_KEY = "solar_theme";
+export const THEME_CHANGE_EVENT = "solar-theme-change";
+
+export function getActiveTheme(): ThemeMode {
+  if (typeof document === "undefined") return "dark";
+  return document.documentElement.dataset.theme === "light" ? "light" : "dark";
+}
+
+export function applyTheme(theme: ThemeMode, persist = true): void {
+  if (typeof document === "undefined") return;
+  document.documentElement.dataset.theme = theme;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (meta) {
+    meta.content = theme === "light" ? "#eef0f2" : "#2b2c32";
+  }
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // ストレージ制限環境では無視
+    }
+  }
+  window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT, { detail: theme }));
+}
+

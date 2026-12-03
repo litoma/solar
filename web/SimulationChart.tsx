@@ -21,7 +21,7 @@ import {
   CANATARO_BASE_SIMULATION,
   getAnnualDegradationFactor,
 } from "./pvHealth";
-import { CSS_VAR } from "./theme";
+import { CSS_VAR, THEME_CHANGE_EVENT, getActiveTheme } from "./theme";
 
 export interface MonthlySimItem {
   month: number;
@@ -75,7 +75,7 @@ function CustomTooltip({
         <div className="sim-tooltip-pv-list">
           {PV_SERIES.map((s) => (
             <div key={s.key} className="sim-tooltip-row sim-tooltip-pv-row">
-              <span className="sim-tooltip-label" style={{ color: s.color }}>
+              <span className="sim-tooltip-label" style={{ color: s.textColor }}>
                 {s.label}:
               </span>
               <span className="sim-tooltip-pv-val">{item[s.key].toFixed(1)} kWh</span>
@@ -217,17 +217,17 @@ function renderGenerationBar(rawProps: unknown): React.ReactElement {
   );
 }
 
-function getMonthlyPctColor(pct: number): string {
+function getMonthlyPctColor(pct: number, isLight: boolean): string {
   if (pct >= 100) {
-    // 100%を上回るほど深い緑 (視認性を保つため明度64%→38%で制御)
+    // 100%を上回るほど深い緑 (ライト/ダーク別の明度レンジで視認性を確保)
     const t = Math.min(1, (pct - 100) / 35);
-    const l = Math.round(64 - 26 * t);
+    const l = isLight ? Math.round(36 - 10 * t) : Math.round(64 - 26 * t);
     const s = Math.round(85 - 10 * t);
     return `hsl(144, ${s}%, ${l}%)`;
   }
-  // 100%を下回るほど深い赤 (視認性を保つため明度68%→42%で制御)
+  // 100%を下回るほど深い赤
   const t = Math.min(1, Math.max(0, 100 - pct) / 80);
-  const l = Math.round(68 - 26 * t);
+  const l = isLight ? Math.round(44 - 12 * t) : Math.round(68 - 26 * t);
   const s = Math.round(92 - 14 * t);
   return `hsl(353, ${s}%, ${l}%)`;
 }
@@ -245,6 +245,15 @@ function SimulationChartView({
   monthlyActualKwh: Record<number, number>;
   pvMonthly: PvMonthlyRecord[];
 }) {
+  const [isLightTheme, setIsLightTheme] = React.useState(
+    () => getActiveTheme() === "light",
+  );
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onThemeChange = () => setIsLightTheme(getActiveTheme() === "light");
+    window.addEventListener(THEME_CHANGE_EVENT, onThemeChange);
+    return () => window.removeEventListener(THEME_CHANGE_EVENT, onThemeChange);
+  }, []);
   const isCurrentYear = selectedYear === currentYear;
   const pvByMonth = new Map<number, PvMonthlyRecord>();
   for (const rec of pvMonthly) {
@@ -380,7 +389,7 @@ function SimulationChartView({
                     border: `1px solid ${s.color}`,
                   }}
                 />
-                <span style={{ color: s.color }}>{s.label}</span>
+                <span style={{ color: s.textColor }}>{s.label}</span>
               </span>
             ))}
             <span className="summary-legend-item">
@@ -512,7 +521,7 @@ function SimulationChartView({
                 : "is-zero";
           const dynamicColor =
             !isZero && !isCurrent && isFinalized
-              ? getMonthlyPctColor(m.pct)
+              ? getMonthlyPctColor(m.pct, isLightTheme)
               : undefined;
           return (
             <div

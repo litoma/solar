@@ -4,7 +4,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#2b2c32" />
   <title>EP VIEW</title>
+  <script>
+    try {
+      var t = localStorage.getItem("solar_theme") === "light" ? "light" : "dark";
+      document.documentElement.dataset.theme = t;
+      var m = document.querySelector('meta[name="theme-color"]');
+      if (m) m.setAttribute("content", t === "light" ? "#eef0f2" : "#2b2c32");
+    } catch (e) {}
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -59,6 +68,25 @@
               <span class="top-bar-about-sep" aria-hidden="true">|</span>
               <span class="top-bar-about-label">@litoma</span>
             </a>
+            <button type="button" class="theme-toggle-btn" id="theme-toggle-btn"
+              aria-label="ライトモードに切り替え" title="ライトモードに切り替え" aria-pressed="false">
+              <svg class="theme-icon theme-icon-sun" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <line x1="12" y1="2.5" x2="12" y2="5" />
+                <line x1="12" y1="19" x2="12" y2="21.5" />
+                <line x1="4.9" y1="4.9" x2="6.7" y2="6.7" />
+                <line x1="17.3" y1="17.3" x2="19.1" y2="19.1" />
+                <line x1="2.5" y1="12" x2="5" y2="12" />
+                <line x1="19" y1="12" x2="21.5" y2="12" />
+                <line x1="4.9" y1="19.1" x2="6.7" y2="17.3" />
+                <line x1="17.3" y1="6.7" x2="19.1" y2="4.9" />
+              </svg>
+              <svg class="theme-icon theme-icon-moon" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            </button>
           </div>
         </div>
       </div>

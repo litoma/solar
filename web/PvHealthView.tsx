@@ -27,7 +27,7 @@ import {
 import { CSS_VAR } from "./theme";
 
 const PV_COLOR_MAP = new Map<PvKey, string>(
-  PV_SERIES.map((s) => [s.key, s.color]),
+  PV_SERIES.map((s) => [s.key, s.textColor]),
 );
 
 const STATUS_META: Record<

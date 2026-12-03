@@ -23,6 +23,8 @@
   /* 4. 汎用ステータス・補助色 (正常緑は --color-use と統一) */
   --status-ok: var(--color-use);
   --status-ok-stroke: var(--color-use-stroke);
+  --progress-ok-start: var(--color-use-stroke);
+  --progress-ok-end: var(--color-use);
   --status-warn: #fbbf24;
   --status-danger: #f87171;
   --status-info: #38bdf8;
@@ -64,6 +66,10 @@
   --color-pv2: #ff3ca6;
   --color-pv3: #9eff14;
   --color-pv4: #00e5ff;
+  --color-pv1-text: var(--color-pv1);
+  --color-pv2-text: var(--color-pv2);
+  --color-pv3-text: var(--color-pv3);
+  --color-pv4-text: var(--color-pv4);
 
   --color-dir-west-stroke: #8f7812;
   --color-dir-west-text: #f3cf4a;
@@ -88,6 +94,90 @@
   --shadow-popup: 0 12px 32px rgba(0, 0, 0, 0.54);
   --shadow-contrast-text: 0 1px 3px rgba(0, 0, 0, 0.78);
   --backdrop-modal: rgba(10, 11, 15, 0.62);
+}
+
+:root[data-theme="light"] {
+  /* 1. サーフェス / 背景 */
+  --bg-page: #eef0f2;
+  --bg-shell: #ffffff;
+  --bg-card: #f5f6f8;
+  --bg-surface: #ebedf0;
+  --bg-elevated: #dddfe0;
+
+  /* 2. ボーダー / 罫線 / グリッド */
+  --border-subtle: #e0e3e8;
+  --border-default: #c5cbd4;
+  --border-strong: #8d96a6;
+
+  /* 3. ニュートラル文字・前景色 */
+  --text-strong: #141a24;
+  --text-primary: #2b3342;
+  --text-secondary: #4c566a;
+  --text-muted: #687385;
+
+  /* 4. 汎用ステータス・補助色 */
+  --progress-ok-start: #86efac;
+  --progress-ok-end: #4ade80;
+  --status-warn: #d97706;
+  --status-danger: #dc2626;
+  --status-info: #0284c7;
+  --status-poa: #7c3aed;
+
+  /* 5. Energy Flow 5大カテゴリ (明色下地でも視認できる同色相トーン) */
+  --color-solar: #b47800;
+  --color-solar-stroke: #c48c1c;
+  --color-solar-sub: #7a6432;
+  --color-solar-bg: #fcf6e3;
+  --color-solar-soft: #946200;
+
+  --color-use: #15803d;
+  --color-use-stroke: #1ea352;
+  --color-use-sub: #3b6e50;
+  --color-use-bg: #eaf9f0;
+
+  --color-buy: #be2673;
+  --color-buy-stroke: #cc4e8e;
+  --color-buy-sub: #7a4b63;
+  --color-buy-bg: #fdf0f6;
+
+  --color-sell: #0369a1;
+  --color-sell-stroke: #2389c9;
+  --color-sell-sub: #476882;
+  --color-sell-bg: #ecf5fd;
+
+  --color-battery: #5b45a6;
+  --color-battery-stroke: #7661bf;
+  --color-battery-sub: #615780;
+  --color-battery-bg: #f3effc;
+  --color-battery-fill-1: #ddd6fe;
+  --color-battery-fill-2: #c4b5fd;
+  --color-battery-track: #e9e5f5;
+  --color-battery-idle: #8a83a1;
+
+  /* 6. PV1〜4 文字視認用 & 方位リング (パネル・バー自体は原色維持) */
+  --color-pv1-text: #c85200;
+  --color-pv2-text: #c2186e;
+  --color-pv3-text: #4d8800;
+  --color-pv4-text: #007a94;
+
+  --color-dir-west-stroke: #c48c1c;
+  --color-dir-west-text: #855800;
+  --color-dir-west-fill: rgba(217, 155, 16, 0.2);
+  --color-dir-north-stroke: #0284c7;
+  --color-dir-north-text: #075985;
+  --color-dir-north-fill: rgba(2, 132, 199, 0.18);
+  --color-dir-south-stroke: #ea580c;
+  --color-dir-south-text: #9a3412;
+  --color-dir-south-fill: rgba(234, 88, 12, 0.18);
+  --color-dir-east-stroke: #db2777;
+  --color-dir-east-text: #9d174d;
+  --color-dir-east-fill: rgba(219, 39, 119, 0.18);
+
+  /* 8. 影・オーバーレイ */
+  --shadow-shell: 0 10px 30px rgba(15, 23, 42, 0.08);
+  --shadow-popup: 0 10px 26px rgba(15, 23, 42, 0.14);
+  --shadow-contrast-text: 0 1px 2px rgba(255, 255, 255, 0.88);
+  --backdrop-modal: rgba(15, 23, 42, 0.35);
 }
 
 
@@ -252,6 +342,50 @@ body {
 
 .top-bar-about-label {
   letter-spacing: 0.01em;
+}
+
+.theme-toggle-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 23px;
+  padding: 0;
+  border-radius: 999px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--bg-page);
+  color: var(--text-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.theme-toggle-btn:hover {
+  background-color: var(--bg-elevated);
+  border-color: var(--border-default);
+  color: var(--text-strong);
+}
+
+:root[data-theme="light"] .theme-toggle-btn {
+  background-color: var(--bg-elevated);
+  border-color: var(--border-default);
+}
+
+:root[data-theme="light"] .theme-toggle-btn:hover {
+  background-color: var(--bg-shell);
+}
+
+.theme-icon {
+  display: block;
+}
+
+html:not([data-theme="light"]) .theme-icon-moon {
+  display: none;
+}
+
+html[data-theme="light"] .theme-icon-sun {
+  display: none;
 }
 
 /* 外枠コンテナ (枠線なし、背景色はもう1段暗い #0f1012) */
@@ -1771,7 +1905,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 }
 
 .pv-health-term-fill.is-green {
-  background: linear-gradient(90deg, var(--status-ok-stroke) 0%, var(--color-use) 100%);
+  background: linear-gradient(90deg, var(--progress-ok-start) 0%, var(--progress-ok-end) 100%);
 }
 
 .pv-health-term-fill.is-full {
@@ -3220,7 +3354,7 @@ button.pv-inline-code:hover {
   top: 0;
   bottom: 0;
   height: 100%;
-  background: linear-gradient(90deg, var(--status-ok-stroke) 0%, var(--color-use) 100%);
+  background: linear-gradient(90deg, var(--progress-ok-start) 0%, var(--progress-ok-end) 100%);
   border-radius: 999px;
   transition: width 0.4s ease;
 }
