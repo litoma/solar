@@ -1,7 +1,95 @@
 :root {
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* 1. サーフェス / 背景 (5段階) */
+  --bg-page: #2b2c32;
+  --bg-shell: #0f1012;
+  --bg-card: #18191d;
+  --bg-surface: #1d1e23;
+  --bg-elevated: #24262c;
+
+  /* 2. ボーダー / 罫線 / グリッド (3段階) */
+  --border-subtle: #343742;
+  --border-default: #444752;
+  --border-strong: #5c6070;
+
+  /* 3. ニュートラル文字・前景色 (4段階) */
+  --text-strong: #f2f4f8;
+  --text-primary: #e4e7f0;
+  --text-secondary: #b8bbc6;
+  --text-muted: #8f94a2;
+
+  /* 4. 汎用ステータス・補助色 (正常緑は --color-use と統一) */
+  --status-ok: var(--color-use);
+  --status-ok-stroke: var(--color-use-stroke);
+  --status-warn: #fbbf24;
+  --status-danger: #f87171;
+  --status-info: #38bdf8;
+  --status-poa: #a78bfa;
+
+  /* 5. Energy Flow 5大カテゴリ (現行色維持) */
+  --color-solar: #fbdd84;
+  --color-solar-stroke: #d7bd72;
+  --color-solar-sub: #c2b99f;
+  --color-solar-bg: #443f30;
+  --color-solar-soft: #f3e4b2;
+
+  --color-use: #57f293;
+  --color-use-stroke: #4bc77c;
+  --color-use-sub: #a3c2ae;
+  --color-use-bg: #2b4133;
+
+  --color-buy: #ffaee0;
+  --color-buy-stroke: #de92bc;
+  --color-buy-sub: #bda8b3;
+  --color-buy-bg: #42353c;
+
+  --color-sell: #88cdff;
+  --color-sell-stroke: #74aede;
+  --color-sell-sub: #a8b9c8;
+  --color-sell-bg: #2f3941;
+
+  --color-battery: #d5cbf9;
+  --color-battery-stroke: #bfb6e0;
+  --color-battery-sub: #bdb6ce;
+  --color-battery-bg: #3f3d45;
+  --color-battery-fill-1: #7e72a8;
+  --color-battery-fill-2: #9b8ec7;
+  --color-battery-track: #2a2830;
+  --color-battery-idle: #6c667d;
+
+  /* 6. PV1〜4 & 方位リング (現行色維持) */
+  --color-pv1: #ff7a18;
+  --color-pv2: #ff3ca6;
+  --color-pv3: #9eff14;
+  --color-pv4: #00e5ff;
+
+  --color-dir-west-stroke: #8f7812;
+  --color-dir-west-text: #f3cf4a;
+  --color-dir-west-fill: rgba(88, 74, 8, 0.74);
+  --color-dir-north-stroke: #0e7490;
+  --color-dir-north-text: #5ce1f6;
+  --color-dir-north-fill: rgba(6, 70, 90, 0.76);
+  --color-dir-south-stroke: #9a3412;
+  --color-dir-south-text: #fb923c;
+  --color-dir-south-fill: rgba(102, 38, 8, 0.72);
+  --color-dir-east-stroke: #9e1c60;
+  --color-dir-east-text: #f472b6;
+  --color-dir-east-fill: rgba(104, 12, 60, 0.72);
+
+  /* 7. 3D軌道 / 季節線 */
+  --color-orbit-summer: #e5343d;
+  --color-orbit-equinox: #a63cc8;
+  --color-orbit-winter: #265de0;
+
+  /* 8. 影・オーバーレイ */
+  --shadow-shell: 0 18px 42px rgba(0, 0, 0, 0.45);
+  --shadow-popup: 0 12px 32px rgba(0, 0, 0, 0.54);
+  --shadow-contrast-text: 0 1px 3px rgba(0, 0, 0, 0.78);
+  --backdrop-modal: rgba(10, 11, 15, 0.62);
 }
+
 
 *,
 *::before,
@@ -12,8 +100,8 @@
 }
 
 body {
-  background-color: #2b2c32;
-  color: #e2e2e2;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
   font-family: var(--font-sans);
   min-height: 100vh;
   display: flex;
@@ -54,7 +142,7 @@ body {
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: 0.06em;
-  color: #e8e8e8;
+  color: var(--text-primary);
 }
 
 .top-bar-actions {
@@ -71,17 +159,17 @@ body {
   height: 28px;
   padding: 0;
   border-radius: 999px;
-  background-color: #19191b;
-  border: 1px solid #2b2c32;
-  color: #b8bac4;
+  background-color: var(--bg-card);
+  border: 1px solid var(--bg-page);
+  color: var(--text-secondary);
   cursor: pointer;
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
 .top-bar-info-btn:hover {
-  background-color: #212228;
-  border-color: #444754;
-  color: #e8e8e8;
+  background-color: var(--bg-elevated);
+  border-color: var(--border-default);
+  color: var(--text-primary);
 }
 
 .top-bar-info-btn svg {
@@ -114,7 +202,7 @@ body {
 .top-bar-about-text {
   font-size: 12.5px;
   line-height: 1.65;
-  color: #a6a9b5;
+  color: var(--text-muted);
   padding: 2px 0 0;
   letter-spacing: 0.01em;
 }
@@ -135,21 +223,21 @@ body {
   height: 23px;
   padding: 0 9px;
   border-radius: 999px;
-  background-color: #19191b;
-  border: 1px solid #2b2c32;
+  background-color: var(--bg-card);
+  border: 1px solid var(--bg-page);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 500;
-  color: #e2e4ec;
+  color: var(--text-primary);
   text-decoration: none;
   white-space: nowrap;
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
 .top-bar-about-link:hover {
-  background-color: #212228;
-  border-color: #444754;
-  color: #ffffff;
+  background-color: var(--bg-elevated);
+  border-color: var(--border-default);
+  color: var(--text-strong);
 }
 
 .top-bar-about-icon {
@@ -158,7 +246,7 @@ body {
 }
 
 .top-bar-about-sep {
-  color: #606472;
+  color: var(--border-strong);
   font-weight: 400;
 }
 
@@ -168,11 +256,11 @@ body {
 
 /* 外枠コンテナ (枠線なし、背景色はもう1段暗い #0f1012) */
 .ef-shell {
-  background-color: #0f1012;
+  background-color: var(--bg-shell);
   border: none;
   border-radius: 20px;
   padding: 16px 16px 20px;
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-shell);
 }
 
 .ef-shell + .ef-shell {
@@ -225,25 +313,25 @@ body {
   font-size: 19px;
   font-weight: 500;
   letter-spacing: 0.04em;
-  color: #e2e2e2;
+  color: var(--text-primary);
   margin-right: 4px;
 }
 
 .ef-title-solar {
-  color: #fbdd84;
+  color: var(--color-solar);
 }
 
 .ef-title-use {
-  color: #57f293;
+  color: var(--color-use);
 }
 
 .ef-title-battery {
-  color: #d5cbf9;
+  color: var(--color-battery);
 }
 
 .ef-pill {
-  background-color: #19191b;
-  color: #d9d9d9;
+  background-color: var(--bg-card);
+  color: var(--text-secondary);
   font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 500;
@@ -253,20 +341,20 @@ body {
 }
 
 .ef-pill-time {
-  border: 1px solid #44454a;
+  border: 1px solid var(--border-default);
 }
 
 .ef-pill-solar {
-  background-color: rgba(24, 22, 18, 0.78);
-  border: 1px solid rgba(215, 189, 114, 0.4);
-  color: #f3e4b2;
+  background-color: color-mix(in srgb, var(--bg-card) 82%, var(--color-solar-bg));
+  border: 1px solid color-mix(in srgb, var(--color-solar-stroke) 40%, transparent);
+  color: var(--color-solar-soft);
 }
 
 .pv-year-select-wrap {
   position: relative;
   display: inline-flex;
   align-items: center;
-  color: #f3e4b2;
+  color: var(--color-solar-soft);
 }
 
 .pv-year-select {
@@ -280,26 +368,26 @@ body {
 
 .pv-year-select:hover,
 .pv-year-select:focus-visible {
-  border-color: rgba(251, 221, 132, 0.72);
-  background-color: rgba(34, 31, 24, 0.9);
+  border-color: color-mix(in srgb, var(--color-solar) 72%, transparent);
+  background-color: color-mix(in srgb, var(--color-solar-bg) 88%, var(--bg-card));
 }
 
 .pv-year-select option {
-  background-color: #19191b;
-  color: #f3e4b2;
+  background-color: var(--bg-card);
+  color: var(--color-solar-soft);
 }
 
 .pv-year-chevron {
   position: absolute;
   right: 10px;
   pointer-events: none;
-  color: #d7bd72;
+  color: var(--color-solar-stroke);
 }
 
 .ef-pill-battery {
-  background-color: rgba(22, 20, 28, 0.78);
-  border: 1px solid rgba(191, 182, 224, 0.4);
-  color: #e4ddf9;
+  background-color: color-mix(in srgb, var(--bg-card) 82%, var(--color-battery-bg));
+  border: 1px solid color-mix(in srgb, var(--color-battery-stroke) 40%, transparent);
+  color: var(--color-battery);
 }
 
 /* IoT (192.168.0.36) 接続ステータスピル: ONLINE / OFFLINE */
@@ -307,9 +395,9 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background-color: #1f4530;
-  border: 1px solid #367853;
-  color: #e5e5e5;
+  background-color: color-mix(in srgb, var(--status-ok) 18%, var(--bg-card));
+  border: 1px solid color-mix(in srgb, var(--status-ok) 45%, var(--bg-card));
+  color: var(--text-primary);
   font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 500;
@@ -322,28 +410,28 @@ body {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background-color: #57f293;
-  box-shadow: 0 0 6px rgba(87, 242, 147, 0.8);
+  background-color: var(--color-use);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--color-use) 80%, transparent);
 }
 
 .ef-status-pill[data-state="online"] {
-  background-color: #1f4530;
-  border-color: #367853;
+  background-color: color-mix(in srgb, var(--status-ok) 18%, var(--bg-card));
+  border-color: color-mix(in srgb, var(--status-ok) 45%, var(--bg-card));
 }
 
 .ef-status-pill[data-state="online"] .ef-status-dot {
-  background-color: #57f293;
-  box-shadow: 0 0 6px rgba(87, 242, 147, 0.8);
+  background-color: var(--color-use);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--color-use) 80%, transparent);
 }
 
 .ef-status-pill[data-state="offline"] {
-  background-color: #422630;
-  border-color: #783e52;
+  background-color: color-mix(in srgb, var(--status-danger) 18%, var(--bg-card));
+  border-color: color-mix(in srgb, var(--status-danger) 45%, var(--bg-card));
 }
 
 .ef-status-pill[data-state="offline"] .ef-status-dot {
-  background-color: #ff7b9c;
-  box-shadow: 0 0 6px rgba(255, 123, 156, 0.7);
+  background-color: var(--status-danger);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--status-danger) 70%, transparent);
 }
 
 /* 内側キャンバス: 角丸・padding・背景色なし (ef-shell の背景 #161618 をそのまま使用) */
@@ -372,19 +460,19 @@ body {
 
 /* 太陽軌道下の家・鉄塔ステータス連動アニメーション */
 .house-solar {
-  stroke: #564f39;
+  stroke: color-mix(in srgb, var(--color-solar-stroke) 42%, var(--bg-card));
   opacity: 0.6;
   transition: stroke 0.3s ease, opacity 0.3s ease;
 }
 
 .house-solar.is-active {
-  stroke: #fbdd84;
+  stroke: var(--color-solar);
   opacity: 1;
   animation: house-solar-pulse 2.6s ease-in-out infinite;
 }
 
 .house-solar-glow path {
-  stroke: rgba(251, 221, 132, 0.78);
+  stroke: color-mix(in srgb, var(--color-solar) 78%, transparent);
   opacity: 0;
   transition: opacity 0.3s ease;
 }
@@ -396,72 +484,72 @@ body {
 @keyframes house-solar-pulse {
   0%,
   100% {
-    stroke: #fbdd84;
+    stroke: var(--color-solar);
     opacity: 1;
   }
 
   50% {
-    stroke: #c7ab5c;
+    stroke: var(--color-solar-stroke);
     opacity: 0.65;
   }
 }
 
 .house-use {
-  fill: #2d593e;
+  fill: var(--color-use-bg);
   opacity: 0.85;
   transition: fill 0.3s ease, opacity 0.3s ease;
 }
 
 .house-use.is-active {
-  fill: #57f293;
+  fill: var(--color-use);
   opacity: 1;
   animation: house-use-flicker 3.8s ease-in-out infinite;
 }
 
 @keyframes house-use-flicker {
   0% {
-    fill: #53de89;
+    fill: var(--color-use);
     opacity: 0.95;
   }
 
   18% {
-    fill: #5ef498;
+    fill: var(--color-use);
     opacity: 1;
   }
 
   35% {
-    fill: #4ac97c;
+    fill: var(--color-use-stroke);
     opacity: 0.9;
   }
 
   52% {
-    fill: #59eb91;
+    fill: var(--color-use);
     opacity: 0.98;
   }
 
   70% {
-    fill: #4ed383;
+    fill: var(--color-use-stroke);
     opacity: 0.92;
   }
 
   85% {
-    fill: #5df297;
+    fill: var(--color-use);
     opacity: 1;
   }
 
   100% {
-    fill: #53de89;
+    fill: var(--color-use);
     opacity: 0.95;
   }
 }
 
 .house-battery {
-  fill: var(--house-batt-fill, #6c667d);
+  fill: var(--house-batt-fill, var(--color-battery-idle));
   transition: fill 0.4s ease;
 }
 
 .house-battery-glow {
-  stroke: rgba(191, 182, 224, 0.82);
+  stroke: color-mix(in srgb, var(--color-battery-stroke) 82%, transparent);
   opacity: 0;
   transition: opacity 0.3s ease;
 }
@@ -488,12 +576,12 @@ body {
 }
 
 .sun-grid-flow.is-buy {
-  stroke: #e99bc6;
+  stroke: var(--color-buy-stroke);
   animation: wire-dot-buy 1.2s linear infinite;
 }
 
 .sun-grid-flow.is-sell {
-  stroke: #7ec2f4;
+  stroke: var(--color-sell-stroke);
   animation: wire-dot-sell 1.2s linear infinite;
 }
 
@@ -518,18 +606,18 @@ body {
 }
 
 .sun-time-label {
-  fill: #9a9ea6;
+  fill: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 13px;
   text-anchor: middle;
   paint-order: stroke;
-  stroke: #0f1012;
+  stroke: var(--bg-shell);
   stroke-width: 4px;
   stroke-linejoin: round;
 }
 
 .sun-badge-text {
-  fill: #f0f0f0;
+  fill: var(--text-strong);
   font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 500;
@@ -549,7 +637,7 @@ body {
   font-family: var(--font-mono);
   font-size: 13px;
   letter-spacing: 0.16em;
-  color: #9c9ea6;
+  color: var(--text-muted);
 }
 
 /* 1段目: SOLAR / USE, 2段目: BATTERY, 境界線(HOME / GRID), 3段目: BUY / SELL */
@@ -598,7 +686,7 @@ body {
 .ef-divider-stub {
   width: 12px;
   height: 0;
-  border-top: 1px dashed #444754;
+  border-top: 1px dashed var(--border-default);
   flex-shrink: 0;
 }
 
@@ -608,14 +696,14 @@ body {
   font-weight: 500;
   line-height: 1;
   letter-spacing: 0.14em;
-  color: #8f929f;
+  color: var(--text-muted);
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .ef-divider-seg {
   height: 0;
-  border-top: 1px dashed #444754;
+  border-top: 1px dashed var(--border-default);
   flex: 1;
   min-width: 0;
 }
@@ -655,7 +743,7 @@ body {
 
 .flow-line-base {
   fill: none;
-  stroke: #343640;
+  stroke: var(--border-subtle);
   stroke-width: 2.4px;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -672,19 +760,19 @@ body {
 
 /* 送電元 = SOLAR (黄色) */
 .flow-line.active-solar {
-  stroke: #d7bd72;
+  stroke: var(--color-solar-stroke);
   animation: dash-flow 1.2s linear infinite;
 }
 
 /* 送電元 = BUY (ピンク) */
 .flow-line.active-buy {
-  stroke: #de92bc;
+  stroke: var(--color-buy-stroke);
   animation: dash-flow 1.2s linear infinite;
 }
 
 /* 送電元 = BATTERY (紫) */
 .flow-line.active-battery {
-  stroke: #bfb6e0;
+  stroke: var(--color-battery-stroke);
   animation: dash-flow 1.2s linear infinite;
 }
 
@@ -754,15 +842,15 @@ body {
 }
 
 .ef-buy-badge {
-  color: #e4c4d5;
-  background-color: rgba(32, 26, 30, 0.72);
-  border: 1px solid rgba(222, 146, 188, 0.5);
+  color: var(--color-buy);
+  background-color: color-mix(in srgb, var(--color-buy-bg) 72%, var(--bg-card));
+  border: 1px solid color-mix(in srgb, var(--color-buy-stroke) 50%, transparent);
 }
 
 .ef-batt-badge {
-  color: #dcd5f2;
-  background-color: rgba(32, 30, 38, 0.72);
-  border: 1px solid rgba(191, 182, 224, 0.55);
+  color: var(--color-battery);
+  background-color: color-mix(in srgb, var(--color-battery-bg) 72%, var(--bg-card));
+  border: 1px solid color-mix(in srgb, var(--color-battery-stroke) 55%, transparent);
 }
 
 /* 2段目の数値(40px)と単位 kW (21px) */
@@ -770,7 +858,7 @@ body {
   font-family: var(--font-sans);
   font-size: 40px;
   font-weight: 500;
-  color: #e4e4e4;
+  color: var(--text-primary);
   line-height: 1.06;
   letter-spacing: -0.015em;
   margin: 1px 0;
@@ -781,7 +869,7 @@ body {
   font-weight: 400;
   margin-left: 5px;
   letter-spacing: 0;
-  color: #dcdcdc;
+  color: var(--text-secondary);
 }
 
 .ef-unit-sm {
@@ -789,7 +877,7 @@ body {
   font-weight: 400;
   margin-left: 4px;
   letter-spacing: 0;
-  color: #d4d4d8;
+  color: var(--text-secondary);
 }
 
 /* 3段目 (0.5 kWh/d + 月平均比較) を4段目 (VALUE/SELF/COST/REV) より1段階大きく表示 */
@@ -839,81 +927,81 @@ body {
 }
 
 .ef-avg-delta.is-pos {
-  color: #7ea88e;
+  color: var(--color-use-sub);
 }
 
 .ef-avg-delta.is-neg {
-  color: #b58386;
+  color: var(--color-buy-sub);
 }
 
 .ef-avg-delta.is-flat {
-  color: #8f94a0;
+  color: var(--text-muted);
 }
 
 /* SOLAR カード配色 (#443f30 / #d7bd72 / #fbdd84) */
 .ef-card-solar {
-  background-color: #443f30;
-  border: 1.5px solid #d7bd72;
+  background-color: var(--color-solar-bg);
+  border: 1.5px solid var(--color-solar-stroke);
 }
 
 .ef-card-solar .ef-card-title {
-  color: #fbdd84;
+  color: var(--color-solar);
 }
 
 .ef-card-solar .ef-card-sub,
 .ef-card-solar .ef-card-highlight {
-  color: #c2b99f;
+  color: var(--color-solar-sub);
 }
 
 /* USE カード配色 (#2b4133 / #4bc77c / #57f293) */
 .ef-card-use {
-  background-color: #2b4133;
-  border: 1.5px solid #4bc77c;
+  background-color: var(--color-use-bg);
+  border: 1.5px solid var(--color-use-stroke);
 }
 
 .ef-card-use .ef-card-title {
-  color: #57f293;
+  color: var(--color-use);
 }
 
 .ef-card-use .ef-card-sub,
 .ef-card-use .ef-card-highlight {
-  color: #a3c2ae;
+  color: var(--color-use-sub);
 }
 
 /* BUY カード配色 (#42353c / #de92bc / #ffaee0) */
 .ef-card-buy {
-  background-color: #42353c;
-  border: 1.5px solid #de92bc;
+  background-color: var(--color-buy-bg);
+  border: 1.5px solid var(--color-buy-stroke);
 }
 
 .ef-card-buy .ef-card-title {
-  color: #ffaee0;
+  color: var(--color-buy);
 }
 
 .ef-card-buy .ef-card-sub,
 .ef-card-buy .ef-card-highlight {
-  color: #bda8b3;
+  color: var(--color-buy-sub);
 }
 
 /* SELL カード配色 (#2f3941 / #74aede / #88cdff) */
 .ef-card-sell {
-  background-color: #2f3941;
-  border: 1.5px solid #74aede;
+  background-color: var(--color-sell-bg);
+  border: 1.5px solid var(--color-sell-stroke);
 }
 
 .ef-card-sell .ef-card-title {
-  color: #88cdff;
+  color: var(--color-sell);
 }
 
 .ef-card-sell .ef-card-sub,
 .ef-card-sell .ef-card-highlight {
-  color: #a8b9c8;
+  color: var(--color-sell-sub);
 }
 
 /* BATTERY カード配色 (#3f3d45 / #bfb6e0 / #d5cbf9) */
 .ef-card-battery {
-  background-color: #3f3d45;
-  border: 1.5px solid #bfb6e0;
+  background-color: var(--color-battery-bg);
+  border: 1.5px solid var(--color-battery-stroke);
   border-radius: 28px;
   padding: 15px 26px 14px;
   display: flex;
@@ -935,7 +1023,7 @@ body {
   font-family: var(--font-mono);
   font-size: 15px;
   font-weight: 500;
-  color: #d5cbf9;
+  color: var(--color-battery);
   letter-spacing: 0.04em;
 }
 
@@ -955,7 +1043,7 @@ body {
   font-family: var(--font-sans);
   font-size: 40px;
   font-weight: 500;
-  color: #e4e4e4;
+  color: var(--text-primary);
   line-height: 1.06;
   letter-spacing: -0.015em;
   margin: 1px 0;
@@ -965,7 +1053,7 @@ body {
   font-family: var(--font-mono);
   font-size: 15px;
   font-weight: 500;
-  color: #bdb6ce;
+  color: var(--color-battery-sub);
   letter-spacing: 0.03em;
   white-space: nowrap;
 }
@@ -974,8 +1062,8 @@ body {
   position: relative;
   width: 100%;
   height: 30px;
-  background-color: #2a2830;
-  border: 1px solid rgba(191, 182, 224, 0.32);
+  background-color: var(--color-battery-track);
+  border: 1px solid color-mix(in srgb, var(--color-battery-stroke) 32%, transparent);
   border-radius: 999px;
   overflow: hidden;
   display: flex;
@@ -991,7 +1079,7 @@ body {
   bottom: 0;
   height: 100%;
   z-index: 0;
-  background: linear-gradient(90deg, #7e72a8 0%, #9b8ec7 100%);
+  background: linear-gradient(90deg, var(--color-battery-fill-1) 0%, var(--color-battery-fill-2) 100%);
   border-radius: 0;
   transition: width 0.4s ease;
 }
@@ -1006,9 +1094,9 @@ body {
   font-family: var(--font-mono);
   font-size: 14px;
   font-weight: 600;
-  color: #f4f2fc;
+  color: var(--text-strong);
   letter-spacing: 0.04em;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.78);
+  text-shadow: var(--shadow-contrast-text);
 }
 
 .ef-batt-bottom {
@@ -1018,7 +1106,7 @@ body {
   font-family: var(--font-mono);
   font-size: 15px;
   font-weight: 500;
-  color: #bdb6ce;
+  color: var(--color-battery-sub);
   letter-spacing: 0.03em;
 }
 
@@ -1063,8 +1151,8 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.14em;
-  color: #fbdd84;
-  background-color: rgba(15, 16, 18, 0.78);
+  color: var(--color-solar);
+  background-color: color-mix(in srgb, var(--bg-shell) 78%, transparent);
   padding: 2px 6px;
   border-radius: 999px;
   white-space: nowrap;
@@ -1078,13 +1166,13 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   max-width: 100%;
   margin: 0 auto;
   gap: 6px;
-  background-color: #1c1e23;
-  border: 1px solid #3c3f4a;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-default);
   border-radius: 12px;
   padding: 9px 24px;
   font-family: var(--font-mono);
   font-size: 11px;
-  color: #c2c5d0;
+  color: var(--text-secondary);
 }
 
 .pv-3d-legend-list {
@@ -1103,11 +1191,11 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   gap: 4px 8px;
   width: 100%;
   padding-top: 6px;
-  border-top: 1px solid rgba(60, 63, 74, 0.65);
+  border-top: 1px solid color-mix(in srgb, var(--border-default) 65%, transparent);
 }
 
 .pv-3d-meta-sep {
-  color: #8f94a2;
+  color: var(--text-muted);
   font-weight: 500;
 }
 
@@ -1126,23 +1214,23 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 }
 
 .pv-3d-leg-line.is-today {
-  background-color: #fbdd84;
+  background-color: var(--color-solar);
 }
 
 .pv-3d-leg-line.is-summer {
-  background-color: #e5343d;
+  background-color: var(--color-orbit-summer);
 }
 
 .pv-3d-leg-line.is-equinox {
-  background-color: #a63cc8;
+  background-color: var(--color-orbit-equinox);
 }
 
 .pv-3d-leg-line.is-winter {
-  background-color: #265de0;
+  background-color: var(--color-orbit-winter);
 }
 
 .pv-3d-sun-readout {
-  color: #8f94a2;
+  color: var(--text-muted);
   font-weight: 500;
 }
 
@@ -1158,13 +1246,13 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 }
 
 .pv-roof-pitch-label {
-  color: #8f94a2;
+  color: var(--text-muted);
   font-weight: 500;
 }
 
 .pv-roof-pitch-val,
 .pv-3d-sun-deg {
-  color: #d6d9e4;
+  color: var(--text-secondary);
   font-weight: 500;
 }
 
@@ -1246,13 +1334,13 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 600;
-  color: #f0f2f8;
+  color: var(--text-strong);
   letter-spacing: 0.04em;
 }
 
 .pv-guide-lead {
   font-size: 13px;
-  color: #c6cad8;
+  color: var(--text-secondary);
   line-height: 1.52;
 }
 
@@ -1266,23 +1354,23 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 600;
-  color: #c8ccd8;
-  background-color: #1c1e24;
-  border: 1px solid #373a46;
+  color: var(--text-secondary);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   padding: 2px 8px;
 }
 
 .pv-guide-pill.is-yellow {
-  color: #fbdd84;
-  border-color: rgba(251, 221, 132, 0.38);
-  background-color: rgba(251, 221, 132, 0.1);
+  color: var(--color-solar);
+  border-color: color-mix(in srgb, var(--color-solar) 38%, transparent);
+  background-color: color-mix(in srgb, var(--color-solar) 10%, transparent);
 }
 
 .pv-guide-pill.is-cyan {
-  color: #38bdf8;
-  border-color: rgba(56, 189, 248, 0.35);
-  background-color: rgba(56, 189, 248, 0.09);
+  color: var(--status-info);
+  border-color: color-mix(in srgb, var(--status-info) 35%, transparent);
+  background-color: color-mix(in srgb, var(--status-info) 12%, transparent);
 }
 
 .pv-guide-kv-list {
@@ -1298,7 +1386,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   flex-direction: column;
   gap: 5px;
   font-size: 13px;
-  color: #b4b8c6;
+  color: var(--text-secondary);
   line-height: 1.5;
 }
 
@@ -1329,9 +1417,9 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
-  color: #e2e5ef;
-  background-color: #1c1e24;
-  border: 1px solid #373a46;
+  color: var(--text-primary);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   padding: 2px 8px;
   text-align: center;
@@ -1339,14 +1427,14 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 }
 
 .pv-guide-key.is-yellow {
-  color: #fbdd84;
-  border-color: rgba(251, 221, 132, 0.36);
-  background-color: rgba(251, 221, 132, 0.08);
+  color: var(--color-solar);
+  border-color: color-mix(in srgb, var(--color-solar) 35%, transparent);
+  background-color: color-mix(in srgb, var(--color-solar) 10%, transparent);
 }
 
 .pv-guide-val {
   font-size: 13px;
-  color: #b4b8c6;
+  color: var(--text-secondary);
   line-height: 1.5;
 }
 
@@ -1371,22 +1459,22 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 600;
-  color: #e4e7f0;
-  background-color: #1c1e24;
-  border: 1px solid #373a46;
+  color: var(--text-primary);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   padding: 3px 8px;
   white-space: nowrap;
 }
 
 .pv-guide-legend-tag.is-yellow {
-  color: #fbdd84;
-  border-color: rgba(251, 221, 132, 0.34);
+  color: var(--color-solar);
+  border-color: color-mix(in srgb, var(--color-solar) 35%, transparent);
 }
 
 .pv-guide-legend-tag.is-cyan {
-  color: #38bdf8;
-  border-color: rgba(56, 189, 248, 0.34);
+  color: var(--status-info);
+  border-color: color-mix(in srgb, var(--status-info) 35%, transparent);
 }
 
 .pv-guide-calc-head {
@@ -1404,8 +1492,8 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 }
 
 .pv-guide-subbox {
-  background-color: #1c1e24;
-  border: 1px solid #373a46;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 10px;
   padding: 10px 12px;
   display: flex;
@@ -1414,11 +1502,11 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 }
 
 .pv-guide-subbox.is-yellow {
-  border-color: rgba(251, 221, 132, 0.32);
+  border-color: color-mix(in srgb, var(--color-solar) 35%, transparent);
 }
 
 .pv-guide-subbox.is-cyan {
-  border-color: rgba(56, 189, 248, 0.32);
+  border-color: color-mix(in srgb, var(--status-info) 35%, transparent);
 }
 
 .pv-guide-subbox-head {
@@ -1428,23 +1516,23 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   font-family: var(--font-mono);
   font-size: 11.5px;
   font-weight: 600;
-  color: #e4e7f0;
+  color: var(--text-primary);
 }
 
 .pv-guide-subbox-title {
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
-  color: #e4e7f0;
+  color: var(--text-primary);
 }
 
 .pv-guide-formula {
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
-  color: #fbdd84;
-  background-color: #16181d;
-  border: 1px solid #2e313b;
+  color: var(--color-solar);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   padding: 3px 8px;
   width: fit-content;
@@ -1452,7 +1540,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 
 .pv-guide-subbox-text {
   font-size: 12.5px;
-  color: #b4b8c6;
+  color: var(--text-secondary);
   line-height: 1.48;
 }
 
@@ -1505,7 +1593,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 .pv-health-sub-note {
   font-family: var(--font-mono);
   font-size: 9.5px;
-  color: #8f94a2;
+  color: var(--text-muted);
   line-height: 1.35;
 }
 
@@ -1516,16 +1604,16 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.06em;
-  color: #e4e7f0;
+  color: var(--text-primary);
 }
 
 .pv-health-valid-pill {
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 600;
-  color: #b8bcc9;
-  background-color: #1c1e24;
-  border: 1px solid #373a46;
+  color: var(--text-secondary);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 999px;
   padding: 2px 8px;
   white-space: nowrap;
@@ -1533,9 +1621,9 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 }
 
 .pv-health-valid-pill.is-healthy {
-  color: #4ade80;
-  background-color: rgba(74, 222, 128, 0.1);
-  border-color: rgba(74, 222, 128, 0.28);
+  color: var(--status-ok);
+  background-color: color-mix(in srgb, var(--status-ok) 12%, transparent);
+  border-color: color-mix(in srgb, var(--status-ok) 28%, transparent);
 }
 
 .pv-health-cert-line {
@@ -1545,11 +1633,11 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   gap: 5px;
   font-family: var(--font-mono);
   font-size: 10px;
-  color: #9397a5;
+  color: var(--text-muted);
 }
 
 .pv-health-dot-sep {
-  color: #5c6070;
+  color: var(--border-strong);
 }
 
 .pv-health-badge,
@@ -1568,9 +1656,9 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 .pv-health-badge {
   font-size: 10px;
   padding: 3px 9px;
-  border: 1px solid #3f4350;
-  background-color: #1c1e24;
-  color: #d6d9e4;
+  border: 1px solid var(--border-default);
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
 }
 
 .pv-health-mini-pill {
@@ -1588,30 +1676,30 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 
 .pv-health-badge.is-healthy,
 .pv-health-mini-pill.is-healthy {
-  color: #4ade80;
-  border-color: rgba(74, 222, 128, 0.35);
-  background-color: rgba(74, 222, 128, 0.12);
+  color: var(--status-ok);
+  border-color: color-mix(in srgb, var(--status-ok) 35%, transparent);
+  background-color: color-mix(in srgb, var(--status-ok) 12%, transparent);
 }
 
 .pv-health-badge.is-watch,
 .pv-health-mini-pill.is-watch {
-  color: #fbbf24;
-  border-color: rgba(251, 191, 36, 0.38);
-  background-color: rgba(251, 191, 36, 0.12);
+  color: var(--status-warn);
+  border-color: color-mix(in srgb, var(--status-warn) 38%, transparent);
+  background-color: color-mix(in srgb, var(--status-warn) 12%, transparent);
 }
 
 .pv-health-badge.is-check,
 .pv-health-mini-pill.is-check {
-  color: #f87171;
-  border-color: rgba(248, 113, 113, 0.4);
-  background-color: rgba(248, 113, 113, 0.14);
+  color: var(--status-danger);
+  border-color: color-mix(in srgb, var(--status-danger) 40%, transparent);
+  background-color: color-mix(in srgb, var(--status-danger) 14%, transparent);
 }
 
 .pv-health-badge.is-collecting,
 .pv-health-mini-pill.is-collecting {
-  color: #73c7ff;
-  border-color: rgba(115, 199, 255, 0.35);
-  background-color: rgba(115, 199, 255, 0.12);
+  color: var(--status-info);
+  border-color: color-mix(in srgb, var(--status-info) 35%, transparent);
+  background-color: color-mix(in srgb, var(--status-info) 12%, transparent);
 }
 
 .pv-health-hero-grid {
@@ -1646,22 +1734,22 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 .pv-health-year-num {
   font-size: 20px;
   font-weight: 700;
-  color: #f2f4f8;
+  color: var(--text-strong);
   line-height: 1;
 }
 
 .pv-health-year-denom {
   font-size: 12px;
-  color: #8f94a2;
+  color: var(--text-muted);
 }
 
 .pv-health-floor-pill {
   margin-left: auto;
   font-size: 10px;
   font-weight: 600;
-  color: #4ade80;
-  background-color: rgba(74, 222, 128, 0.1);
-  border: 1px solid rgba(74, 222, 128, 0.28);
+  color: var(--status-ok);
+  background-color: color-mix(in srgb, var(--status-ok) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--status-ok) 28%, transparent);
   border-radius: 999px;
   padding: 2px 8px;
 }
@@ -1670,20 +1758,20 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   position: relative;
   height: 8px;
   border-radius: 999px;
-  background-color: #191b20;
-  border: 1px solid #353844;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
   overflow: hidden;
 }
 
 .pv-health-term-fill {
   height: 100%;
   border-radius: 0;
-  background: linear-gradient(90deg, #c7ab5c 0%, #fbdd84 100%);
+  background: linear-gradient(90deg, var(--color-solar-stroke) 0%, var(--color-solar) 100%);
   transition: width 0.4s ease;
 }
 
 .pv-health-term-fill.is-green {
-  background: linear-gradient(90deg, #3c9e64 0%, #57f293 100%);
+  background: linear-gradient(90deg, var(--status-ok-stroke) 0%, var(--color-use) 100%);
 }
 
 .pv-health-term-fill.is-full {
@@ -1695,12 +1783,12 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   inset: 0;
   background: linear-gradient(
     90deg,
-    #f87171 0%,
-    #f87171 40%,
-    #fbbf24 40%,
-    #fbbf24 60%,
-    #4ade80 60%,
-    #4ade80 100%
+    var(--status-danger) 0%,
+    var(--status-danger) 40%,
+    var(--status-warn) 40%,
+    var(--status-warn) 60%,
+    var(--status-ok) 60%,
+    var(--status-ok) 100%
   );
 }
 
@@ -1711,7 +1799,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   width: 1px;
   z-index: 2;
   pointer-events: none;
-  background-color: rgba(255, 255, 255, 0.35);
+  background-color: color-mix(in srgb, var(--text-strong) 35%, transparent);
 }
 
 .pv-health-term-tick.is-70 {
@@ -1728,7 +1816,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   margin-top: -1px;
   font-family: var(--font-mono);
   font-size: 8.5px;
-  color: #8f94a2;
+  color: var(--text-muted);
 }
 
 .pv-health-term-tick-lbl {
@@ -1774,19 +1862,19 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 }
 
 .pv-health-bar-guide .is-check {
-  color: #f87171;
+  color: var(--status-danger);
 }
 
 .pv-health-bar-guide .is-warn {
-  color: #fbbf24;
+  color: var(--status-warn);
 }
 
 .pv-health-bar-guide .is-ok {
-  color: #4ade80;
+  color: var(--status-ok);
 }
 
 .pv-health-bar-sep {
-  color: #5c6070;
+  color: var(--border-strong);
 }
 
 .pv-unit-tight {
@@ -1815,9 +1903,9 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   padding: 0;
   margin-left: 4px;
   border-radius: 50%;
-  border: 1px solid #4e5363;
-  background-color: #1c1e25;
-  color: #9ba0af;
+  border: 1px solid var(--border-default);
+  background-color: var(--bg-surface);
+  color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 700;
@@ -1830,9 +1918,9 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 
 .pv-health-help-btn:hover,
 .pv-health-help-btn.is-active {
-  color: #fbdd84;
-  border-color: rgba(251, 221, 132, 0.55);
-  background-color: rgba(251, 221, 132, 0.12);
+  color: var(--color-solar);
+  border-color: color-mix(in srgb, var(--color-solar) 55%, transparent);
+  background-color: color-mix(in srgb, var(--color-solar) 12%, transparent);
 }
 
 .pv-spec-table .pv-health-help-btn {
@@ -1854,9 +1942,9 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   font-family: var(--font-mono);
   font-size: 0.88em;
   font-weight: 600;
-  color: #eceff7;
-  background-color: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--text-strong);
+  background-color: color-mix(in srgb, var(--text-strong) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text-strong) 16%, transparent);
   border-radius: 5px;
   padding: 0 5px;
   margin: 0 2px;
@@ -1870,23 +1958,23 @@ button.pv-inline-code {
 }
 
 button.pv-inline-code:hover {
-  color: #fbdd84;
-  border-color: rgba(251, 221, 132, 0.45);
-  background-color: rgba(251, 221, 132, 0.12);
+  color: var(--color-solar);
+  border-color: color-mix(in srgb, var(--color-solar) 45%, transparent);
+  background-color: color-mix(in srgb, var(--color-solar) 12%, transparent);
 }
 
 .pv-guide-tone.is-green {
-  color: #4ade80;
+  color: var(--status-ok);
   font-weight: 600;
 }
 
 .pv-guide-tone.is-yellow {
-  color: #fbbf24;
+  color: var(--status-warn);
   font-weight: 600;
 }
 
 .pv-guide-tone.is-red {
-  color: #f87171;
+  color: var(--status-danger);
   font-weight: 600;
 }
 
@@ -1898,18 +1986,18 @@ button.pv-inline-code:hover {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background-color: rgba(10, 11, 15, 0.62);
+  background-color: var(--backdrop-modal);
   backdrop-filter: blur(3px);
 }
 
 .pv-help-modal {
   width: 100%;
   max-width: 460px;
-  background-color: #202229;
-  border: 1px solid #404454;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-default);
   border-radius: 14px;
   padding: 14px 16px;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56);
+  box-shadow: var(--shadow-popup);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1926,9 +2014,9 @@ button.pv-inline-code:hover {
   width: 24px;
   height: 24px;
   border-radius: 6px;
-  border: 1px solid #393d4a;
-  background-color: #181a20;
-  color: #a6aab8;
+  border: 1px solid var(--border-default);
+  background-color: var(--bg-card);
+  color: var(--text-muted);
   font-size: 15px;
   line-height: 1;
   cursor: pointer;
@@ -1939,15 +2027,15 @@ button.pv-inline-code:hover {
 }
 
 .pv-help-close-btn:hover {
-  color: #f2f4f8;
-  border-color: #5c6175;
+  color: var(--text-strong);
+  border-color: var(--border-strong);
 }
 
 .pv-help-modal-body {
   margin: 0;
   font-size: 13px;
   line-height: 1.65;
-  color: #f2f4f8;
+  color: var(--text-strong);
   white-space: pre-line;
 }
 
@@ -1956,16 +2044,16 @@ button.pv-inline-code:hover {
   flex-wrap: wrap;
   gap: 5px;
   padding-top: 8px;
-  border-top: 1px solid #30333f;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .pv-help-tab {
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 600;
-  color: #969ba9;
-  background-color: #181a20;
-  border: 1px solid #313440;
+  color: var(--text-muted);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   padding: 2px 7px;
   cursor: pointer;
@@ -1973,14 +2061,14 @@ button.pv-inline-code:hover {
 }
 
 .pv-help-tab:hover {
-  color: #e4e7f0;
-  border-color: #4d5265;
+  color: var(--text-primary);
+  border-color: var(--border-default);
 }
 
 .pv-help-tab.is-active {
-  color: #fbdd84;
-  border-color: rgba(251, 221, 132, 0.42);
-  background-color: rgba(251, 221, 132, 0.1);
+  color: var(--color-solar);
+  border-color: color-mix(in srgb, var(--color-solar) 42%, transparent);
+  background-color: color-mix(in srgb, var(--color-solar) 10%, transparent);
 }
 
 .pv-health-basis-eq {
@@ -1993,18 +2081,18 @@ button.pv-inline-code:hover {
 }
 
 .pv-health-basis-op {
-  color: #727788;
+  color: var(--text-muted);
 }
 
 .pv-health-basis-note {
-  color: #8f94a2;
+  color: var(--text-muted);
   font-size: 10px;
 }
 
 .pv-health-term-sub {
   font-family: var(--font-mono);
   font-size: 10px;
-  color: #8f94a2;
+  color: var(--text-muted);
   line-height: 1.35;
 }
 
@@ -2015,8 +2103,8 @@ button.pv-inline-code:hover {
 }
 
 .pv-health-kpi-cell {
-  background-color: #1c1e24;
-  border: 1px solid #373a46;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 10px;
   padding: 8px 10px;
   display: flex;
@@ -2030,7 +2118,7 @@ button.pv-inline-code:hover {
   font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.06em;
-  color: #8f94a2;
+  color: var(--text-muted);
   white-space: nowrap;
 }
 
@@ -2038,7 +2126,7 @@ button.pv-inline-code:hover {
   font-family: var(--font-mono);
   font-size: 16px;
   font-weight: 700;
-  color: #f2f4f8;
+  color: var(--text-strong);
   line-height: 1.1;
 }
 
@@ -2046,34 +2134,34 @@ button.pv-inline-code:hover {
 .pv-health-kpi-val.is-healthy,
 .pv-health-pr-cell.is-healthy,
 .pv-health-pair-ratio.is-healthy {
-  color: #4ade80;
+  color: var(--status-ok);
 }
 
 .pv-health-year-num.is-watch,
 .pv-health-kpi-val.is-watch,
 .pv-health-pr-cell.is-watch,
 .pv-health-pair-ratio.is-watch {
-  color: #fbbf24;
+  color: var(--status-warn);
 }
 
 .pv-health-year-num.is-check,
 .pv-health-kpi-val.is-check,
 .pv-health-pr-cell.is-check,
 .pv-health-pair-ratio.is-check {
-  color: #f87171;
+  color: var(--status-danger);
 }
 
 .pv-health-year-num.is-collecting,
 .pv-health-kpi-val.is-collecting,
 .pv-health-pr-cell.is-collecting,
 .pv-health-pair-ratio.is-collecting {
-  color: #73c7ff;
+  color: var(--status-info);
 }
 
 .pv-health-kpi-sub {
   font-family: var(--font-mono);
   font-size: 9px;
-  color: #7d8290;
+  color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2109,7 +2197,7 @@ button.pv-inline-code:hover {
 
 .pv-health-dir-col {
   font-size: 10.5px;
-  color: #9da1ae;
+  color: var(--text-muted);
 }
 
 .pv-health-yield-unit {
@@ -2140,13 +2228,13 @@ button.pv-inline-code:hover {
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.06em;
-  color: #e4e7f0;
+  color: var(--text-primary);
 }
 
 .pv-health-pair-sub {
   font-family: var(--font-mono);
   font-size: 9.5px;
-  color: #8f94a2;
+  color: var(--text-muted);
   margin-top: 1px;
 }
 
@@ -2165,7 +2253,7 @@ button.pv-inline-code:hover {
 
 .pv-health-pair-delta {
   font-size: 10px;
-  color: #9397a5;
+  color: var(--text-muted);
 }
 
 .pv-health-gauge-wrap {
@@ -2178,8 +2266,8 @@ button.pv-inline-code:hover {
   position: relative;
   height: 8px;
   border-radius: 999px;
-  background-color: #191b20;
-  border: 1px solid #353844;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
 }
 
 .pv-health-gauge-safe {
@@ -2188,7 +2276,7 @@ button.pv-inline-code:hover {
   bottom: 0;
   left: 25%;
   width: 50%;
-  background-color: rgba(74, 222, 128, 0.2);
+  background-color: color-mix(in srgb, var(--status-ok) 20%, transparent);
 }
 
 .pv-health-gauge-center {
@@ -2197,7 +2285,7 @@ button.pv-inline-code:hover {
   bottom: -2px;
   left: 50%;
   width: 1px;
-  background-color: #7c8294;
+  background-color: var(--text-muted);
 }
 
 .pv-health-gauge-pin {
@@ -2207,21 +2295,21 @@ button.pv-inline-code:hover {
   height: 14px;
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  border: 2px solid #18191d;
-  background-color: #73c7ff;
+  border: 2px solid var(--bg-card);
+  background-color: var(--status-info);
   z-index: 2;
 }
 
 .pv-health-gauge-pin.is-healthy {
-  background-color: #4ade80;
+  background-color: var(--status-ok);
 }
 
 .pv-health-gauge-pin.is-watch {
-  background-color: #fbbf24;
+  background-color: var(--status-warn);
 }
 
 .pv-health-gauge-pin.is-check {
-  background-color: #f87171;
+  background-color: var(--status-danger);
 }
 
 .pv-health-gauge-labels {
@@ -2229,7 +2317,7 @@ button.pv-inline-code:hover {
   height: 12px;
   font-family: var(--font-mono);
   font-size: 8.5px;
-  color: #7d8290;
+  color: var(--text-muted);
 }
 
 .pv-health-gauge-lbl {
@@ -2280,13 +2368,13 @@ button.pv-inline-code:hover {
 
 .pv-health-pair-key {
   font-size: 9.5px;
-  color: #8f94a2;
+  color: var(--text-muted);
 }
 
 .pv-health-pair-num {
   font-size: 10.5px;
   font-weight: 600;
-  color: #e4e7f0;
+  color: var(--text-primary);
 }
 
 .pv-health-chart-box {
@@ -2309,7 +2397,7 @@ button.pv-inline-code:hover {
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.06em;
-  color: #d6d9e4;
+  color: var(--text-secondary);
 }
 
 .pv-health-chart-legend {
@@ -2318,7 +2406,7 @@ button.pv-inline-code:hover {
   gap: 12px;
   font-family: var(--font-mono);
   font-size: 9.5px;
-  color: #9397a5;
+  color: var(--text-muted);
 }
 
 .pv-health-leg-item {
@@ -2332,7 +2420,7 @@ button.pv-inline-code:hover {
   width: 12px;
   height: 2px;
   border-radius: 1px;
-  background-color: #fbdd84;
+  background-color: var(--color-solar);
 }
 
 .pv-health-leg-dot {
@@ -2340,11 +2428,11 @@ button.pv-inline-code:hover {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background-color: #38bdf8;
+  background-color: var(--status-info);
 }
 
 .pv-health-leg-dot.is-pace {
-  background-color: #a78bfa;
+  background-color: var(--status-poa);
 }
 
 .pv-health-chart-inner {
@@ -2372,22 +2460,22 @@ button.pv-inline-code:hover {
 }
 
 .pv-health-tooltip .sim-tooltip-dot.is-floor {
-  background-color: #fbdd84;
+  background-color: var(--color-solar);
 }
 
 .pv-health-tooltip .sim-tooltip-dot.is-meas {
-  background-color: #38bdf8;
+  background-color: var(--status-info);
 }
 
 .pv-health-tooltip .sim-tooltip-dot.is-pace {
-  background-color: #a78bfa;
+  background-color: var(--status-poa);
 }
 
 .pv-health-tooltip .sim-tooltip-val {
   margin-left: auto;
   text-align: right;
   font-variant-numeric: tabular-nums;
-  color: #eef0f6;
+  color: var(--text-strong);
   font-weight: 600;
 }
 
@@ -2397,18 +2485,18 @@ button.pv-inline-code:hover {
   gap: 2px;
   font-size: 10px;
   line-height: 1.35;
-  color: #8f94a2;
+  color: var(--text-muted);
 }
 
 .pv-health-disclaimer {
-  color: #707584;
+  color: var(--text-muted);
   font-size: 9.5px;
 }
 
 .pv-spec-table-card {
   width: 100%;
-  background-color: #26282e;
-  border: 1px solid #454852;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-default);
   border-radius: 14px;
   overflow: hidden;
 }
@@ -2423,11 +2511,11 @@ button.pv-inline-code:hover {
   font-size: 10px;
   font-weight: 500;
   letter-spacing: 0.06em;
-  color: #9397a5;
+  color: var(--text-muted);
   text-align: left;
   padding: 8px 12px;
-  border-bottom: 1px solid #3c3f4a;
-  background-color: #202228;
+  border-bottom: 1px solid var(--border-default);
+  background-color: var(--bg-elevated);
   white-space: nowrap;
 }
 
@@ -2438,8 +2526,8 @@ button.pv-inline-code:hover {
 .pv-spec-table tbody td {
   padding: 8px 12px;
   font-size: 11.5px;
-  color: #eceef4;
-  border-bottom: 1px solid rgba(69, 72, 82, 0.55);
+  color: var(--text-strong);
+  border-bottom: 1px solid color-mix(in srgb, var(--border-default) 55%, transparent);
   vertical-align: middle;
   white-space: nowrap;
 }
@@ -2449,8 +2537,8 @@ button.pv-inline-code:hover {
 }
 
 .pv-spec-table tbody tr.pv-spec-total-row td {
-  background-color: #202228;
-  border-top: 1px solid #3c3f4a;
+  background-color: var(--bg-elevated);
+  border-top: 1px solid var(--border-default);
   padding-top: 8px;
   padding-bottom: 8px;
 }
@@ -2459,7 +2547,7 @@ button.pv-inline-code:hover {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
-  color: #c2c5d0;
+  color: var(--text-secondary);
 }
 
 .pv-spec-table tbody td.is-num {
@@ -2474,14 +2562,14 @@ button.pv-inline-code:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 0.75px solid rgba(251, 221, 132, 0.78);
+  border: 0.75px solid color-mix(in srgb, var(--color-solar) 78%, transparent);
   border-radius: 4px;
   padding: 1px 5px;
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
   line-height: 1.2;
-  color: #fbdd84;
+  color: var(--color-solar);
   letter-spacing: 0.02em;
 }
 
@@ -2505,7 +2593,7 @@ button.pv-inline-code:hover {
 }
 
 .pv-spec-qty-dir {
-  color: #9da1ae;
+  color: var(--text-muted);
   font-size: 10.5px;
 }
 
@@ -2515,13 +2603,13 @@ button.pv-inline-code:hover {
 }
 
 .pv-spec-table tbody td.col-unit {
-  color: #b4b7c2;
+  color: var(--text-secondary);
 }
 
 .pv-spec-kw {
   display: inline;
   font-weight: 600;
-  color: #f4f6fc;
+  color: var(--text-strong);
 }
 
 .pv-spec-sub {
@@ -2547,7 +2635,7 @@ button.pv-inline-code:hover {
 }
 
 .pv-dim-num {
-  fill: #eceef4;
+  fill: var(--text-strong);
   font-family: var(--font-mono);
   font-size: 9.2px;
   font-weight: 600;
@@ -2555,7 +2643,7 @@ button.pv-inline-code:hover {
 }
 
 .pv-dim-role {
-  fill: #9da1ae;
+  fill: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 7px;
   font-weight: 500;
@@ -2564,16 +2652,16 @@ button.pv-inline-code:hover {
 }
 
 .pv-dim-role.is-main {
-  fill: #d7bd72;
+  fill: var(--color-solar-stroke);
 }
 
 .pv-dim-role.is-sub {
   font-size: 6.5px;
-  fill: #a6aab8;
+  fill: var(--text-muted);
 }
 
 .pv-dim-model {
-  fill: #fbdd84;
+  fill: var(--color-solar);
   font-family: var(--font-mono);
   font-size: 8.8px;
   font-weight: 600;
@@ -2581,12 +2669,12 @@ button.pv-inline-code:hover {
 
 .pv-dim-suffix-box {
   fill: none;
-  stroke: rgba(251, 221, 132, 0.78);
+  stroke: color-mix(in srgb, var(--color-solar) 78%, transparent);
   stroke-width: 0.7;
 }
 
 .pv-dim-weight {
-  fill: #b8bcc8;
+  fill: var(--text-secondary);
   font-family: var(--font-mono);
   font-size: 7.8px;
   font-weight: 500;
@@ -2594,7 +2682,7 @@ button.pv-inline-code:hover {
 }
 
 .pv-dim-variant {
-  fill: #c2c5d0;
+  fill: var(--text-secondary);
   font-family: var(--font-mono);
   font-size: 7.8px;
   text-anchor: middle;
@@ -2627,13 +2715,13 @@ button.pv-inline-code:hover {
   padding: 0;
   border: none;
   border-radius: 50%;
-  background-color: #5e616e;
+  background-color: var(--border-strong);
   cursor: pointer;
   transition: background-color 0.2s ease, transform 0.2s ease;
 }
 
 .pv-dot.is-active {
-  background-color: #fbdd84;
+  background-color: var(--color-solar);
   transform: scale(1.25);
 }
 
@@ -2646,7 +2734,7 @@ button.pv-inline-code:hover {
 }
 
 .summary-dots .pv-dot.is-active {
-  background-color: #e2e2e2;
+  background-color: var(--text-primary);
 }
 
 .summary-page-chart {
@@ -2681,7 +2769,7 @@ button.pv-inline-code:hover {
   font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 500;
-  color: #d6d9e4;
+  color: var(--text-secondary);
   letter-spacing: 0.04em;
 }
 
@@ -2749,9 +2837,9 @@ button.pv-inline-code:hover {
 .summary-tooltip-total {
   margin-top: 4px;
   padding-top: 4px;
-  border-top: 1px dashed #454852;
+  border-top: 1px dashed var(--border-default);
   font-weight: 600;
-  color: #f0f2f8;
+  color: var(--text-strong);
 }
 
 /* 3Dモデル下部の PV1〜4 カードグリッド (1, 2, 3, 4 順) */
@@ -2762,8 +2850,8 @@ button.pv-inline-code:hover {
 }
 
 .pv-quad-item {
-  background-color: #26282e;
-  border: 1px solid #454852;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-default);
   border-radius: 14px;
   padding: 10px 14px;
   min-width: 0;
@@ -2777,7 +2865,7 @@ button.pv-inline-code:hover {
 
 .pv-quad-item.is-hovered,
 .pv-quad-item:focus-visible {
-  border-color: #fbdd84;
+  border-color: var(--color-solar);
   transform: translateY(-1px);
 }
 
@@ -2807,9 +2895,9 @@ button.pv-inline-code:hover {
   line-height: 1.2;
   padding: 1.5px 6px;
   border-radius: 999px;
-  background-color: rgba(24, 22, 18, 0.78);
-  border: 1px solid rgba(215, 189, 114, 0.4);
-  color: #f3e4b2;
+  background-color: color-mix(in srgb, var(--bg-card) 82%, var(--color-solar-bg));
+  border: 1px solid color-mix(in srgb, var(--color-solar-stroke) 40%, transparent);
+  color: var(--color-solar-soft);
 }
 
 .pv-swatch {
@@ -2821,35 +2909,35 @@ button.pv-inline-code:hover {
 }
 
 .swatch-pv1 {
-  background-color: #ff7a18;
-  box-shadow: 0 0 6px rgba(255, 122, 24, 0.72);
+  background-color: var(--color-pv1);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--color-pv1) 72%, transparent);
 }
 
 .swatch-pv2 {
-  background-color: #ff3ca6;
-  box-shadow: 0 0 6px rgba(255, 60, 166, 0.72);
+  background-color: var(--color-pv2);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--color-pv2) 72%, transparent);
 }
 
 .swatch-pv3 {
-  background-color: #9eff14;
-  box-shadow: 0 0 6px rgba(158, 255, 20, 0.65);
+  background-color: var(--color-pv3);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--color-pv3) 65%, transparent);
 }
 
 .swatch-pv4 {
-  background-color: #00e5ff;
-  box-shadow: 0 0 6px rgba(0, 229, 255, 0.72);
+  background-color: var(--color-pv4);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--color-pv4) 72%, transparent);
 }
 
 .pv-quad-name {
   font-weight: 600;
-  color: #f0f0f4;
+  color: var(--text-strong);
 }
 
 .pv-quad-count {
   display: block;
   margin-top: 1px;
   font-family: var(--font-mono);
-  color: #b4b7c2;
+  color: var(--text-secondary);
   font-size: 11px;
   line-height: 1.25;
 }
@@ -2858,7 +2946,7 @@ button.pv-inline-code:hover {
   font-family: var(--font-sans);
   font-size: 30px;
   font-weight: 500;
-  color: #e4e4e4;
+  color: var(--text-primary);
   line-height: 1.1;
   margin: 2px 0 1px;
   white-space: nowrap;
@@ -2872,7 +2960,7 @@ button.pv-inline-code:hover {
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 500;
-  color: #c2c5d0;
+  color: var(--text-secondary);
   line-height: 1.25;
   display: flex;
   align-items: baseline;
@@ -2891,8 +2979,8 @@ button.pv-inline-code:hover {
 }
 
 .bms-box {
-  background-color: #26282e;
-  border: 1px solid #454852;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-default);
   border-radius: 16px;
   padding: 12px 16px 14px;
   display: flex;
@@ -2919,7 +3007,7 @@ button.pv-inline-code:hover {
   font-family: var(--font-mono);
   font-size: 14px;
   font-weight: 600;
-  color: #d5cbf9;
+  color: var(--color-battery);
   letter-spacing: 0.05em;
   min-width: 44px;
 }
@@ -2928,18 +3016,18 @@ button.pv-inline-code:hover {
   font-family: var(--font-mono);
   font-size: 18px;
   font-weight: 600;
-  color: #f0f0f5;
+  color: var(--text-strong);
 }
 
 .bms-box-sub {
   font-family: var(--font-mono);
   font-size: 13px;
-  color: #c2c5d0;
+  color: var(--text-secondary);
 }
 
 .bms-box-reason {
   font-size: 12px;
-  color: #aeb2be;
+  color: var(--text-secondary);
   line-height: 1.45;
 }
 
@@ -2949,24 +3037,24 @@ button.pv-inline-code:hover {
   flex-direction: column;
   gap: 3px;
   font-size: 12px;
-  color: #aeb2be;
+  color: var(--text-secondary);
   line-height: 1.45;
 }
 
 .bms-check-list strong {
-  color: #dcd5f2;
+  color: var(--color-battery);
   font-weight: 600;
 }
 
 .bms-eval-badge {
-  color: #e4dff7;
-  background-color: rgba(32, 30, 38, 0.78);
-  border: 1px solid rgba(191, 182, 224, 0.55);
+  color: var(--color-battery);
+  background-color: color-mix(in srgb, var(--color-battery-bg) 78%, var(--bg-card));
+  border: 1px solid color-mix(in srgb, var(--color-battery-stroke) 55%, transparent);
 }
 
 .bms-eval-badge[data-level="warn"] {
-  color: #ffd6eb;
-  border-color: rgba(255, 174, 224, 0.65);
+  color: var(--color-buy);
+  border-color: color-mix(in srgb, var(--color-buy) 65%, transparent);
 }
 
 /* TEMP 要素内の 2行×8列 (16センサー) グリッド */
@@ -2986,8 +3074,8 @@ button.pv-inline-code:hover {
 }
 
 .cell-chip {
-  background-color: #1d1e23;
-  border: 1px solid #3f424c;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-default);
   border-radius: 7px;
   padding: 4px 2px;
   display: flex;
@@ -3002,14 +3090,14 @@ button.pv-inline-code:hover {
 
 .cell-id {
   font-size: 9.5px;
-  color: #9da1ae;
+  color: var(--text-muted);
   line-height: 1.1;
 }
 
 .cell-mv {
   font-size: 10.5px;
   font-weight: 500;
-  color: #eceef4;
+  color: var(--text-strong);
   line-height: 1.15;
 }
 
@@ -3029,8 +3117,8 @@ button.pv-inline-code:hover {
 }
 
 .sim-summary-card {
-  background-color: #26282e;
-  border: 1px solid #454852;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-default);
   border-radius: 14px;
   padding: 10px 14px;
   display: flex;
@@ -3048,13 +3136,13 @@ button.pv-inline-code:hover {
 .sim-summary-title {
   font-family: var(--font-mono);
   font-size: 12px;
-  color: #b8bbc6;
+  color: var(--text-secondary);
 }
 
 .sim-pct-badge {
-  color: #57f293;
-  background-color: rgba(31, 69, 48, 0.55);
-  border: 1px solid rgba(87, 242, 147, 0.45);
+  color: var(--color-use);
+  background-color: color-mix(in srgb, var(--color-use) 18%, var(--bg-card));
+  border: 1px solid color-mix(in srgb, var(--color-use) 45%, transparent);
   font-weight: 600;
 }
 
@@ -3062,20 +3150,20 @@ button.pv-inline-code:hover {
   font-family: var(--font-sans);
   font-size: 22px;
   font-weight: 500;
-  color: #f0f0f5;
+  color: var(--text-strong);
   line-height: 1.15;
 }
 
 .sim-summary-sep {
   margin: 0 5px;
-  color: #8a8e99;
+  color: var(--text-muted);
   font-size: 16px;
 }
 
 .sim-summary-target {
   font-family: var(--font-mono);
   font-size: 14px;
-  color: #c2b99f;
+  color: var(--color-solar-sub);
 }
 
 .sim-annual-pct-pill {
@@ -3089,7 +3177,7 @@ button.pv-inline-code:hover {
   font-family: var(--font-mono);
   font-size: 16px;
   font-weight: 500;
-  color: #b8bbc6;
+  color: var(--text-secondary);
 }
 
 .sim-annual-main {
@@ -3117,8 +3205,8 @@ button.pv-inline-code:hover {
   flex: 1;
   min-width: 110px;
   height: 26px;
-  background-color: #1d1e23;
-  border: 1px solid #3f424c;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-default);
   border-radius: 999px;
   overflow: hidden;
   display: flex;
@@ -3132,7 +3220,7 @@ button.pv-inline-code:hover {
   top: 0;
   bottom: 0;
   height: 100%;
-  background: linear-gradient(90deg, #3c9e64 0%, #57f293 100%);
+  background: linear-gradient(90deg, var(--status-ok-stroke) 0%, var(--color-use) 100%);
   border-radius: 999px;
   transition: width 0.4s ease;
 }
@@ -3143,9 +3231,9 @@ button.pv-inline-code:hover {
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
-  color: #f2f4f8;
+  color: var(--text-strong);
   letter-spacing: 0.03em;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  text-shadow: var(--shadow-contrast-text);
 }
 
 .sim-pv-breakdown {
@@ -3162,7 +3250,7 @@ button.pv-inline-code:hover {
 }
 
 .sim-pv-plus {
-  color: #8a8e99;
+  color: var(--text-muted);
 }
 
 .payback-val-row {
@@ -3177,14 +3265,14 @@ button.pv-inline-code:hover {
   margin-left: auto;
   font-family: var(--font-mono);
   font-size: 11px;
-  color: #c2b99f;
+  color: var(--color-solar-sub);
   white-space: nowrap;
 }
 
 .payback-progress-sub {
   font-family: var(--font-mono);
   font-size: 11px;
-  color: #a8acb8;
+  color: var(--text-muted);
   letter-spacing: 0.01em;
   line-height: 1.4;
   margin-top: 2px;
@@ -3197,7 +3285,7 @@ button.pv-inline-code:hover {
   gap: 1px;
   margin: 2px 0 3px;
   padding-left: 6px;
-  border-left: 1px solid rgba(174, 178, 190, 0.28);
+  border-left: 1px solid color-mix(in srgb, var(--text-secondary) 28%, transparent);
 }
 
 .sim-tooltip-pv-row {
@@ -3206,7 +3294,7 @@ button.pv-inline-code:hover {
 }
 
 .sim-tooltip-pv-val {
-  color: #e4e6ef;
+  color: var(--text-primary);
 }
 
 /* PV GENERATION 2ページ目: 年間 PV別・方位別 二重円グラフ */
@@ -3249,7 +3337,7 @@ button.pv-inline-code:hover {
 .pv-donut-slice-label text,
 .pv-donut-callout text {
   pointer-events: none;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72);
+  text-shadow: var(--shadow-contrast-text);
 }
 
 .pv-donut-tooltip {
@@ -3265,8 +3353,8 @@ button.pv-inline-code:hover {
 }
 
 .sim-chart-box {
-  background-color: #1d1e23;
-  border: 1px solid #3c3e47;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-default);
   border-radius: 16px;
   padding: 12px 12px 6px;
 }
@@ -3284,8 +3372,8 @@ button.pv-inline-code:hover {
 }
 
 .sim-legend-swatch-est {
-  background-color: rgba(215, 189, 114, 0.35);
-  border: 1px dashed #d7bd72;
+  background-color: color-mix(in srgb, var(--color-solar-stroke) 35%, transparent);
+  border: 1px dashed var(--color-solar-stroke);
 }
 
 .payback-legend-split {
@@ -3294,11 +3382,11 @@ button.pv-inline-code:hover {
 }
 
 .sim-tooltip {
-  background-color: #25262c;
-  border: 1px solid #d7bd72;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--color-solar-stroke);
   border-radius: 12px;
   padding: 9px 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-popup);
   font-family: var(--font-mono);
   min-width: 170px;
 }
@@ -3309,23 +3397,23 @@ button.pv-inline-code:hover {
   gap: 6px;
   font-size: 12px;
   font-weight: 600;
-  color: #fbdd84;
+  color: var(--color-solar);
   margin-bottom: 5px;
 }
 
 .sim-tooltip-tag {
-  background-color: rgba(251, 221, 132, 0.2);
-  border: 1px solid rgba(251, 221, 132, 0.5);
+  background-color: color-mix(in srgb, var(--color-solar) 20%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-solar) 50%, transparent);
   border-radius: 999px;
   padding: 1px 6px;
   font-size: 10px;
-  color: #ffe89e;
+  color: var(--color-solar);
 }
 
 .sim-tooltip-tag.is-breakeven {
-  background-color: rgba(87, 242, 147, 0.18);
-  border-color: rgba(87, 242, 147, 0.55);
-  color: #8df7b5;
+  background-color: color-mix(in srgb, var(--color-use) 18%, transparent);
+  border-color: color-mix(in srgb, var(--color-use) 55%, transparent);
+  color: var(--color-use);
 }
 
 .sim-tooltip-row {
@@ -3338,34 +3426,34 @@ button.pv-inline-code:hover {
 }
 
 .sim-tooltip-label {
-  color: #aeb2be;
+  color: var(--text-secondary);
 }
 
 .sim-tooltip-actual {
-  color: #57f293;
+  color: var(--color-use);
   font-weight: 600;
 }
 
 .sim-tooltip-est {
-  color: #e2dcc8;
+  color: var(--color-solar-sub);
 }
 
 .sim-tooltip-pct {
-  color: #fbdd84;
+  color: var(--color-solar);
   font-weight: 600;
 }
 
 .sim-tooltip-payback-plan {
-  color: #57f293;
+  color: var(--color-use);
 }
 
 .sim-tooltip-sell {
-  color: #88cdff;
+  color: var(--color-sell);
   font-weight: 600;
 }
 
 .sim-tooltip-sell-plan {
-  color: #88cdff;
+  color: var(--color-sell);
 }
 
 .sim-months-grid {
@@ -3375,8 +3463,8 @@ button.pv-inline-code:hover {
 }
 
 .sim-month-cell {
-  background-color: #26282e;
-  border: 1px solid #454852;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-default);
   border-radius: 8px;
   padding: 5px 2px;
   display: flex;
@@ -3388,28 +3476,28 @@ button.pv-inline-code:hover {
 }
 
 .sim-month-cell.is-current {
-  background-color: #3f3b2e;
-  border-color: #d7bd72;
+  background-color: var(--color-solar-bg);
+  border-color: var(--color-solar-stroke);
 }
 
 .sim-month-cell.is-breakeven {
-  background-color: rgba(31, 78, 52, 0.62);
-  border-color: #57f293;
-  box-shadow: inset 0 0 0 1px rgba(87, 242, 147, 0.28);
+  background-color: color-mix(in srgb, var(--color-use) 22%, var(--bg-card));
+  border-color: var(--color-use);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-use) 28%, transparent);
 }
 
 .sim-month-name {
   font-size: 10px;
-  color: #a6aab6;
+  color: var(--text-muted);
 }
 
 .sim-month-cell.is-current .sim-month-name {
-  color: #fbdd84;
+  color: var(--color-solar);
   font-weight: 700;
 }
 
 .sim-month-cell.is-breakeven .sim-month-name {
-  color: #57f293;
+  color: var(--color-use);
   font-weight: 700;
 }
 
@@ -3422,49 +3510,49 @@ button.pv-inline-code:hover {
 .sim-month-cell.is-breakeven .sim-month-val,
 .sim-month-cell.is-breakeven .sim-month-val small,
 .sim-month-cell.is-breakeven .sim-month-pct {
-  color: #eafff3;
+  color: var(--text-strong);
   font-weight: 700;
 }
 
 .sim-month-val {
   font-size: 10.5px;
   font-weight: 600;
-  color: #eceef4;
+  color: var(--text-strong);
   white-space: nowrap;
 }
 
 .sim-month-val small {
   font-size: 9px;
   font-weight: 400;
-  color: #9da1ae;
+  color: var(--text-muted);
 }
 
 .sim-month-pct {
   font-size: 10px;
   font-weight: 600;
-  color: #57f293;
+  color: var(--color-use);
 }
 
 .sim-month-pct.is-zero {
-  color: #9397a5;
+  color: var(--text-muted);
 }
 
 .sim-month-pct.is-current-month {
-  color: #f0f0f5;
+  color: var(--text-strong);
 }
 
 .sim-month-pct.is-achieved {
-  color: #57f293;
+  color: var(--color-use);
 }
 
 .sim-month-pct.is-below {
-  color: #ff6b7a;
+  color: var(--status-danger);
 }
 
 .sim-note {
   font-family: var(--font-mono);
   font-size: 11px;
-  color: #9a9ea6;
+  color: var(--text-muted);
   text-align: right;
   padding: 0 2px;
 }
@@ -3481,21 +3569,21 @@ button.pv-inline-code:hover {
 .payback-kpi-sub {
   font-family: var(--font-mono);
   font-size: 11px;
-  color: #a8acb8;
+  color: var(--text-muted);
   margin-top: 2px;
 }
 
 .payback-badge-gold {
-  color: #fbdd84;
-  background-color: rgba(68, 63, 48, 0.72);
-  border: 1px solid rgba(215, 189, 114, 0.55);
+  color: var(--color-solar);
+  background-color: color-mix(in srgb, var(--color-solar-bg) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-solar-stroke) 55%, transparent);
   font-weight: 600;
 }
 
 .payback-badge-muted {
-  color: #c2c5d0;
-  background-color: rgba(29, 30, 35, 0.8);
-  border: 1px solid #454852;
+  color: var(--text-secondary);
+  background-color: color-mix(in srgb, var(--bg-surface) 80%, transparent);
+  border: 1px solid var(--border-default);
   font-weight: 500;
 }
 
@@ -3510,8 +3598,8 @@ button.pv-inline-code:hover {
 }
 
 .payback-basefee-row {
-  background-color: #1d1e23;
-  border: 1px solid #3f424c;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-default);
   border-radius: 10px;
   padding: 7px 11px;
   display: flex;
@@ -3531,7 +3619,7 @@ button.pv-inline-code:hover {
   font-family: var(--font-sans);
   font-size: 15px;
   font-weight: 600;
-  color: #f0f0f5;
+  color: var(--text-strong);
   line-height: 1.15;
 }
 
@@ -3542,8 +3630,8 @@ button.pv-inline-code:hover {
 }
 
 .payback-tier-cell {
-  background-color: #1d1e23;
-  border: 1px solid #3f424c;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-default);
   border-radius: 10px;
   padding: 8px 11px;
   min-width: 0;
@@ -3567,12 +3655,12 @@ button.pv-inline-code:hover {
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
-  color: #d7bd72;
+  color: var(--color-solar-stroke);
   white-space: nowrap;
 }
 
 .payback-tier-range {
-  color: #aeb2be;
+  color: var(--text-secondary);
   white-space: nowrap;
 }
 
@@ -3580,7 +3668,7 @@ button.pv-inline-code:hover {
   font-family: var(--font-sans);
   font-size: 16px;
   font-weight: 600;
-  color: #f0f0f5;
+  color: var(--text-strong);
   line-height: 1.15;
   white-space: nowrap;
 }
@@ -3589,14 +3677,14 @@ button.pv-inline-code:hover {
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 400;
-  color: #aeb2be;
+  color: var(--text-secondary);
   margin-left: 2px;
 }
 
 .payback-tiers-note {
   font-family: var(--font-mono);
   font-size: 10.5px;
-  color: #9a9ea6;
+  color: var(--text-muted);
 }
 
 .payback-fit-row {
@@ -3617,7 +3705,7 @@ button.pv-inline-code:hover {
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.04em;
-  color: #88cdff;
+  color: var(--color-sell);
   line-height: 18px;
 }
 
@@ -3626,8 +3714,8 @@ button.pv-inline-code:hover {
   width: 13px !important;
   height: 13px !important;
   font-size: 8.5px !important;
-  border-color: rgba(136, 205, 255, 0.45) !important;
-  color: #88cdff !important;
+  border-color: color-mix(in srgb, var(--color-sell) 45%, transparent) !important;
+  color: var(--color-sell) !important;
 }
 
 .payback-fit-bands {
@@ -3653,7 +3741,7 @@ button.pv-inline-code:hover {
   width: 100%;
   display: flex;
   align-items: center;
-  color: #88cdff;
+  color: var(--color-sell);
   height: 18px;
 }
 
@@ -3668,14 +3756,14 @@ button.pv-inline-code:hover {
   flex: 1;
   min-width: 4px;
   height: 1px;
-  background-color: rgba(136, 205, 255, 0.65);
+  background-color: color-mix(in srgb, var(--color-sell) 65%, transparent);
 }
 
 .payback-fit-price-inline {
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.01em;
-  color: #eaf5ff;
+  color: var(--text-strong);
   white-space: nowrap;
   padding: 0 5px;
 }
@@ -3683,7 +3771,7 @@ button.pv-inline-code:hover {
 .payback-fit-price-inline small {
   font-size: 8.5px;
   font-weight: 400;
-  color: #b4d8f5;
+  color: var(--color-sell-sub);
   margin-left: 1px;
 }
 
@@ -3695,8 +3783,8 @@ button.pv-inline-code:hover {
 }
 
 .payback-contract-pane {
-  background-color: #191a20;
-  border: 1px solid #353742;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
   border-radius: 10px;
   padding: 10px;
   display: flex;
@@ -3706,8 +3794,8 @@ button.pv-inline-code:hover {
 }
 
 .payback-contract-pane.is-switch {
-  border-color: rgba(87, 242, 147, 0.34);
-  background: linear-gradient(180deg, rgba(87, 242, 147, 0.06) 0%, rgba(25, 26, 32, 0.96) 100%);
+  border-color: color-mix(in srgb, var(--color-use) 34%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-use) 8%, transparent) 0%, color-mix(in srgb, var(--bg-card) 96%, transparent) 100%);
 }
 
 .payback-contract-head {
@@ -3717,7 +3805,7 @@ button.pv-inline-code:hover {
 }
 
 .payback-switch-rate-cell {
-  border-color: rgba(87, 242, 147, 0.28);
+  border-color: color-mix(in srgb, var(--color-use) 28%, transparent);
 }
 
 .payback-contract-diff-note {
@@ -3726,12 +3814,12 @@ button.pv-inline-code:hover {
 }
 
 .payback-switch-row {
-  border-color: rgba(87, 242, 147, 0.32);
-  background: linear-gradient(180deg, rgba(87, 242, 147, 0.08) 0%, rgba(29, 30, 35, 0.96) 100%);
+  border-color: color-mix(in srgb, var(--color-use) 34%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-use) 8%, transparent) 0%, color-mix(in srgb, var(--bg-surface) 96%, transparent) 100%);
 }
 
 .payback-tier-stage.is-switch {
-  color: #57f293;
+  color: var(--color-use);
 }
 
 .payback-formula-list {
@@ -3744,13 +3832,13 @@ button.pv-inline-code:hover {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  background-color: #1d1e23;
-  border: 1px solid #383b45;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
   padding: 6px 10px;
   font-size: 11px;
   line-height: 1.45;
-  color: #cdd0da;
+  color: var(--text-secondary);
 }
 
 .payback-formula-tag {
@@ -3758,7 +3846,7 @@ button.pv-inline-code:hover {
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 600;
-  color: #d7bd72;
+  color: var(--color-solar-stroke);
   min-width: 78px;
 }
 
@@ -3769,8 +3857,8 @@ button.pv-inline-code:hover {
 .payback-formula-body code {
   font-family: var(--font-mono);
   font-size: 10px;
-  color: #e6ecf8;
-  background-color: #272932;
+  color: var(--text-primary);
+  background-color: var(--bg-elevated);
   border-radius: 4px;
   padding: 1px 4px;
 }
@@ -3783,21 +3871,21 @@ button.pv-inline-code:hover {
 }
 
 .payback-basis-cell {
-  background-color: #191a20;
-  border: 1px solid #353742;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
   border-radius: 7px;
   padding: 4px 5px;
   font-family: var(--font-mono);
   font-size: 9.5px;
-  color: #c7cad4;
+  color: var(--text-secondary);
   display: flex;
   flex-direction: column;
   gap: 1px;
 }
 
 .payback-basis-cell.is-actual {
-  border-color: rgba(87, 242, 147, 0.48);
-  background-color: rgba(87, 242, 147, 0.06);
+  border-color: color-mix(in srgb, var(--color-use) 48%, transparent);
+  background-color: color-mix(in srgb, var(--color-use) 8%, transparent);
 }
 
 .payback-basis-month {
@@ -3806,15 +3894,15 @@ button.pv-inline-code:hover {
   justify-content: space-between;
   font-size: 9px;
   font-weight: 600;
-  color: #9ba0ae;
-  border-bottom: 1px solid #2b2d36;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-subtle);
   padding-bottom: 1px;
   margin-bottom: 1px;
 }
 
 .payback-basis-badge {
   font-size: 8px;
-  color: #57f293;
+  color: var(--color-use);
   font-weight: 700;
 }
 
@@ -3829,17 +3917,17 @@ button.pv-inline-code:hover {
 .payback-basis-row .is-lbl {
   font-size: 8.5px;
   font-weight: 600;
-  color: #7e8392;
+  color: var(--text-muted);
 }
 
 .payback-basis-row.is-use,
 .payback-basis-row.is-use .is-lbl {
-  color: #57f293;
+  color: var(--color-use);
 }
 
 .payback-basis-row.is-solar,
 .payback-basis-row.is-solar .is-lbl {
-  color: #fbdd84;
+  color: var(--color-solar);
 }
 
 .payback-milestones-grid {
@@ -3886,13 +3974,13 @@ button.pv-inline-code:hover {
   padding: 0;
   border: none;
   border-radius: 50%;
-  background-color: #5e616e;
+  background-color: var(--border-strong);
   cursor: pointer;
   transition: background-color 0.2s ease, transform 0.2s ease;
 }
 
 .payback-dot.is-active {
-  background-color: #57f293;
+  background-color: var(--color-use);
   transform: scale(1.25);
 }
 
@@ -3907,7 +3995,7 @@ button.pv-inline-code:hover {
     z-index: 40;
     padding: calc(11px + env(safe-area-inset-top, 0px)) 12px 10px;
     margin-bottom: 4px;
-    background-color: rgba(43, 44, 50, 0);
+    background-color: color-mix(in srgb, var(--bg-page) 0%, transparent);
     transition:
       transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
       opacity 0.24s ease,
@@ -3916,7 +4004,7 @@ button.pv-inline-code:hover {
   }
 
   .top-bar.is-stuck {
-    background-color: rgba(24, 25, 30, 0.88);
+    background-color: color-mix(in srgb, var(--bg-card) 88%, transparent);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
   }
@@ -4098,7 +4186,7 @@ button.pv-inline-code:hover {
     margin-top: 2px;
     font-size: 8.5px;
     font-weight: 400;
-    color: #9da1ae;
+    color: var(--text-muted);
     line-height: 1.2;
   }
 
@@ -4276,7 +4364,7 @@ button.pv-inline-code:hover {
     margin-top: 1px;
     font-size: 8px;
     font-weight: 400;
-    color: #8f94a2;
+    color: var(--text-muted);
     line-height: 1.15;
   }
 
@@ -4667,7 +4755,7 @@ button.pv-inline-code:hover {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  color: #b4b7c4;
+  color: var(--text-secondary);
   font-family: var(--font-mono);
   font-size: 12px;
   letter-spacing: 0.04em;

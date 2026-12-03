@@ -1,5 +1,6 @@
 import React from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { CSS_VAR } from "./theme";
 
 export interface PvMonthlyRecord {
   ym: string;
@@ -41,49 +42,77 @@ interface DirectionConfig {
   pvs: PvKey[];
 }
 
-// PV1〜4は3D屋根の蛍光ネオン配色と統一 (オレンジ・ピンク・黄緑・水色)
+// PV1〜4は3D屋根の蛍光ネオン配色と統一 (現行色維持・CSS変数経由)
 export const PV_SERIES: PvSeriesItem[] = [
-  { key: "pv1", label: "PV1", color: "#ff7a18", fill: "rgba(255, 122, 24, 0.34)", direction: "west", panelCount: 5 },
-  { key: "pv2", label: "PV2", color: "#ff3ca6", fill: "rgba(255, 60, 166, 0.34)", direction: "east", panelCount: 4 },
-  { key: "pv3", label: "PV3", color: "#9eff14", fill: "rgba(158, 255, 20, 0.34)", direction: "west", panelCount: 3 },
-  { key: "pv4", label: "PV4", color: "#00e5ff", fill: "rgba(0, 229, 255, 0.34)", direction: "north", panelCount: 3 },
+  {
+    key: "pv1",
+    label: "PV1",
+    color: CSS_VAR.pv1,
+    fill: "color-mix(in srgb, var(--color-pv1) 34%, transparent)",
+    direction: "west",
+    panelCount: 5,
+  },
+  {
+    key: "pv2",
+    label: "PV2",
+    color: CSS_VAR.pv2,
+    fill: "color-mix(in srgb, var(--color-pv2) 34%, transparent)",
+    direction: "east",
+    panelCount: 4,
+  },
+  {
+    key: "pv3",
+    label: "PV3",
+    color: CSS_VAR.pv3,
+    fill: "color-mix(in srgb, var(--color-pv3) 34%, transparent)",
+    direction: "west",
+    panelCount: 3,
+  },
+  {
+    key: "pv4",
+    label: "PV4",
+    color: CSS_VAR.pv4,
+    fill: "color-mix(in srgb, var(--color-pv4) 34%, transparent)",
+    direction: "north",
+    panelCount: 3,
+  },
 ];
 
 const PV_MAP = new Map<PvKey, PvSeriesItem>(PV_SERIES.map((s) => [s.key, s]));
 
 // 左端(9時)から時計回りに半円配置: 西(PV1, PV3) → 北(PV4) → 南(該当なしは非表示) → 東(PV2)
-// 外周リングの配色: 内側リング(PV1〜4)より一段濃い(暗い)同系色 / 中間色でコントラストを付ける
+// 外周リングの配色: 内側リング(PV1〜4)より一段濃い同系色でコントラストを付ける (現行色維持)
 const DIRECTION_RING_ORDER: DirectionConfig[] = [
   {
     key: "west",
     label: "WEST",
-    color: "#8f7812",
-    textColor: "#f3cf4a",
-    fill: "rgba(88, 74, 8, 0.74)",
+    color: CSS_VAR.dirWestStroke,
+    textColor: CSS_VAR.dirWestText,
+    fill: CSS_VAR.dirWestFill,
     pvs: ["pv1", "pv3"],
   },
   {
     key: "north",
     label: "NORTH",
-    color: "#0e7490",
-    textColor: "#5ce1f6",
-    fill: "rgba(6, 70, 90, 0.76)",
+    color: CSS_VAR.dirNorthStroke,
+    textColor: CSS_VAR.dirNorthText,
+    fill: CSS_VAR.dirNorthFill,
     pvs: ["pv4"],
   },
   {
     key: "south",
     label: "SOUTH",
-    color: "#9a3412",
-    textColor: "#fb923c",
-    fill: "rgba(102, 38, 8, 0.72)",
+    color: CSS_VAR.dirSouthStroke,
+    textColor: CSS_VAR.dirSouthText,
+    fill: CSS_VAR.dirSouthFill,
     pvs: [],
   },
   {
     key: "east",
     label: "EAST",
-    color: "#9e1c60",
-    textColor: "#f472b6",
-    fill: "rgba(104, 12, 60, 0.72)",
+    color: CSS_VAR.dirEastStroke,
+    textColor: CSS_VAR.dirEastText,
+    fill: CSS_VAR.dirEastFill,
     pvs: ["pv2"],
   },
 ];
@@ -435,14 +464,14 @@ function PvDonutChart({
             <>
               <path
                 d={describeAnnularSector(R1_IN, R2_OUT, START_RAD, END_RAD)}
-                fill="#30333d"
+                fill={CSS_VAR.borderSubtle}
               />
               <text
                 x={CX}
                 y={CY - 20}
                 textAnchor="middle"
                 dominantBaseline="alphabetic"
-                fill="#d7bd72"
+                fill={CSS_VAR.solarStroke}
                 fontSize={10.5}
                 fontWeight={600}
                 letterSpacing="0.08em"
@@ -455,7 +484,7 @@ function PvDonutChart({
                 y={CY}
                 textAnchor="middle"
                 dominantBaseline="alphabetic"
-                fill="#9397a5"
+                fill={CSS_VAR.textMuted}
                 fontSize={11.5}
                 fontFamily="JetBrains Mono, monospace"
               >
@@ -538,7 +567,7 @@ function PvDonutChart({
                             y={callout.ty - 6}
                             textAnchor={callout.textAnchor}
                             dominantBaseline="central"
-                            fill="#ffffff"
+                            fill={CSS_VAR.textStrong}
                             fontFamily="JetBrains Mono, monospace"
                           >
                             {renderDirectionTitle(d, 12.5, 9.5)}
@@ -553,7 +582,7 @@ function PvDonutChart({
                             fontFamily="JetBrains Mono, monospace"
                           >
                             <tspan fill={d.textColor}>{d.sharePct.toFixed(1)}%</tspan>
-                            <tspan fill="#e8ebf3"> · {d.kwh.toFixed(1)}kWh</tspan>
+                            <tspan fill={CSS_VAR.textPrimary}> · {d.kwh.toFixed(1)}kWh</tspan>
                           </text>
                         </g>
                       ) : isCompact ? (
@@ -563,7 +592,7 @@ function PvDonutChart({
                             y={labelPos.y - 12}
                             textAnchor="middle"
                             dominantBaseline="central"
-                            fill="#ffffff"
+                            fill={CSS_VAR.textStrong}
                             fontFamily="JetBrains Mono, monospace"
                           >
                             {renderDirectionTitle(d, 12.5, 9.5)}
@@ -586,7 +615,7 @@ function PvDonutChart({
                               y={labelPos.y + 13.5}
                               textAnchor="middle"
                               dominantBaseline="central"
-                              fill="#e8ebf3"
+                              fill={CSS_VAR.textPrimary}
                               fontSize={9}
                               fontWeight={500}
                               fontFamily="JetBrains Mono, monospace"
@@ -602,7 +631,7 @@ function PvDonutChart({
                             y={labelPos.y - 16}
                             textAnchor="middle"
                             dominantBaseline="central"
-                            fill="#ffffff"
+                            fill={CSS_VAR.textStrong}
                             fontFamily="JetBrains Mono, monospace"
                           >
                             {renderDirectionTitle(d, 15.5, 11)}
@@ -624,7 +653,7 @@ function PvDonutChart({
                             y={labelPos.y + 16}
                             textAnchor="middle"
                             dominantBaseline="central"
-                            fill="#e8ebf3"
+                            fill={CSS_VAR.textPrimary}
                             fontSize={10}
                             fontWeight={500}
                             fontFamily="JetBrains Mono, monospace"
@@ -693,7 +722,7 @@ function PvDonutChart({
                             y={callout.ty - 5}
                             textAnchor={callout.textAnchor}
                             dominantBaseline="central"
-                            fill="#ffffff"
+                            fill={CSS_VAR.textStrong}
                             fontSize={10}
                             fontWeight={700}
                             fontFamily="JetBrains Mono, monospace"
@@ -720,7 +749,7 @@ function PvDonutChart({
                             y={labelPos.y - 6}
                             textAnchor="middle"
                             dominantBaseline="central"
-                            fill="#ffffff"
+                            fill={CSS_VAR.textStrong}
                             fontSize={11.5}
                             fontWeight={700}
                             fontFamily="JetBrains Mono, monospace"
@@ -747,7 +776,7 @@ function PvDonutChart({
                             y={labelPos.y - 12.5}
                             textAnchor="middle"
                             dominantBaseline="central"
-                            fill="#ffffff"
+                            fill={CSS_VAR.textStrong}
                             fontSize={12.5}
                             fontWeight={700}
                             fontFamily="JetBrains Mono, monospace"
@@ -771,7 +800,7 @@ function PvDonutChart({
                             y={labelPos.y + 13.5}
                             textAnchor="middle"
                             dominantBaseline="central"
-                            fill="#e2e5ef"
+                            fill={CSS_VAR.textPrimary}
                             fontSize={9.5}
                             fontWeight={500}
                             fontFamily="JetBrains Mono, monospace"
@@ -791,7 +820,7 @@ function PvDonutChart({
                 y={CY - 22}
                 textAnchor="middle"
                 dominantBaseline="alphabetic"
-                fill="#fbdd84"
+                fill={CSS_VAR.solar}
                 fontSize={10}
                 fontWeight={600}
                 letterSpacing="0.08em"
@@ -804,13 +833,13 @@ function PvDonutChart({
                 y={CY}
                 textAnchor="middle"
                 dominantBaseline="alphabetic"
-                fill="#f2f4f8"
+                fill={CSS_VAR.textStrong}
                 fontSize={totalFontSize}
                 fontWeight={600}
                 fontFamily="'Space Grotesk', sans-serif"
               >
                 {annual.total.toFixed(1)}
-                <tspan fill="#b8bbc6" fontSize={10} fontWeight={500}>
+                <tspan fill={CSS_VAR.textSecondary} fontSize={10} fontWeight={500}>
                   {" "}kWh
                 </tspan>
               </text>

@@ -10,6 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { CSS_VAR } from "./theme";
 
 export type FlowSourceKey = "solar" | "battIn" | "buy" | "other";
 export type FlowTargetKey = "use" | "battOut" | "sell" | "loss";
@@ -45,21 +46,20 @@ export interface MonthlyTotalsData {
   months: MonthlyTotalPoint[];
 }
 
-// 1ページ目と配色を統一 (半透明背景・ボーダー・テキスト色)
-const COLOR_SOLAR_TEXT = "#fbdd84";
-const COLOR_BUY = "#de92bc";
-const COLOR_BUY_TEXT = "#ffaee0";
-const COLOR_USE_TEXT = "#57f293";
-const COLOR_SELL_TEXT = "#88cdff";
-const COLOR_BATTERY_TEXT = "#d5cbf9";
-const COLOR_LOSS_TEXT = "#b4b9c7";
+// 1ページ目と配色を統一 (すべて :root CSS変数トークン経由)
+const COLOR_SOLAR_TEXT = CSS_VAR.solar;
+const COLOR_BUY = CSS_VAR.buyStroke;
+const COLOR_BUY_TEXT = CSS_VAR.buy;
+const COLOR_USE_TEXT = CSS_VAR.use;
+const COLOR_SELL_TEXT = CSS_VAR.sell;
+const COLOR_BATTERY_TEXT = CSS_VAR.battery;
+const COLOR_LOSS_TEXT = CSS_VAR.textSecondary;
 
 interface NodeTheme {
   label: string;
   subLabel?: string;
   tooltipLabel: string;
-  fill: string;
-  fillHover: string;
+  fillColor: string;
   stroke: string;
   titleColor: string;
   subColor: string;
@@ -71,92 +71,84 @@ const NODE_THEMES: Record<FlowSourceKey | FlowTargetKey, NodeTheme> = {
   solar: {
     label: "SOLAR",
     tooltipLabel: "SOLAR",
-    fill: "rgba(215, 189, 114, 0.22)",
-    fillHover: "rgba(215, 189, 114, 0.34)",
-    stroke: "#d7bd72",
-    titleColor: "#fbdd84",
-    subColor: "#c2b99f",
-    valueColor: "#e4e4e4",
-    ribbonColor: "#d7bd72",
+    fillColor: CSS_VAR.solarStroke,
+    stroke: CSS_VAR.solarStroke,
+    titleColor: CSS_VAR.solar,
+    subColor: CSS_VAR.solarSub,
+    valueColor: CSS_VAR.textPrimary,
+    ribbonColor: CSS_VAR.solarStroke,
   },
   battIn: {
     label: "BATTERY",
     subLabel: "DISCHARGING",
     tooltipLabel: "BATTERY (DISCHARGING)",
-    fill: "rgba(191, 182, 224, 0.22)",
-    fillHover: "rgba(191, 182, 224, 0.34)",
-    stroke: "#bfb6e0",
-    titleColor: "#d5cbf9",
-    subColor: "#bdb6ce",
-    valueColor: "#e4e4e4",
-    ribbonColor: "#9b8ec7",
+    fillColor: CSS_VAR.batteryStroke,
+    stroke: CSS_VAR.batteryStroke,
+    titleColor: CSS_VAR.battery,
+    subColor: CSS_VAR.batterySub,
+    valueColor: CSS_VAR.textPrimary,
+    ribbonColor: CSS_VAR.batteryFill2,
   },
   buy: {
     label: "BUY",
     tooltipLabel: "BUY",
-    fill: "rgba(222, 146, 188, 0.22)",
-    fillHover: "rgba(222, 146, 188, 0.34)",
-    stroke: "#de92bc",
-    titleColor: "#ffaee0",
-    subColor: "#bda8b3",
-    valueColor: "#e4e4e4",
-    ribbonColor: "#de92bc",
+    fillColor: CSS_VAR.buyStroke,
+    stroke: CSS_VAR.buyStroke,
+    titleColor: CSS_VAR.buy,
+    subColor: CSS_VAR.buySub,
+    valueColor: CSS_VAR.textPrimary,
+    ribbonColor: CSS_VAR.buyStroke,
   },
   other: {
     label: "OTHER",
     tooltipLabel: "OTHER",
-    fill: "rgba(110, 115, 130, 0.22)",
-    fillHover: "rgba(110, 115, 130, 0.34)",
-    stroke: "#6e7382",
-    titleColor: "#b4b9c7",
-    subColor: "#9a9ea6",
-    valueColor: "#e4e4e4",
-    ribbonColor: "#6e7382",
+    fillColor: CSS_VAR.borderStrong,
+    stroke: CSS_VAR.borderStrong,
+    titleColor: CSS_VAR.textSecondary,
+    subColor: CSS_VAR.textMuted,
+    valueColor: CSS_VAR.textPrimary,
+    ribbonColor: CSS_VAR.borderStrong,
   },
   use: {
     label: "USE",
     tooltipLabel: "USE",
-    fill: "rgba(75, 199, 124, 0.22)",
-    fillHover: "rgba(75, 199, 124, 0.34)",
-    stroke: "#4bc77c",
-    titleColor: "#57f293",
-    subColor: "#a3c2ae",
-    valueColor: "#e4e4e4",
-    ribbonColor: "#4bc77c",
+    fillColor: CSS_VAR.useStroke,
+    stroke: CSS_VAR.useStroke,
+    titleColor: CSS_VAR.use,
+    subColor: CSS_VAR.useSub,
+    valueColor: CSS_VAR.textPrimary,
+    ribbonColor: CSS_VAR.useStroke,
   },
   battOut: {
     label: "BATTERY",
     subLabel: "CHARGING",
     tooltipLabel: "BATTERY (CHARGING)",
-    fill: "rgba(191, 182, 224, 0.22)",
-    fillHover: "rgba(191, 182, 224, 0.34)",
-    stroke: "#bfb6e0",
-    titleColor: "#d5cbf9",
-    subColor: "#bdb6ce",
-    valueColor: "#e4e4e4",
-    ribbonColor: "#9b8ec7",
+    fillColor: CSS_VAR.batteryStroke,
+    stroke: CSS_VAR.batteryStroke,
+    titleColor: CSS_VAR.battery,
+    subColor: CSS_VAR.batterySub,
+    valueColor: CSS_VAR.textPrimary,
+    ribbonColor: CSS_VAR.batteryFill2,
   },
   sell: {
     label: "SELL",
     tooltipLabel: "SELL",
-    fill: "rgba(116, 174, 222, 0.22)",
-    fillHover: "rgba(116, 174, 222, 0.34)",
-    stroke: "#74aede",
-    titleColor: "#88cdff",
-    subColor: "#a8b9c8",
-    valueColor: "#e4e4e4",
-    ribbonColor: "#74aede",
+    fillColor: CSS_VAR.sellStroke,
+    stroke: CSS_VAR.sellStroke,
+    titleColor: CSS_VAR.sell,
+    subColor: CSS_VAR.sellSub,
+    valueColor: CSS_VAR.textPrimary,
+    ribbonColor: CSS_VAR.sellStroke,
   },
   loss: {
     label: "LOSS",
     tooltipLabel: "LOSS",
-    fill: "rgba(110, 115, 130, 0.22)",
-    fillHover: "rgba(110, 115, 130, 0.34)",
-    stroke: "#6e7382",
-    titleColor: "#b4b9c7",
-    subColor: "#9a9ea6",
-    valueColor: "#e4e4e4",
-    ribbonColor: "#6e7382",
+    fillColor: CSS_VAR.borderStrong,
+    stroke: CSS_VAR.borderStrong,
+    titleColor: CSS_VAR.textSecondary,
+    subColor: CSS_VAR.textMuted,
+    valueColor: CSS_VAR.textPrimary,
+    ribbonColor: CSS_VAR.borderStrong,
   },
 };
 
@@ -560,7 +552,7 @@ function DailySankeyChart({
           </tspan>
           <tspan x={cx} dy={13} fill={theme.valueColor} fontSize={11} fontWeight={600}>
             {box.val.toFixed(2)}
-            <tspan fill="#c4c7d0" fontSize={9.5} fontWeight={500}>
+            <tspan fill={CSS_VAR.textSecondary} fontSize={9.5} fontWeight={500}>
               {" kWh"}
             </tspan>
           </tspan>
@@ -575,7 +567,7 @@ function DailySankeyChart({
           </tspan>
           <tspan x={cx} dy={13} fill={theme.valueColor} fontSize={11} fontWeight={600}>
             {box.val.toFixed(2)}
-            <tspan fill="#c4c7d0" fontSize={9.5} fontWeight={500}>
+            <tspan fill={CSS_VAR.textSecondary} fontSize={9.5} fontWeight={500}>
               {" kWh"}
             </tspan>
           </tspan>
@@ -593,7 +585,7 @@ function DailySankeyChart({
       >
         <tspan fill={theme.titleColor}>{theme.label}</tspan>
         <tspan fill={theme.valueColor}>{` ${box.val.toFixed(2)}`}</tspan>
-        <tspan fill="#c4c7d0" fontSize={9} fontWeight={500}>
+        <tspan fill={CSS_VAR.textSecondary} fontSize={9} fontWeight={500}>
           {" kWh"}
         </tspan>
       </text>
@@ -631,7 +623,7 @@ function DailySankeyChart({
           <div className="sim-tooltip">
             <div className="sim-tooltip-title">
               <span style={{ color: sTheme.titleColor }}>{sTheme.tooltipLabel}</span>
-              <span style={{ color: "#9a9ea6" }}>→</span>
+              <span style={{ color: CSS_VAR.textMuted }}>→</span>
               <span style={{ color: tTheme.titleColor }}>{tTheme.tooltipLabel}</span>
             </div>
             <div className="sim-tooltip-row">
@@ -731,7 +723,7 @@ function DailySankeyChart({
           x={leftX + nodeW / 2}
           y={headerY}
           textAnchor="middle"
-          fill="#9c9ea6"
+          fill={CSS_VAR.textMuted}
           fontSize={10.5}
           letterSpacing="0.14em"
           fontFamily="JetBrains Mono, monospace"
@@ -742,7 +734,7 @@ function DailySankeyChart({
           x={rightX + nodeW / 2}
           y={headerY}
           textAnchor="middle"
-          fill="#9c9ea6"
+          fill={CSS_VAR.textMuted}
           fontSize={10.5}
           letterSpacing="0.14em"
           fontFamily="JetBrains Mono, monospace"
@@ -755,7 +747,7 @@ function DailySankeyChart({
             x={svgW / 2}
             y={svgH / 2 + 6}
             textAnchor="middle"
-            fill="#8e929e"
+            fill={CSS_VAR.textMuted}
             fontSize={12}
             fontFamily="JetBrains Mono, monospace"
           >
@@ -812,7 +804,8 @@ function DailySankeyChart({
                   >
                     <path
                       d={sankeyNodePath(n.x, n.y, n.w, n.h, "left", 8)}
-                      fill={hi ? theme.fillHover : theme.fill}
+                      fill={theme.fillColor}
+                      fillOpacity={hi ? 0.34 : 0.22}
                       stroke={theme.stroke}
                       strokeWidth={1.5}
                     />
@@ -843,7 +836,8 @@ function DailySankeyChart({
                   >
                     <path
                       d={sankeyNodePath(n.x, n.y, n.w, n.h, "right", 8)}
-                      fill={hi ? theme.fillHover : theme.fill}
+                      fill={theme.fillColor}
+                      fillOpacity={hi ? 0.34 : 0.22}
                       stroke={theme.stroke}
                       strokeWidth={1.5}
                     />
@@ -1007,7 +1001,7 @@ function SummaryCombinedView({
                   <stop offset="95%" stopColor={COLOR_LOSS_TEXT} stopOpacity={0.02} />
                 </linearGradient>
               </defs>
-              <CartesianGrid stroke="#383942" strokeDasharray="3 3" vertical={false} />
+              <CartesianGrid stroke={CSS_VAR.borderSubtle} strokeDasharray="3 3" vertical={false} />
               <XAxis
                 dataKey="label"
                 interval={0}
@@ -1025,7 +1019,7 @@ function SummaryCombinedView({
                       x={tx}
                       y={ty + 9}
                       textAnchor="middle"
-                      fill={isCurrent ? COLOR_SOLAR_TEXT : "#b8bbc6"}
+                      fill={isCurrent ? COLOR_SOLAR_TEXT : CSS_VAR.textSecondary}
                       fontSize={10.5}
                       fontWeight={isCurrent ? 700 : 400}
                       fontFamily="JetBrains Mono, monospace"
@@ -1034,7 +1028,7 @@ function SummaryCombinedView({
                     </text>
                   );
                 }}
-                axisLine={{ stroke: "#484a54" }}
+                axisLine={{ stroke: CSS_VAR.borderDefault }}
                 tickLine={false}
               />
               {hasCurrentMonthPoint ? (
@@ -1048,7 +1042,7 @@ function SummaryCombinedView({
               <YAxis
                 width={44}
                 tick={{
-                  fill: "#9a9ea6",
+                  fill: CSS_VAR.textMuted,
                   fontSize: 11,
                   fontFamily: "JetBrains Mono, monospace",
                 }}
@@ -1065,7 +1059,7 @@ function SummaryCombinedView({
                       x={vbX + vbW - 8}
                       y={vbY - 9}
                       textAnchor="end"
-                      fill="#9a9ea6"
+                      fill={CSS_VAR.textMuted}
                       fontSize={10.5}
                       fontFamily="JetBrains Mono, monospace"
                     >

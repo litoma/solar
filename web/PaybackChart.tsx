@@ -24,6 +24,7 @@ import {
   WARRANTY_START_DATE,
   getAnnualDegradationFactor,
 } from "./pvHealth";
+import { CSS_VAR } from "./theme";
 
 // 月別の推定発電量 (kWh) と英語短縮月名
 const MONTHLY_EST_KWH: Record<number, number> = Object.fromEntries(
@@ -142,17 +143,17 @@ const DEFAULT_TIERS: SellPriceTier[] = [
   { startYear: 11, endYear: null, priceYenPerKwh: 8.5 },
 ];
 
-// 回収実績・回収計画はともに緑系 (#57f293 / #4bc77c)
-const PAYBACK_ACTUAL_FILL = "#57f293";
-const PAYBACK_STROKE = "#4bc77c";
-const PAYBACK_PLAN_FILL = "rgba(75, 199, 124, 0.35)";
-const PAYBACK_TEXT = "#57f293";
+// 回収実績・回収計画はともに緑系 (USE 緑維持)
+const PAYBACK_ACTUAL_FILL = CSS_VAR.use;
+const PAYBACK_STROKE = CSS_VAR.useStroke;
+const PAYBACK_PLAN_FILL = CSS_VAR.useStroke;
+const PAYBACK_TEXT = CSS_VAR.use;
 
-// 売電実績・売電計画は SUMMARY の SELL と同じ青系 (#88cdff / #74aede)
-const SELL_ACTUAL_FILL = "#88cdff";
-const SELL_STROKE = "#74aede";
-const SELL_PLAN_FILL = "rgba(116, 174, 222, 0.35)";
-const SELL_TEXT = "#88cdff";
+// 売電実績・売電計画は SUMMARY の SELL と同じ青系 (SELL 青維持)
+const SELL_ACTUAL_FILL = CSS_VAR.sell;
+const SELL_STROKE = CSS_VAR.sellStroke;
+const SELL_PLAN_FILL = CSS_VAR.sellStroke;
+const SELL_TEXT = CSS_VAR.sell;
 
 function getSellPriceForYear(tiers: SellPriceTier[], yr: number): number {
   const list = tiers && tiers.length > 0 ? tiers : DEFAULT_TIERS;
@@ -221,7 +222,7 @@ function SplitLegendSwatch({
       aria-hidden="true"
     >
       {/* 左上 (白抜き側 = PLAN): 半透明塗り + 点線枠 */}
-      <polygon points="1,11 1,1 11,1" fill={planFill} />
+      <polygon points="1,11 1,1 11,1" fill={planFill} fillOpacity={0.35} />
       <path
         d="M 1 10.5 V 1 H 10.5"
         fill="none"
@@ -928,7 +929,7 @@ export function PaybackChartView({
                   </linearGradient>
                 </defs>
                 <CartesianGrid
-                  stroke="#383942"
+                  stroke={CSS_VAR.borderSubtle}
                   strokeDasharray="3 3"
                   vertical={false}
                 />
@@ -936,7 +937,7 @@ export function PaybackChartView({
                   <ReferenceArea
                     x1={currentYearLabel}
                     x2={currentYearLabel}
-                    fill="#fbdd84"
+                    fill={CSS_VAR.solar}
                     fillOpacity={0.08}
                     stroke="none"
                   />
@@ -944,7 +945,8 @@ export function PaybackChartView({
                 {hasSellStartYear ? (
                   <ReferenceLine
                     x={sellStartYearLabel}
-                    stroke="rgba(136, 205, 255, 0.65)"
+                    stroke={CSS_VAR.sell}
+                    strokeOpacity={0.65}
                     strokeDasharray="3 3"
                     label={(lblProps: {
                       viewBox?: { x?: number; y?: number; height?: number };
@@ -961,7 +963,7 @@ export function PaybackChartView({
                             x={vx + 5}
                             y={ty}
                             textAnchor="start"
-                            fill="#88cdff"
+                            fill={CSS_VAR.sell}
                             fontSize={9.5}
                             fontWeight={600}
                             fontFamily="JetBrains Mono, monospace"
@@ -972,7 +974,8 @@ export function PaybackChartView({
                             x={vx + 5}
                             y={ty + 11}
                             textAnchor="start"
-                            fill="#b8e3ff"
+                            fill={CSS_VAR.sell}
+                            fillOpacity={0.85}
                             fontSize={9.5}
                             fontFamily="JetBrains Mono, monospace"
                           >
@@ -986,7 +989,8 @@ export function PaybackChartView({
                 {hasBreakEvenYear ? (
                   <ReferenceLine
                     x={breakEvenYearLabel}
-                    stroke="rgba(87, 242, 147, 0.55)"
+                    stroke={CSS_VAR.use}
+                    strokeOpacity={0.55}
                     strokeDasharray="3 3"
                     label={(lblProps: {
                       viewBox?: { x?: number; y?: number; height?: number };
@@ -1013,7 +1017,7 @@ export function PaybackChartView({
                             x={tx}
                             y={ty}
                             textAnchor={anchor}
-                            fill="#57f293"
+                            fill={CSS_VAR.use}
                             fontSize={9.5}
                             fontWeight={700}
                             fontFamily="JetBrains Mono, monospace"
@@ -1024,7 +1028,8 @@ export function PaybackChartView({
                             x={tx}
                             y={ty + 11}
                             textAnchor={anchor}
-                            fill="#9df7be"
+                            fill={CSS_VAR.use}
+                            fillOpacity={0.85}
                             fontSize={9.5}
                             fontFamily="JetBrains Mono, monospace"
                           >
@@ -1051,10 +1056,10 @@ export function PaybackChartView({
                     const isCur = val === currentYearLabel;
                     const isBreakEven = val === breakEvenYearLabel;
                     const fill = isCur
-                      ? "#fbdd84"
+                      ? CSS_VAR.solar
                       : isBreakEven
-                        ? "#57f293"
-                        : "#b8bbc6";
+                        ? CSS_VAR.use
+                        : CSS_VAR.textSecondary;
                     const weight = isCur || isBreakEven ? 700 : 400;
                     return (
                       <text
@@ -1070,7 +1075,7 @@ export function PaybackChartView({
                       </text>
                     );
                   }}
-                  axisLine={{ stroke: "#484a54" }}
+                  axisLine={{ stroke: CSS_VAR.borderDefault }}
                   tickLine={false}
                 />
                 <YAxis
@@ -1078,7 +1083,7 @@ export function PaybackChartView({
                   width={52}
                   tickFormatter={(v: number) => formatCompactYen(v * 10000)}
                   tick={{
-                    fill: "#9a9ea6",
+                    fill: CSS_VAR.textMuted,
                     fontSize: 11,
                     fontFamily: "JetBrains Mono, monospace",
                   }}
@@ -1086,17 +1091,17 @@ export function PaybackChartView({
                   tickLine={false}
                 />
                 <Tooltip
-                  cursor={{ stroke: "#5c6070", strokeDasharray: "3 3" }}
+                  cursor={{ stroke: CSS_VAR.borderStrong, strokeDasharray: "3 3" }}
                   content={<CustomPaybackTooltip targetYen={targetYen} />}
                 />
                 <ReferenceLine
                   y={targetMan}
-                  stroke="#fbdd84"
+                  stroke={CSS_VAR.solar}
                   strokeWidth={1.8}
                   label={{
                     value: `PAYBACK TARGET ${formatCompactYen(targetYen)}`,
                     position: "insideTopLeft",
-                    fill: "#fbdd84",
+                    fill: CSS_VAR.solar,
                     fontSize: 11.5,
                     fontFamily: "JetBrains Mono, monospace",
                   }}
@@ -1139,8 +1144,8 @@ export function PaybackChartView({
                           cx={dotProps.cx}
                           cy={dotProps.cy}
                           r={4.5}
-                          fill="#57f293"
-                          stroke="#eafff3"
+                          fill={CSS_VAR.use}
+                          stroke={CSS_VAR.textStrong}
                           strokeWidth={1.8}
                         />
                       );
@@ -1152,7 +1157,7 @@ export function PaybackChartView({
                         cy={dotProps.cy}
                         r={2.5}
                         fill={PAYBACK_TEXT}
-                        stroke="#18191d"
+                        stroke={CSS_VAR.bgCard}
                         strokeWidth={1}
                       />
                     );
@@ -1160,7 +1165,7 @@ export function PaybackChartView({
                   activeDot={{
                     r: 5,
                     fill: PAYBACK_TEXT,
-                    stroke: "#18191d",
+                    stroke: CSS_VAR.bgCard,
                     strokeWidth: 1.5,
                   }}
                   isAnimationActive={false}
@@ -1189,13 +1194,13 @@ export function PaybackChartView({
                   dot={{
                     r: 2,
                     fill: SELL_TEXT,
-                    stroke: "#18191d",
+                    stroke: CSS_VAR.bgCard,
                     strokeWidth: 1,
                   }}
                   activeDot={{
                     r: 4.5,
                     fill: SELL_TEXT,
-                    stroke: "#18191d",
+                    stroke: CSS_VAR.bgCard,
                     strokeWidth: 1.5,
                   }}
                   isAnimationActive={false}

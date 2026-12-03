@@ -21,6 +21,7 @@ import {
   CANATARO_BASE_SIMULATION,
   getAnnualDegradationFactor,
 } from "./pvHealth";
+import { CSS_VAR } from "./theme";
 
 export interface MonthlySimItem {
   month: number;
@@ -204,8 +205,9 @@ function renderGenerationBar(rawProps: unknown): React.ReactElement {
       {estPath ? (
         <path
           d={estPath}
-          fill="rgba(215, 189, 114, 0.22)"
-          stroke="#d7bd72"
+          fill={CSS_VAR.solarStroke}
+          fillOpacity={0.22}
+          stroke={CSS_VAR.solarStroke}
           strokeWidth={1.15}
           strokeDasharray="3 2.5"
         />
@@ -383,7 +385,7 @@ function SimulationChartView({
             ))}
             <span className="summary-legend-item">
               <span className="sim-legend-swatch sim-legend-swatch-est" />
-              <span style={{ color: "#fbdd84" }}>ESTIMATED</span>
+              <span style={{ color: CSS_VAR.solar }}>ESTIMATED</span>
             </span>
           </div>
 
@@ -393,7 +395,7 @@ function SimulationChartView({
               margin={{ top: 20, right: 8, left: -10, bottom: 2 }}
             >
               <CartesianGrid
-                stroke="#383942"
+                stroke={CSS_VAR.borderSubtle}
                 strokeDasharray="3 3"
                 vertical={false}
               />
@@ -401,7 +403,7 @@ function SimulationChartView({
                 <ReferenceArea
                   x1={currentMonthItem.shortLabel}
                   x2={currentMonthItem.shortLabel}
-                  fill="#fbdd84"
+                  fill={CSS_VAR.solar}
                   fillOpacity={0.08}
                   stroke="none"
                 />
@@ -425,7 +427,7 @@ function SimulationChartView({
                       x={tx}
                       y={ty + 11}
                       textAnchor="middle"
-                      fill={isCur ? "#fbdd84" : "#b8bbc6"}
+                      fill={isCur ? CSS_VAR.solar : CSS_VAR.textSecondary}
                       fontSize={10.5}
                       fontWeight={isCur ? 700 : 400}
                       fontFamily="JetBrains Mono, monospace"
@@ -434,7 +436,7 @@ function SimulationChartView({
                     </text>
                   );
                 }}
-                axisLine={{ stroke: "#484a54" }}
+                axisLine={{ stroke: CSS_VAR.borderDefault }}
                 tickLine={false}
               />
               <YAxis
@@ -442,7 +444,7 @@ function SimulationChartView({
                 ticks={yTicks}
                 width={44}
                 tick={{
-                  fill: "#9a9ea6",
+                  fill: CSS_VAR.textMuted,
                   fontSize: 11,
                   fontFamily: "JetBrains Mono, monospace",
                 }}
@@ -459,7 +461,7 @@ function SimulationChartView({
                       x={vbX + vbW - 8}
                       y={vbY - 9}
                       textAnchor="end"
-                      fill="#9a9ea6"
+                      fill={CSS_VAR.textMuted}
                       fontSize={10.5}
                       fontFamily="JetBrains Mono, monospace"
                     >
@@ -469,7 +471,10 @@ function SimulationChartView({
                 }}
               />
               <Tooltip
-                cursor={{ fill: "rgba(251, 221, 132, 0.08)" }}
+                cursor={{
+                  fill: CSS_VAR.solar,
+                  fillOpacity: 0.08,
+                }}
                 content={
                   <CustomTooltip
                     isCurrentYear={isCurrentYear}

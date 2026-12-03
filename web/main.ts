@@ -654,17 +654,19 @@ function cubicBezier(
 
 /**
  * 天気コード/状態と昼夜に応じたミニマルなベクターアイコンSVGを返す
- * 日没後・日の出前 (isNight=true) の外枠リングは水平線と同じグレー (#44454a) にする
+ * 日没後・日の出前 (isNight=true) の外枠リングは水平線と同じ色 (var(--border-default)) にする
  */
 function buildWeatherIconSvg(
   condition: string,
   isNight: boolean,
 ): { svg: string; ringColor: string; glowColor: string } {
   const cond = (condition || "CLEAR").toUpperCase();
-  const nightRing = "#44454a";
-  const nightGlow = "rgba(110, 114, 126, 0.28)";
-  const dayRing = "#d7bd72";
-  const dayGlow = "rgba(251, 221, 132, 0.25)";
+  const nightRing = "var(--border-default)";
+  const nightGlow = "color-mix(in srgb, var(--border-strong) 28%, transparent)";
+  const dayRing = "var(--color-solar-stroke)";
+  const dayGlow = "color-mix(in srgb, var(--color-solar) 25%, transparent)";
+  const cloudFill = "var(--border-subtle)";
+  const cloudStroke = "var(--text-primary)";
 
   if (cond.includes("THUNDER")) {
     return {
@@ -672,9 +674,9 @@ function buildWeatherIconSvg(
       glowColor: isNight ? nightGlow : dayGlow,
       svg: `<g transform="translate(0.5, 0.2)">
         <path d="M-5.5,0.5 H4.5 A3.2,3.2 0 0,0 4.5,-5.8 A4.2,4.2 0 0,0 -3.5,-6.5 A3.4,3.4 0 0,0 -5.5,0.5 Z"
-              fill="#353740" stroke="#d9dce3" stroke-width="1.3" stroke-linejoin="round" />
+              fill="${cloudFill}" stroke="${cloudStroke}" stroke-width="1.3" stroke-linejoin="round" />
         <path d="M0.5,0.5 L-1.8,4.6 H0.8 L-0.8,8.2 L3.2,3.6 H0.6 Z"
-              fill="#fbdd84" stroke="#fbdd84" stroke-width="0.6" stroke-linejoin="round" />
+              fill="var(--color-solar)" stroke="var(--color-solar)" stroke-width="0.6" stroke-linejoin="round" />
       </g>`,
     };
   }
@@ -689,10 +691,10 @@ function buildWeatherIconSvg(
       glowColor: isNight ? nightGlow : dayGlow,
       svg: `<g transform="translate(0.5, 0.8)">
         <path d="M-5.5,0.2 H4.5 A3.2,3.2 0 0,0 4.5,-6.0 A4.2,4.2 0 0,0 -3.5,-6.7 A3.4,3.4 0 0,0 -5.5,0.2 Z"
-              fill="#313842" stroke="#d9dce3" stroke-width="1.35" stroke-linejoin="round" />
-        <line x1="-3.5" y1="2.6" x2="-4.6" y2="6.2" stroke="#88cdff" stroke-width="1.4" stroke-linecap="round" />
-        <line x1="0.2" y1="2.6" x2="-0.9" y2="6.2" stroke="#88cdff" stroke-width="1.4" stroke-linecap="round" />
-        <line x1="3.9" y1="2.6" x2="2.8" y2="6.2" stroke="#88cdff" stroke-width="1.4" stroke-linecap="round" />
+              fill="${cloudFill}" stroke="${cloudStroke}" stroke-width="1.35" stroke-linejoin="round" />
+        <line x1="-3.5" y1="2.6" x2="-4.6" y2="6.2" stroke="var(--color-sell)" stroke-width="1.4" stroke-linecap="round" />
+        <line x1="0.2" y1="2.6" x2="-0.9" y2="6.2" stroke="var(--color-sell)" stroke-width="1.4" stroke-linecap="round" />
+        <line x1="3.9" y1="2.6" x2="2.8" y2="6.2" stroke="var(--color-sell)" stroke-width="1.4" stroke-linecap="round" />
       </g>`,
     };
   }
@@ -703,10 +705,10 @@ function buildWeatherIconSvg(
       glowColor: isNight ? nightGlow : dayGlow,
       svg: `<g transform="translate(0.5, 0.8)">
         <path d="M-5.5,0.2 H4.5 A3.2,3.2 0 0,0 4.5,-6.0 A4.2,4.2 0 0,0 -3.5,-6.7 A3.4,3.4 0 0,0 -5.5,0.2 Z"
-              fill="#323640" stroke="#d9dce3" stroke-width="1.35" stroke-linejoin="round" />
-        <circle cx="-3.2" cy="4.4" r="1.2" fill="#e5f3ff" />
-        <circle cx="0.3" cy="5.4" r="1.2" fill="#e5f3ff" />
-        <circle cx="3.8" cy="4.4" r="1.2" fill="#e5f3ff" />
+              fill="${cloudFill}" stroke="${cloudStroke}" stroke-width="1.35" stroke-linejoin="round" />
+        <circle cx="-3.2" cy="4.4" r="1.2" fill="var(--text-strong)" />
+        <circle cx="0.3" cy="5.4" r="1.2" fill="var(--text-strong)" />
+        <circle cx="3.8" cy="4.4" r="1.2" fill="var(--text-strong)" />
       </g>`,
     };
   }
@@ -716,9 +718,9 @@ function buildWeatherIconSvg(
       ringColor: isNight ? nightRing : dayRing,
       glowColor: isNight ? nightGlow : dayGlow,
       svg: `<g transform="translate(0.3, 0.6)">
-        <circle cx="-3.2" cy="-3.2" r="3.4" fill="#fbdd84" />
+        <circle cx="-3.2" cy="-3.2" r="3.4" fill="var(--color-solar)" />
         <path d="M-4.2,3.6 H5.0 A3.0,3.0 0 0,0 5.0,-2.2 A3.9,3.9 0 0,0 -2.4,-2.9 A3.1,3.1 0 0,0 -4.2,3.6 Z"
-              fill="#353740" stroke="#e2e4ec" stroke-width="1.35" stroke-linejoin="round" />
+              fill="${cloudFill}" stroke="${cloudStroke}" stroke-width="1.35" stroke-linejoin="round" />
       </g>`,
     };
   }
@@ -729,7 +731,7 @@ function buildWeatherIconSvg(
       glowColor: isNight ? nightGlow : dayGlow,
       svg: `<g transform="translate(0.4, 1.0)">
         <path d="M-5.5,2.8 H4.8 A3.3,3.3 0 0,0 4.8,-3.6 A4.3,4.3 0 0,0 -3.4,-4.4 A3.5,3.5 0 0,0 -5.5,2.8 Z"
-              fill="#353740" stroke="#d9dce3" stroke-width="1.4" stroke-linejoin="round" />
+              fill="${cloudFill}" stroke="${cloudStroke}" stroke-width="1.4" stroke-linejoin="round" />
       </g>`,
     };
   }
@@ -741,7 +743,7 @@ function buildWeatherIconSvg(
       glowColor: nightGlow,
       svg: `<g transform="translate(0.5, 0.5)">
         <path d="M2.2,-5.8 A6.0,6.0 0 1,0 5.8,3.2 A4.6,4.6 0 1,1 2.2,-5.8 Z"
-              fill="#fbdd84" />
+              fill="var(--color-solar)" />
       </g>`,
     };
   }
@@ -750,8 +752,8 @@ function buildWeatherIconSvg(
     ringColor: dayRing,
     glowColor: dayGlow,
     svg: `
-      <circle cx="0" cy="0" r="4.2" fill="#fbdd84" />
-      <g stroke="#fbdd84" stroke-width="1.4" stroke-linecap="round">
+      <circle cx="0" cy="0" r="4.2" fill="var(--color-solar)" />
+      <g stroke="var(--color-solar)" stroke-width="1.4" stroke-linecap="round">
         <line x1="0" y1="-8.0" x2="0" y2="-6.3" />
         <line x1="0" y1="6.3" x2="0" y2="8.0" />
         <line x1="-8.0" y1="0" x2="-6.3" y2="0" />
@@ -899,12 +901,10 @@ function updateFlowLines(
 }
 
 function socToBatteryColor(soc: number | null): string {
-  if (soc === null || !Number.isFinite(soc)) return "#6c667d";
-  const t = Math.max(0, Math.min(1, soc / 100));
-  const r = Math.round(68 + (213 - 68) * t);
-  const g = Math.round(63 + (203 - 63) * t);
-  const b = Math.round(86 + (249 - 86) * t);
-  return `rgb(${r}, ${g}, ${b})`;
+  if (soc === null || !Number.isFinite(soc)) return "var(--color-battery-idle)";
+  const t = Math.round(Math.max(0, Math.min(1, soc / 100)) * 100);
+  // 0%: var(--color-battery-bg) (#3f3d45) 〜 100%: var(--color-battery) (#d5cbf9)
+  return `color-mix(in srgb, var(--color-battery) ${t}%, var(--color-battery-bg))`;
 }
 
 /**

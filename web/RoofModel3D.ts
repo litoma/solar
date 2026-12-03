@@ -1,4 +1,11 @@
-export type RGB = [number, number, number];
+import {
+  ORBIT_SEASON_RGB,
+  PV_RGB_COLORS,
+  SCENE_SURFACE_RGB,
+  type RGB,
+} from "./theme";
+
+export type { RGB };
 export type RGBA = [number, number, number, number];
 type Vec3 = [number, number, number];
 
@@ -14,12 +21,7 @@ export interface SolarSnapshot {
 export const SOLAR_PULSE_DURATION = 3.2;
 export const SOLAR_WAVE_COUNT = 2;
 
-export const PV_BASE_COLORS: Record<1 | 2 | 3 | 4, RGB> = {
-  1: [255 / 255, 122 / 255, 24 / 255],  // Neon Orange (#ff7a18)
-  2: [255 / 255, 60 / 255, 166 / 255],  // Neon Pink (#ff3ca6)
-  3: [158 / 255, 255 / 255, 20 / 255],  // Neon Yellow-Green (#9eff14)
-  4: [0 / 255, 229 / 255, 255 / 255],   // Neon Cyan (#00e5ff)
-};
+export const PV_BASE_COLORS: Record<1 | 2 | 3 | 4, RGB> = PV_RGB_COLORS;
 
 function srgbChanToLinear(c: number): number {
   return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
@@ -1016,10 +1018,10 @@ function addSolarPanelMesh(g: GlbBuilder, panel: PanelRect): void {
 export function buildRoofSolarGlb(snapshot: SolarSnapshot, lat: number): Uint8Array {
   const g = new GlbBuilder();
 
-  // 半透明黒(rgb(15, 16, 18))の寄棟屋根 (約14三角形のため負荷増なし)
+  // 半透明ベース色の寄棟屋根 (約14三角形のため負荷増なし)
   g.defineMaterial({
     name: "roof_surface",
-    baseColorFactor: [...srgbToLinear([15 / 255, 16 / 255, 18 / 255]), 0.48],
+    baseColorFactor: [...srgbToLinear(SCENE_SURFACE_RGB.roofSurface), 0.48],
     metallicFactor: 0.0,
     roughnessFactor: 0.94,
     alphaMode: "BLEND",
@@ -1027,14 +1029,14 @@ export function buildRoofSolarGlb(snapshot: SolarSnapshot, lat: number): Uint8Ar
   });
   g.defineMaterial({
     name: "roof_trim",
-    baseColorFactor: [...srgbToLinear([24 / 255, 26 / 255, 30 / 255]), 0.86],
+    baseColorFactor: [...srgbToLinear(SCENE_SURFACE_RGB.roofTrim), 0.86],
     metallicFactor: 0.0,
     roughnessFactor: 0.9,
     alphaMode: "BLEND",
   });
   g.defineMaterial({
     name: "roof_ridge",
-    baseColorFactor: [...srgbToLinear([38 / 255, 41 / 255, 48 / 255]), 1],
+    baseColorFactor: [...srgbToLinear(SCENE_SURFACE_RGB.roofRidge), 1],
     unlit: true,
   });
 
@@ -1086,22 +1088,22 @@ export function buildRoofSolarGlb(snapshot: SolarSnapshot, lat: number): Uint8Ar
   });
   g.defineMaterial({
     name: "orbit_summer",
-    baseColorFactor: [...srgbToLinear([229 / 255, 52 / 255, 61 / 255]), 1],
+    baseColorFactor: [...srgbToLinear(ORBIT_SEASON_RGB.summer), 1],
     unlit: true,
   });
   g.defineMaterial({
     name: "orbit_equinox",
-    baseColorFactor: [...srgbToLinear([166 / 255, 60 / 255, 200 / 255]), 1],
+    baseColorFactor: [...srgbToLinear(ORBIT_SEASON_RGB.equinox), 1],
     unlit: true,
   });
   g.defineMaterial({
     name: "orbit_winter",
-    baseColorFactor: [...srgbToLinear([38 / 255, 93 / 255, 224 / 255]), 1],
+    baseColorFactor: [...srgbToLinear(ORBIT_SEASON_RGB.winter), 1],
     unlit: true,
   });
   g.defineMaterial({
     name: "orbit_today",
-    baseColorFactor: [...srgbToLinear([251 / 255, 221 / 255, 132 / 255]), 1],
+    baseColorFactor: [...srgbToLinear(ORBIT_SEASON_RGB.today), 1],
     unlit: true,
   });
   g.defineMaterial({

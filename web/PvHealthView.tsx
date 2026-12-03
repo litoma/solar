@@ -24,6 +24,7 @@ import {
   type PvStringHealthSummary,
   type WarrantyYearPoint,
 } from "./pvHealth";
+import { CSS_VAR } from "./theme";
 
 const PV_COLOR_MAP = new Map<PvKey, string>(
   PV_SERIES.map((s) => [s.key, s.color]),
@@ -662,7 +663,7 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
             </thead>
             <tbody>
               {health.strings.map((s) => {
-                const color = PV_COLOR_MAP.get(s.key) ?? "#d6d9e4";
+                const color = PV_COLOR_MAP.get(s.key) ?? CSS_VAR.textSecondary;
                 return (
                   <tr key={s.key}>
                     <td className="pv-health-str-col">
@@ -811,7 +812,7 @@ function WarrantyXAxisTick({
         y={0}
         dy={10}
         textAnchor="middle"
-        fill="#8f94a2"
+        fill={CSS_VAR.textMuted}
         fontSize={9.5}
         fontFamily="JetBrains Mono"
       >
@@ -822,7 +823,7 @@ function WarrantyXAxisTick({
         y={0}
         dy={21}
         textAnchor="middle"
-        fill="#6e7382"
+        fill={CSS_VAR.textMuted}
         fontSize={8.5}
         fontFamily="JetBrains Mono"
       >
@@ -880,7 +881,7 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
           cy={dotProps.cy}
           r={4.5}
           fill={getColor(pt)}
-          stroke="#18191d"
+          stroke={CSS_VAR.bgCard}
           strokeWidth={1.5}
         />
       );
@@ -927,12 +928,12 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
               >
                 <defs>
                   <linearGradient id="warrantyFloorFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#fbdd84" stopOpacity={0.22} />
-                    <stop offset="100%" stopColor="#fbdd84" stopOpacity={0.02} />
+                    <stop offset="0%" stopColor={CSS_VAR.solar} stopOpacity={0.22} />
+                    <stop offset="100%" stopColor={CSS_VAR.solar} stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid
-                  stroke="#30333c"
+                  stroke={CSS_VAR.borderSubtle}
                   strokeDasharray="3 3"
                   vertical={false}
                 />
@@ -942,24 +943,24 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
                   interval={0}
                   height={32}
                   tick={<WarrantyXAxisTick />}
-                  axisLine={{ stroke: "#3c3f4a" }}
+                  axisLine={{ stroke: CSS_VAR.borderDefault }}
                   tickLine={false}
                 />
                 <YAxis
                   domain={[minY, maxY]}
                   ticks={minY === 85 && maxY === 110 ? [85, 90, 95, 100, 105, 110] : undefined}
                   tickFormatter={(v) => `${v}%`}
-                  tick={{ fill: "#8f94a2", fontSize: 10, fontFamily: "JetBrains Mono" }}
+                  tick={{ fill: CSS_VAR.textMuted, fontSize: 10, fontFamily: "JetBrains Mono" }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <Tooltip
                   content={<WarrantyCurveTooltip />}
-                  cursor={{ stroke: "#5c6070", strokeDasharray: "3 3" }}
+                  cursor={{ stroke: CSS_VAR.borderStrong, strokeDasharray: "3 3" }}
                 />
                 <ReferenceLine
                   y={87.4}
-                  stroke="#585d6c"
+                  stroke={CSS_VAR.borderStrong}
                   strokeDasharray="3 3"
                 />
                 <Area
@@ -972,38 +973,38 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
                 <Line
                   type="monotone"
                   dataKey="guaranteeFloorPct"
-                  stroke="#fbdd84"
+                  stroke={CSS_VAR.solar}
                   strokeWidth={2}
                   dot={false}
-                  activeDot={{ r: 4, fill: "#fbdd84", stroke: "#18191d", strokeWidth: 1.5 }}
+                  activeDot={{ r: 4, fill: CSS_VAR.solar, stroke: CSS_VAR.bgCard, strokeWidth: 1.5 }}
                   isAnimationActive={false}
                 />
                 <Line
                   type="monotone"
                   dataKey="measuredRetentionPct"
-                  stroke="#38bdf8"
+                  stroke={CSS_VAR.statusInfo}
                   strokeWidth={2}
                   connectNulls={false}
                   dot={renderPointDot(
                     "meas",
                     (pt) => pt.measuredRetentionPct,
-                    (pt) => (pt.belowFloor ? "#f87171" : "#38bdf8"),
+                    (pt) => (pt.belowFloor ? CSS_VAR.statusDanger : CSS_VAR.statusInfo),
                   )}
-                  activeDot={{ r: 5.5, fill: "#38bdf8", stroke: "#18191d", strokeWidth: 1.5 }}
+                  activeDot={{ r: 5.5, fill: CSS_VAR.statusInfo, stroke: CSS_VAR.bgCard, strokeWidth: 1.5 }}
                   isAnimationActive={false}
                 />
                 <Line
                   type="monotone"
                   dataKey="simulatedPacePct"
-                  stroke="#a78bfa"
+                  stroke={CSS_VAR.statusPoa}
                   strokeWidth={2}
                   connectNulls={false}
                   dot={renderPointDot(
                     "pace",
                     (pt) => pt.simulatedPacePct,
-                    () => "#a78bfa",
+                    () => CSS_VAR.statusPoa,
                   )}
-                  activeDot={{ r: 5.5, fill: "#a78bfa", stroke: "#18191d", strokeWidth: 1.5 }}
+                  activeDot={{ r: 5.5, fill: CSS_VAR.statusPoa, stroke: CSS_VAR.bgCard, strokeWidth: 1.5 }}
                   isAnimationActive={false}
                 />
               </ComposedChart>
