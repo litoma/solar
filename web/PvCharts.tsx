@@ -475,7 +475,7 @@ function PvDonutChart({
               />
               <text
                 x={CX}
-                y={CY - 20}
+                y={CY - 29}
                 textAnchor="middle"
                 dominantBaseline="alphabetic"
                 fill={CSS_VAR.solarStroke}
@@ -488,7 +488,7 @@ function PvDonutChart({
               </text>
               <text
                 x={CX}
-                y={CY}
+                y={CY - 9}
                 textAnchor="middle"
                 dominantBaseline="alphabetic"
                 fill={CSS_VAR.textMuted}
@@ -824,7 +824,7 @@ function PvDonutChart({
               {/* 中央エリア: 選択年と年間総発電量 */}
               <text
                 x={CX}
-                y={CY - 22}
+                y={CY - 31}
                 textAnchor="middle"
                 dominantBaseline="alphabetic"
                 fill={CSS_VAR.solar}
@@ -837,7 +837,7 @@ function PvDonutChart({
               </text>
               <text
                 x={CX}
-                y={CY}
+                y={CY - 9}
                 textAnchor="middle"
                 dominantBaseline="alphabetic"
                 fill={CSS_VAR.textStrong}

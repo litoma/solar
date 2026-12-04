@@ -1866,7 +1866,7 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 }
 
 .pv-health-year-num {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 700;
   color: var(--text-strong);
   line-height: 1;
@@ -3731,116 +3731,53 @@ button.pv-inline-code:hover {
   gap: 8px;
 }
 
-.payback-basefee-row {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  border-radius: 10px;
-  padding: 7px 11px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 12px;
-  flex-wrap: wrap;
-}
-
-.payback-basefee-main {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 10px;
-}
-
-.payback-basefee-val {
-  font-family: var(--font-sans);
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-strong);
-  line-height: 1.15;
-}
-
-.payback-tier-grid {
-  display: grid;
-  grid-template-columns: repeat(var(--tier-cols, 3), minmax(0, 1fr));
-  gap: 8px;
-}
-
-.payback-tier-cell {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  border-radius: 10px;
-  padding: 8px 11px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.payback-tier-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2px 6px;
-  flex-wrap: wrap;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  line-height: 1.25;
-}
-
-.payback-tier-stage {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--color-solar-stroke);
-  white-space: nowrap;
-}
-
 .payback-tier-range {
   color: var(--text-secondary);
   white-space: nowrap;
 }
 
-.payback-tier-price {
-  font-family: var(--font-sans);
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--text-strong);
-  line-height: 1.15;
-  white-space: nowrap;
-}
-
 .payback-tier-unit {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 400;
   color: var(--text-secondary);
   margin-left: 2px;
 }
 
-.payback-tiers-note {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  color: var(--text-muted);
-}
-
 .payback-fit-row {
   display: flex;
-  align-items: flex-start;
-  padding: 4px 16px 6px 0;
+  align-items: center;
+  padding: 0 20px 5px 44px;
   font-family: var(--font-mono);
+}
+
+.payback-fit-bands {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.payback-fit-lead-slot {
+  position: relative;
+  min-width: 0;
+  height: 22px;
 }
 
 .payback-fit-axis-label {
-  width: 44px;
-  padding-right: 4px;
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
   gap: 3px;
-  flex-shrink: 0;
+  white-space: nowrap;
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--color-sell);
-  line-height: 18px;
+  line-height: 1;
 }
 
 .payback-fit-help-btn {
@@ -3852,45 +3789,64 @@ button.pv-inline-code:hover {
   color: var(--color-sell) !important;
 }
 
-.payback-fit-bands {
-  flex: 1;
+.payback-fit-chevron-slot {
+  position: relative;
   min-width: 0;
-  display: flex;
-  align-items: flex-start;
+  height: 22px;
+  overflow: visible;
 }
 
-.payback-fit-spacer {
-  min-width: 0;
-}
-
-.payback-fit-segment {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
-  padding: 0 2px;
-}
-
-.payback-fit-arrow-row {
-  width: 100%;
+.payback-fit-chevron {
+  position: absolute;
+  top: 0;
+  bottom: 0;
   display: flex;
   align-items: center;
-  color: var(--color-sell);
-  height: 18px;
+  justify-content: center;
+  color: var(--text-strong);
+  clip-path: polygon(
+    0 0,
+    calc(100% - 8px) 0,
+    100% 50%,
+    calc(100% - 8px) 100%,
+    0 100%,
+    8px 50%
+  );
 }
 
-.payback-fit-arrow-head {
-  width: 7px;
-  height: 9px;
-  flex-shrink: 0;
-  opacity: 0.85;
+.payback-fit-chevron.is-first {
+  left: 0;
+  right: -3px;
+  padding-right: 4px;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 8px) 0,
+    100% 50%,
+    calc(100% - 8px) 100%,
+    0 100%
+  );
 }
 
-.payback-fit-arrow-line {
-  flex: 1;
-  min-width: 4px;
-  height: 1px;
-  background-color: color-mix(in srgb, var(--color-sell) 65%, transparent);
+.payback-fit-chevron.is-middle {
+  left: -3px;
+  right: -3px;
+}
+
+.payback-fit-chevron.is-last {
+  left: -3px;
+  right: -16px;
+}
+
+.payback-fit-chevron.is-tier-1 {
+  background-color: color-mix(in srgb, var(--color-sell) 30%, var(--bg-card));
+}
+
+.payback-fit-chevron.is-tier-2 {
+  background-color: color-mix(in srgb, var(--color-sell) 20%, var(--bg-card));
+}
+
+.payback-fit-chevron.is-tier-3 {
+  background-color: color-mix(in srgb, var(--color-sell) 13%, var(--bg-card));
 }
 
 .payback-fit-price-inline {
@@ -3899,7 +3855,7 @@ button.pv-inline-code:hover {
   letter-spacing: 0.01em;
   color: var(--text-strong);
   white-space: nowrap;
-  padding: 0 5px;
+  line-height: 1;
 }
 
 .payback-fit-price-inline small {
@@ -3909,51 +3865,147 @@ button.pv-inline-code:hover {
   margin-left: 1px;
 }
 
-.payback-contract-cols {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  align-items: stretch;
-}
-
-.payback-contract-pane {
+.payback-contract-matrix {
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
-  padding: 10px;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+}
+
+.payback-matrix-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) minmax(0, 1fr);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.payback-matrix-row.is-header {
+  border-top: none;
+  background-color: var(--bg-surface);
+}
+
+.payback-matrix-corner {
+  padding: 8px 10px;
+}
+
+.payback-matrix-colhead {
+  padding: 8px 12px;
+  border-left: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
-.payback-contract-pane.is-switch {
-  border-color: color-mix(in srgb, var(--color-use) 34%, transparent);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--color-use) 8%, transparent) 0%, color-mix(in srgb, var(--bg-card) 96%, transparent) 100%);
+.payback-matrix-colhead.is-switch {
+  background-color: color-mix(in srgb, var(--color-use) 8%, transparent);
 }
 
-.payback-contract-head {
+.payback-matrix-period {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.payback-matrix-period.is-switch {
+  color: var(--color-use);
+}
+
+.payback-matrix-sub {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.payback-matrix-rowhead {
+  padding: 9px 10px;
+  display: flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background-color: var(--bg-surface);
+}
+
+.payback-matrix-cell {
+  padding: 9px 12px;
+  border-left: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.payback-matrix-cell.is-switch {
+  background-color: color-mix(in srgb, var(--color-use) 5%, transparent);
+}
+
+.payback-matrix-val {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-strong);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.payback-matrix-val.is-switch {
+  color: var(--color-use);
+}
+
+.payback-matrix-tiers {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.payback-matrix-tier-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.payback-matrix-tier-price {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong);
+  white-space: nowrap;
+}
+
+.payback-matrix-switch-flat {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.payback-switch-rate-cell {
-  border-color: color-mix(in srgb, var(--color-use) 28%, transparent);
+.payback-premise-box {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  background-color: color-mix(in srgb, var(--color-use) 8%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, var(--color-use) 30%, transparent);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-primary);
 }
 
-.payback-contract-diff-note {
-  margin-top: auto;
-  line-height: 1.4;
+.payback-premise-text strong {
+  color: var(--text-strong);
 }
 
-.payback-switch-row {
-  border-color: color-mix(in srgb, var(--color-use) 34%, transparent);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--color-use) 8%, transparent) 0%, color-mix(in srgb, var(--bg-surface) 96%, transparent) 100%);
-}
-
-.payback-tier-stage.is-switch {
-  color: var(--color-use);
+.payback-premise-sub {
+  color: var(--text-muted);
+  font-size: 10.5px;
+  margin-left: 4px;
 }
 
 .payback-formula-list {
@@ -3984,6 +4036,15 @@ button.pv-inline-code:hover {
   min-width: 78px;
 }
 
+.payback-formula-tag.is-premise,
+.payback-formula-tag.is-use {
+  color: var(--color-use);
+}
+
+.payback-formula-tag.is-sell {
+  color: var(--color-sell);
+}
+
 .payback-formula-body {
   min-width: 0;
 }
@@ -3997,11 +4058,37 @@ button.pv-inline-code:hover {
   padding: 1px 4px;
 }
 
+.payback-basis-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.payback-basis-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-mono);
+}
+
+.payback-basis-title {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-use);
+  letter-spacing: 0.04em;
+}
+
+.payback-basis-unit {
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
+
 .payback-monthly-basis-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 4px;
-  margin-top: 2px;
 }
 
 .payback-basis-cell {
@@ -4014,7 +4101,8 @@ button.pv-inline-code:hover {
   color: var(--text-secondary);
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  align-items: center;
+  gap: 2px;
 }
 
 .payback-basis-cell.is-actual {
@@ -4023,6 +4111,7 @@ button.pv-inline-code:hover {
 }
 
 .payback-basis-month {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4031,7 +4120,6 @@ button.pv-inline-code:hover {
   color: var(--text-muted);
   border-bottom: 1px solid var(--border-subtle);
   padding-bottom: 1px;
-  margin-bottom: 1px;
 }
 
 .payback-basis-badge {
@@ -4040,28 +4128,11 @@ button.pv-inline-code:hover {
   font-weight: 700;
 }
 
-.payback-basis-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  font-size: 9.5px;
-  line-height: 1.25;
-}
-
-.payback-basis-row .is-lbl {
-  font-size: 8.5px;
+.payback-basis-val {
+  font-size: 11px;
   font-weight: 600;
-  color: var(--text-muted);
-}
-
-.payback-basis-row.is-use,
-.payback-basis-row.is-use .is-lbl {
   color: var(--color-use);
-}
-
-.payback-basis-row.is-solar,
-.payback-basis-row.is-solar .is-lbl {
-  color: var(--color-solar);
+  line-height: 1.2;
 }
 
 .payback-milestones-grid {
@@ -4479,10 +4550,6 @@ button.pv-inline-code:hover {
     gap: 4px 6px;
   }
 
-  .pv-health-year-num {
-    font-size: 18px;
-  }
-
   .pv-health-bar-guide {
     font-size: 8.3px;
     gap: 2.5px;
@@ -4699,65 +4766,103 @@ button.pv-inline-code:hover {
   }
 
   .payback-fit-row {
-    padding: 4px 16px 4px 0;
+    padding: 0 20px 4px 44px;
+  }
+
+  .payback-fit-lead-slot,
+  .payback-fit-chevron-slot {
+    height: 20px;
   }
 
   .payback-fit-axis-label {
-    width: 44px;
-    padding-right: 4px;
-    font-size: 9.5px;
+    right: 5px;
+    font-size: 9px;
+  }
+
+  .payback-fit-chevron {
+    clip-path: polygon(
+      0 0,
+      calc(100% - 6px) 0,
+      100% 50%,
+      calc(100% - 6px) 100%,
+      0 100%,
+      6px 50%
+    );
+  }
+
+  .payback-fit-chevron.is-first {
+    right: -2px;
+    clip-path: polygon(
+      0 0,
+      calc(100% - 6px) 0,
+      100% 50%,
+      calc(100% - 6px) 100%,
+      0 100%
+    );
+  }
+
+  .payback-fit-chevron.is-middle {
+    left: -2px;
+    right: -2px;
+  }
+
+  .payback-fit-chevron.is-last {
+    left: -2px;
+    right: -16px;
   }
 
   .payback-fit-price-inline {
     font-size: 9.5px;
-    padding: 0 3px;
   }
 
   .payback-fit-price-inline small {
     font-size: 7.5px;
   }
 
-  .payback-contract-cols {
-    gap: 6px;
+  .payback-fit-chevron.is-last .payback-fit-price-inline {
+    font-size: 8.8px;
   }
 
-  .payback-contract-pane {
+  .payback-fit-chevron.is-last .payback-fit-price-inline small {
+    display: none;
+  }
+
+  .payback-matrix-row {
+    grid-template-columns: 52px minmax(0, 1.15fr) minmax(0, 0.85fr);
+  }
+
+  .payback-matrix-corner,
+  .payback-matrix-rowhead {
     padding: 7px 6px;
-    gap: 6px;
-  }
-
-  .payback-contract-pane .payback-tier-grid {
-    grid-template-columns: 1fr;
-    gap: 4px;
-  }
-
-  .payback-contract-pane .payback-tier-cell {
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: space-between;
-    padding: 5px 7px;
-  }
-
-  .payback-contract-pane .payback-tier-head {
-    gap: 4px;
-  }
-
-  .payback-contract-pane .payback-tier-price {
-    font-size: 12px;
-  }
-
-  .payback-contract-pane .payback-basefee-row {
-    padding: 5px 7px;
-  }
-
-  .payback-contract-pane .payback-basefee-val {
-    font-size: 13px;
-  }
-
-  .payback-contract-pane .payback-tiers-note {
     font-size: 9.5px;
   }
 
+  .payback-matrix-colhead,
+  .payback-matrix-cell {
+    padding: 7px 8px;
+  }
+
+  .payback-matrix-period {
+    font-size: 10px;
+  }
+
+  .payback-matrix-sub {
+    font-size: 8.8px;
+  }
+
+  .payback-matrix-val {
+    font-size: 13px;
+  }
+
+  .payback-matrix-tier-row {
+    font-size: 9.5px;
+  }
+
+  .payback-matrix-tier-price {
+    font-size: 11.5px;
+  }
+
+  .payback-premise-box,
   .payback-formula-item {
     flex-direction: column;
     gap: 3px;
@@ -4776,12 +4881,8 @@ button.pv-inline-code:hover {
     padding: 4px 4px;
   }
 
-  .payback-basis-row {
-    font-size: 9px;
-  }
-
-  .payback-basis-row .is-lbl {
-    font-size: 8px;
+  .payback-basis-val {
+    font-size: 10.5px;
   }
 
   .payback-milestones-grid {
@@ -4803,26 +4904,6 @@ button.pv-inline-code:hover {
 
   .payback-milestones-grid .sim-month-pct {
     font-size: 9.5px;
-  }
-
-  .payback-tier-grid {
-    gap: 6px;
-  }
-
-  .payback-tier-cell {
-    padding: 7px 8px;
-  }
-
-  .payback-tier-head {
-    font-size: 9.5px;
-  }
-
-  .payback-tier-stage {
-    font-size: 10px;
-  }
-
-  .payback-tier-price {
-    font-size: 14px;
   }
 
   .payback-tier-unit {
