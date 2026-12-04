@@ -27,12 +27,9 @@ import {
 import { CSS_VAR } from "./theme";
 import { ScrambleNum, ScrambleText } from "./randomText";
 
-// 月別の推定発電量 (kWh) と英語短縮月名
+// 月別の推定発電量 (kWh)
 const MONTHLY_EST_KWH: Record<number, number> = Object.fromEntries(
   CANATARO_BASE_SIMULATION.map((m) => [m.month, m.estimatedKwh]),
-);
-const MONTH_SHORT_LABELS: Record<number, string> = Object.fromEntries(
-  CANATARO_BASE_SIMULATION.map((m) => [m.month, m.label]),
 );
 
 const DAYS_IN_MONTH: Record<number, number> = {
@@ -755,7 +752,7 @@ export function PaybackChartView({
       price: buyTariff.tier1YenPerKwh,
     },
     {
-      range: `${buyTariff.tier1MaxKwh + 1}〜${buyTariff.tier2MaxKwh} kWh`,
+      range: `〜${buyTariff.tier2MaxKwh} kWh`,
       price: buyTariff.tier2YenPerKwh,
     },
     {
@@ -1358,7 +1355,7 @@ export function PaybackChartView({
                   </div>
                   <div className="payback-matrix-cell is-switch" role="cell">
                     <div className="payback-matrix-switch-flat">
-                      <span className="payback-tier-range">一律 (全使用量)</span>
+                      <span className="payback-tier-range">一律</span>
                       <span className="payback-matrix-val is-switch">
                         ¥{POST_SWITCH_UNIT_YEN_PER_KWH}
                         <span className="payback-tier-unit">/kWh</span>
@@ -1373,102 +1370,145 @@ export function PaybackChartView({
               <div className="sim-summary-head">
                 <span className="sim-summary-title">料金比較条件・算出根拠</span>
                 <span className="ef-outline-badge payback-badge-gold">
-                  実績反映: 消費<ScrambleNum value={String(actualLoadMonthCount)} />ヶ月 / 発電
+                  実績反映: USE <ScrambleNum value={String(actualLoadMonthCount)} />ヶ月 / 発電{" "}
                   <ScrambleNum value={String(actualSolarMonthCount)} />ヶ月
                 </span>
               </div>
 
               <div className="payback-premise-box">
-                <span className="payback-formula-tag is-premise">回収前提</span>
+                <span className="payback-tree-tag is-premise">回収前提</span>
                 <span className="payback-premise-text">
-                  投資回収額 ＝ <strong>電気代削減額</strong> ＋ <strong>売電額</strong>
+                  <strong>投資回収額 ＝ 電気代削減額 ＋ 売電額</strong>
                   <span className="payback-premise-sub">
-                    （太陽光なし側は将来も現行の3段階従量契約を継続する想定で比較）
+                    （太陽光なし側は将来も現行の3段階従量契約を継続する前提で比較）
                   </span>
                 </span>
               </div>
 
-              <div className="payback-formula-list">
-                <div className="payback-formula-item">
-                  <span className="payback-formula-tag is-use">削減額</span>
-                  <span className="payback-formula-body">
-                    <span>
-                      <code>〜2027/09</code> 現行料金(消費量 L) − 現行料金(買電量 B)
-                    </span>
-                    <br />
-                    <span>
-                      <code>2027/10〜</code> 現行料金(消費量 L) − (買電量 B × ¥
+              <div className="payback-tree-branches">
+                <div className="payback-branch-card is-use">
+                  <div className="payback-branch-head">
+                    <span className="payback-tree-tag is-use">電気代削減額</span>
+                    <button
+                      type="button"
+                      className="payback-help-chip"
+                      aria-label="USEの解説を表示"
+                      title="USEの用語解説"
+                      onClick={() => {
+                        window.dispatchEvent(
+                          new CustomEvent("pv-open-help", { detail: "USE" }),
+                        );
+                      }}
+                    >
+                      <span>USE</span>
+                      <span className="pv-health-help-btn payback-inline-q" aria-hidden="true">
+                        ?
+                      </span>
+                    </button>
+                  </div>
+                  <div className="payback-branch-eqs">
+                    <div>
+                      <code>〜2027/09</code> 現行料金(USE) − 現行料金(B)
+                    </div>
+                    <div>
+                      <code>2027/10〜</code> 現行料金(USE) − (B × ¥
                       {POST_SWITCH_UNIT_YEN_PER_KWH}/kWh)
+                    </div>
+                  </div>
+                  <div className="payback-branch-sub">
+                    <span className="payback-sub-arrow">↳</span>
+                    <span>
+                      <code>買電量 B ＝ USE − S</code>
                     </span>
-                  </span>
+                  </div>
                 </div>
-                <div className="payback-formula-item">
-                  <span className="payback-formula-tag is-sell">売電額</span>
-                  <span className="payback-formula-body">
-                    <code>売電量 E × 期間別FIT単価</code>（2027/04〜{" "}
-                    <code>¥{tier1.priceYenPerKwh}</code>、5〜10年目{" "}
-                    <code>¥{tier2.priceYenPerKwh}</code>、11年目〜{" "}
-                    <code>¥{tier3.priceYenPerKwh}/kWh</code>）
-                  </span>
-                </div>
-                <div className="payback-formula-item">
-                  <span className="payback-formula-tag">消費量 Lₘ</span>
-                  <span className="payback-formula-body">
-                    15日以上の実測月がある月は日割り実績値を使用し、未観測月は月別の過去実績から直近重視の加重平均{" "}
-                    <code>wᵢ = 2ⁱ</code> で算出。
-                  </span>
-                </div>
-                <div className="payback-formula-item">
-                  <span className="payback-formula-tag">発電量 Gᵧ,ₘ</span>
-                  <span className="payback-formula-body">
-                    15日以上の実測月は年0基準へ割戻した同加重平均 <code>wᵢ = 2ⁱ</code>、未観測月は
-                    CanaTARO 試算値を採用し、各年の経年劣化 <code>-0.4%/年</code> を反映。
-                  </span>
-                </div>
-                <div className="payback-formula-item">
-                  <span className="payback-formula-tag">配分・売電 E</span>
-                  <span className="payback-formula-body">
-                    実測日平均買電{" "}
-                    <code>
-                      <ScrambleNum value={observedDailyBuyKwh.toFixed(2)} /> kWh/日
-                    </code>{" "}
-                    を買電下限 <code>B_floor = min(Lₘ, 日平均買電×日数)</code> として自家消費{" "}
-                    <code>S = min(G, max(0, Lₘ − B_floor))</code>、買電{" "}
-                    <code>B = Lₘ − S</code>、売電 <code>E = max(0, G − S)</code>
-                    （確定月は実測値、当月は実績+残日数按分）。
-                  </span>
+
+                <div className="payback-branch-card is-sell">
+                  <div className="payback-branch-head">
+                    <span className="payback-tree-tag is-sell">売電額</span>
+                    <button
+                      type="button"
+                      className="payback-help-chip is-sell"
+                      aria-label="FITの解説を表示"
+                      title="FITの用語解説"
+                      onClick={() => {
+                        window.dispatchEvent(
+                          new CustomEvent("pv-open-help", { detail: "FIT" }),
+                        );
+                      }}
+                    >
+                      <span>FIT</span>
+                      <span className="pv-health-help-btn payback-inline-q" aria-hidden="true">
+                        ?
+                      </span>
+                    </button>
+                  </div>
+                  <div className="payback-branch-eqs">
+                    <div>
+                      <code>売電額 ＝ 売電量 E × 期間別FIT単価</code>
+                    </div>
+                    <div className="payback-tiers-note">
+                      2027/04〜 ¥{tier1.priceYenPerKwh} → 5〜10年目 ¥{tier2.priceYenPerKwh} →
+                      11年目〜 ¥{tier3.priceYenPerKwh}/kWh
+                    </div>
+                  </div>
+                  <div className="payback-branch-sub">
+                    <span className="payback-sub-arrow">↳</span>
+                    <span>
+                      <code>売電量 E ＝ max(0, G − S)</code>
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              <div className="payback-basis-section">
-                <div className="payback-basis-header">
-                  <span className="payback-basis-title">月別想定 USE</span>
-                  <span className="payback-basis-unit">kWh/月 · 緑枠 = 実測値</span>
-                </div>
-                <div
-                  className="payback-monthly-basis-grid"
-                  aria-label="Monthly USE baseline values"
-                >
-                  {Array.from({ length: 12 }, (_, idx) => monthlyProfiles[idx + 1]).map(
-                    (p) => (
-                      <div
-                        key={p.month}
-                        className={`payback-basis-cell${
-                          p.loadSource === "actual" ? " is-actual" : ""
-                        }`}
+              <div className="payback-vars-section">
+                <div className="payback-vars-label">G・S の分解定義（両式の共通要素）</div>
+                <div className="payback-vars-grid">
+                  <div className="payback-var-card">
+                    <div className="payback-branch-head">
+                      <span className="payback-tree-tag is-solar">G (発電量)</span>
+                      <button
+                        type="button"
+                        className="payback-help-chip"
+                        aria-label="CanaTAROの解説を表示"
+                        title="CanaTAROの用語解説"
+                        onClick={() => {
+                          window.dispatchEvent(
+                            new CustomEvent("pv-open-help", { detail: "CANATARO" }),
+                          );
+                        }}
                       >
-                        <div className="payback-basis-month">
-                          <span>{MONTH_SHORT_LABELS[p.month] || p.month}</span>
-                          {p.loadSource === "actual" ? (
-                            <span className="payback-basis-badge">ACT</span>
-                          ) : null}
-                        </div>
-                        <div className="payback-basis-val">
-                          <ScrambleNum value={String(Math.round(p.loadKwh))} />
-                        </div>
-                      </div>
-                    ),
-                  )}
+                        <span>CanaTARO</span>
+                        <span className="pv-health-help-btn payback-inline-q" aria-hidden="true">
+                          ?
+                        </span>
+                      </button>
+                    </div>
+                    <div className="payback-var-eq">
+                      <code>G ＝ 年0基準 × 経年劣化 (−0.4%/年)</code>
+                    </div>
+                    <p className="payback-var-desc">
+                      15日以上の確定月は年0基準へ割戻した加重平均 <code>wᵢ = 2ⁱ</code>、未観測月は
+                      CanaTARO 試算値を採用。
+                    </p>
+                  </div>
+
+                  <div className="payback-var-card">
+                    <div className="payback-branch-head">
+                      <span className="payback-tree-tag is-use">S (自家消費量)</span>
+                    </div>
+                    <div className="payback-var-eq">
+                      <code>S ＝ min(G, max(0, USE − B_floor))</code>
+                    </div>
+                    <p className="payback-var-desc">
+                      待機電力等の残存買電下限{" "}
+                      <code>
+                        B_floor = min(USE, <ScrambleNum value={observedDailyBuyKwh.toFixed(2)} />{" "}
+                        kWh/日 × 日数)
+                      </code>{" "}
+                      を残した分を自家消費へ配分（確定月は実測値、当月は実績+残日数按分）。
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>

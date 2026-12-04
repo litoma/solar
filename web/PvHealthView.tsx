@@ -67,6 +67,7 @@ type SiteHelpTermKey =
   | "PR"
   | "PV_RETENTION"
   | "SIMULATED_PACE"
+  | "USE"
   | "WARRANTY_CURVE"
   | "YIELD";
 
@@ -93,6 +94,7 @@ const SITE_HELP_ORDER: readonly SiteHelpTermKey[] = [
   "PR",
   "PV_RETENTION",
   "SIMULATED_PACE",
+  "USE",
   "WARRANTY_CURVE",
   "YIELD",
 ];
@@ -242,6 +244,15 @@ function buildSiteHelpCatalog(
         "）のみ対象（不完全日・推計日・当日は除外のため、全日・",
         { code: "PCS", target: "PCS" },
         " 出力集計の月別グラフと数値差あり）",
+      ],
+    },
+    USE: {
+      key: "USE",
+      title: "USE",
+      segments: [
+        "月間消費電力量（Consumption）。投資回収計算では、15日以上の確定実測月がある月は日割り実績値を使用し、未観測月は過去の同月実績から直近重視の指数加重平均 ",
+        { code: "wᵢ = 2ⁱ" },
+        "（1:2:4…）で算出しています。",
       ],
     },
   };

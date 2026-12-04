@@ -1,7 +1,7 @@
 import React from "react";
 
-/** デフォルトのランダム数字アニメーション時間 (ms: 1〜2秒の範囲) */
-export const SCRAMBLE_DURATION_MS = 1400;
+/** デフォルトのランダム数字アニメーション時間 (ms: 1.0秒) */
+export const SCRAMBLE_DURATION_MS = 1000;
 /** 表示更新間隔 (ms: ~22fps で数字が判読できる速度に制御) */
 const SCRAMBLE_STEP_MS = 45;
 
