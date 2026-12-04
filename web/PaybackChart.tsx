@@ -25,6 +25,7 @@ import {
   getAnnualDegradationFactor,
 } from "./pvHealth";
 import { CSS_VAR } from "./theme";
+import { ScrambleNum, ScrambleText } from "./randomText";
 
 // 月別の推定発電量 (kWh) と英語短縮月名
 const MONTHLY_EST_KWH: Record<number, number> = Object.fromEntries(
@@ -847,12 +848,12 @@ export function PaybackChartView({
                   PAYBACK TOTAL (RECOVERED / TARGET)
                 </span>
                 <span className="ef-outline-badge sim-pct-badge">
-                  {actualPct.toFixed(2)}%
+                  <ScrambleNum value={`${actualPct.toFixed(2)}%`} />
                 </span>
               </div>
               <div className="payback-val-row">
                 <div className="sim-summary-val">
-                  ¥{payback.totalBenefitYen.toLocaleString("ja-JP")}
+                  ¥<ScrambleNum value={payback.totalBenefitYen.toLocaleString("ja-JP")} />
                   <span className="sim-summary-sep">/</span>
                   <span className="sim-summary-target">
                     ¥{targetYen.toLocaleString("ja-JP")}
@@ -879,10 +880,10 @@ export function PaybackChartView({
                 />
               </div>
               <div className="payback-progress-sub">
-                Active {payback.activeDays}{" "}
+                Active <ScrambleNum value={String(payback.activeDays)} />{" "}
                 {payback.activeDays === 1 ? "day" : "days"} · Total{" "}
-                {payback.totalSolarKwh.toFixed(1)} kWh (Avg. ¥
-                {avgDailyBenefitYen.toLocaleString("ja-JP")}/day)
+                <ScrambleNum value={payback.totalSolarKwh.toFixed(1)} /> kWh (Avg. ¥
+                <ScrambleNum value={avgDailyBenefitYen.toLocaleString("ja-JP")} />/day)
               </div>
             </div>
           </div>
@@ -1029,7 +1030,8 @@ export function PaybackChartView({
                             fontWeight={700}
                             fontFamily="JetBrains Mono, monospace"
                           >
-                            PAYBACK ~{planYearsPart}y {planMonthsPart}m
+                            PAYBACK ~<ScrambleText text={String(planYearsPart)} />y{" "}
+                            <ScrambleText text={String(planMonthsPart)} />m
                           </text>
                           <text
                             x={tx}
@@ -1040,7 +1042,7 @@ export function PaybackChartView({
                             fontSize={9.5}
                             fontFamily="JetBrains Mono, monospace"
                           >
-                            Est. {breakEvenYm}
+                            Est. <ScrambleText text={breakEvenYm} />
                           </text>
                         </g>
                       );
@@ -1278,10 +1280,12 @@ export function PaybackChartView({
                 <div key={pt.yearIndex} className={cellCls}>
                   <span className="sim-month-name">{pt.label}</span>
                   <span className="sim-month-val">
-                    {formatCompactYen(pt.projectedCumYen)}
+                    <ScrambleNum value={formatCompactYen(pt.projectedCumYen)} />
                   </span>
                   <span className="sim-month-pct">
-                    {pt.pctOfTarget.toFixed(pt.pctOfTarget < 10 ? 1 : 0)}%
+                    <ScrambleNum
+                      value={`${pt.pctOfTarget.toFixed(pt.pctOfTarget < 10 ? 1 : 0)}%`}
+                    />
                   </span>
                 </div>
               );
@@ -1369,7 +1373,8 @@ export function PaybackChartView({
               <div className="sim-summary-head">
                 <span className="sim-summary-title">料金比較条件・算出根拠</span>
                 <span className="ef-outline-badge payback-badge-gold">
-                  実績反映: 消費{actualLoadMonthCount}ヶ月 / 発電{actualSolarMonthCount}ヶ月
+                  実績反映: 消費<ScrambleNum value={String(actualLoadMonthCount)} />ヶ月 / 発電
+                  <ScrambleNum value={String(actualSolarMonthCount)} />ヶ月
                 </span>
               </div>
 
@@ -1423,7 +1428,10 @@ export function PaybackChartView({
                 <div className="payback-formula-item">
                   <span className="payback-formula-tag">配分・売電 E</span>
                   <span className="payback-formula-body">
-                    実測日平均買電 <code>{observedDailyBuyKwh.toFixed(2)} kWh/日</code>{" "}
+                    実測日平均買電{" "}
+                    <code>
+                      <ScrambleNum value={observedDailyBuyKwh.toFixed(2)} /> kWh/日
+                    </code>{" "}
                     を買電下限 <code>B_floor = min(Lₘ, 日平均買電×日数)</code> として自家消費{" "}
                     <code>S = min(G, max(0, Lₘ − B_floor))</code>、買電{" "}
                     <code>B = Lₘ − S</code>、売電 <code>E = max(0, G − S)</code>
@@ -1455,7 +1463,9 @@ export function PaybackChartView({
                             <span className="payback-basis-badge">ACT</span>
                           ) : null}
                         </div>
-                        <div className="payback-basis-val">{Math.round(p.loadKwh)}</div>
+                        <div className="payback-basis-val">
+                          <ScrambleNum value={String(Math.round(p.loadKwh))} />
+                        </div>
                       </div>
                     ),
                   )}

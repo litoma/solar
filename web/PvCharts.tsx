@@ -1,6 +1,7 @@
 import React from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { CSS_VAR } from "./theme";
+import { ScrambleText } from "./randomText";
 
 export interface PvMonthlyRecord {
   ym: string;
@@ -588,8 +589,13 @@ function PvDonutChart({
                             fontWeight={600}
                             fontFamily="JetBrains Mono, monospace"
                           >
-                            <tspan fill={d.textColor}>{d.sharePct.toFixed(1)}%</tspan>
-                            <tspan fill={CSS_VAR.textPrimary}> · {d.kwh.toFixed(1)}kWh</tspan>
+                            <tspan fill={d.textColor}>
+                              <ScrambleText text={`${d.sharePct.toFixed(1)}%`} />
+                            </tspan>
+                            <tspan fill={CSS_VAR.textPrimary}>
+                              {" · "}
+                              <ScrambleText text={`${d.kwh.toFixed(1)}kWh`} />
+                            </tspan>
                           </text>
                         </g>
                       ) : isCompact ? (
@@ -614,7 +620,7 @@ function PvDonutChart({
                             fontWeight={700}
                             fontFamily="JetBrains Mono, monospace"
                           >
-                            {d.sharePct.toFixed(1)}%
+                            <ScrambleText text={`${d.sharePct.toFixed(1)}%`} />
                           </text>
                           {d.isMerged && (
                             <text
@@ -627,7 +633,7 @@ function PvDonutChart({
                               fontWeight={500}
                               fontFamily="JetBrains Mono, monospace"
                             >
-                              {d.kwh.toFixed(1)} kWh
+                              <ScrambleText text={d.kwh.toFixed(1)} /> kWh
                             </text>
                           )}
                         </g>
@@ -653,7 +659,7 @@ function PvDonutChart({
                             fontWeight={700}
                             fontFamily="JetBrains Mono, monospace"
                           >
-                            {d.sharePct.toFixed(1)}%
+                            <ScrambleText text={`${d.sharePct.toFixed(1)}%`} />
                           </text>
                           <text
                             x={labelPos.x}
@@ -665,7 +671,7 @@ function PvDonutChart({
                             fontWeight={500}
                             fontFamily="JetBrains Mono, monospace"
                           >
-                            {d.kwh.toFixed(1)} kWh
+                            <ScrambleText text={d.kwh.toFixed(1)} /> kWh
                           </text>
                         </g>
                       )}
@@ -746,7 +752,7 @@ function PvDonutChart({
                             fontWeight={600}
                             fontFamily="JetBrains Mono, monospace"
                           >
-                            {s.sharePct.toFixed(1)}%
+                            <ScrambleText text={`${s.sharePct.toFixed(1)}%`} />
                           </text>
                         </g>
                       ) : isCompact ? (
@@ -773,7 +779,7 @@ function PvDonutChart({
                             fontWeight={700}
                             fontFamily="JetBrains Mono, monospace"
                           >
-                            {s.sharePct.toFixed(1)}%
+                            <ScrambleText text={`${s.sharePct.toFixed(1)}%`} />
                           </text>
                         </g>
                       ) : (
@@ -800,7 +806,7 @@ function PvDonutChart({
                             fontWeight={700}
                             fontFamily="JetBrains Mono, monospace"
                           >
-                            {s.sharePct.toFixed(1)}%
+                            <ScrambleText text={`${s.sharePct.toFixed(1)}%`} />
                           </text>
                           <text
                             x={labelPos.x}
@@ -812,7 +818,7 @@ function PvDonutChart({
                             fontWeight={500}
                             fontFamily="JetBrains Mono, monospace"
                           >
-                            {s.kwh.toFixed(1)} kWh
+                            <ScrambleText text={s.kwh.toFixed(1)} /> kWh
                           </text>
                         </g>
                       )}
@@ -844,8 +850,9 @@ function PvDonutChart({
                 fontSize={totalFontSize}
                 fontWeight={600}
                 fontFamily="'Space Grotesk', sans-serif"
+                style={{ fontVariantNumeric: "tabular-nums" }}
               >
-                {annual.total.toFixed(1)}
+                <ScrambleText text={annual.total.toFixed(1)} />
                 <tspan fill={CSS_VAR.textSecondary} fontSize={10} fontWeight={500}>
                   {" "}kWh
                 </tspan>

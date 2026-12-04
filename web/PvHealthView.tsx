@@ -25,6 +25,7 @@ import {
   type WarrantyYearPoint,
 } from "./pvHealth";
 import { CSS_VAR } from "./theme";
+import { ScrambleNum } from "./randomText";
 
 const PV_COLOR_MAP = new Map<PvKey, string>(
   PV_SERIES.map((s) => [s.key, s.textColor]),
@@ -569,9 +570,13 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
             <span
               className={`pv-health-valid-pill ${health.measuredValidDays > 0 ? "is-healthy" : ""}`}
             >
-              {health.measuredValidDays > 0
-                ? `${health.measuredValidDays} valid days`
-                : "Collecting"}
+              {health.measuredValidDays > 0 ? (
+                <>
+                  <ScrambleNum value={String(health.measuredValidDays)} /> valid days
+                </>
+              ) : (
+                "Collecting"
+              )}
             </span>
           </div>
 
@@ -579,7 +584,7 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
             <div className="pv-health-term-main">
               <span className="pv-health-term-val-group">
                 <span className={`pv-health-year-num ${prToneClass(arrayPrStatus)}`}>
-                  {formatPct(health.arrayPrPct)}
+                  <ScrambleNum value={formatPct(health.arrayPrPct)} />
                 </span>
                 <span className="pv-health-year-denom">/ 100%</span>
               </span>
@@ -673,23 +678,23 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
                     </td>
                     <td className="pv-health-dir-col">{s.direction}</td>
                     <td className="is-num">
-                      {s.ratedKw.toFixed(3)}
+                      <ScrambleNum value={s.ratedKw.toFixed(3)} />
                       <span className="pv-spec-unit">kW</span>
                     </td>
                     <td className="is-num">
-                      {s.specificYieldKwhPerKwp.toFixed(1)}
+                      <ScrambleNum value={s.specificYieldKwhPerKwp.toFixed(1)} />
                       <span className="pv-spec-unit pv-health-yield-unit">kWh/kWp</span>
                     </td>
                     <td className="is-num">
-                      {s.actualKwh.toFixed(1)}
+                      <ScrambleNum value={s.actualKwh.toFixed(1)} />
                       <span className="pv-spec-unit">kWh</span>
                     </td>
                     <td className="is-num">
-                      {s.expectedPoaTempKwh.toFixed(1)}
+                      <ScrambleNum value={s.expectedPoaTempKwh.toFixed(1)} />
                       <span className="pv-spec-unit">kWh</span>
                     </td>
                     <td className={`is-num pv-health-pr-cell ${prToneClass(s.status)}`}>
-                      {formatPct(s.prPct)}
+                      <ScrambleNum value={formatPct(s.prPct)} />
                     </td>
                   </tr>
                 );
@@ -700,23 +705,23 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
                 </td>
                 <td className="pv-health-dir-col">—</td>
                 <td className="is-num">
-                  {totalRatedKw.toFixed(3)}
+                  <ScrambleNum value={totalRatedKw.toFixed(3)} />
                   <span className="pv-spec-unit">kW</span>
                 </td>
                 <td className="is-num">
-                  {totalSpecificYield.toFixed(1)}
+                  <ScrambleNum value={totalSpecificYield.toFixed(1)} />
                   <span className="pv-spec-unit pv-health-yield-unit">kWh/kWp</span>
                 </td>
                 <td className="is-num">
-                  {health.totalMeasuredKwh.toFixed(1)}
+                  <ScrambleNum value={health.totalMeasuredKwh.toFixed(1)} />
                   <span className="pv-spec-unit">kWh</span>
                 </td>
                 <td className="is-num">
-                  {health.totalExpectedPoaTempKwh.toFixed(1)}
+                  <ScrambleNum value={health.totalExpectedPoaTempKwh.toFixed(1)} />
                   <span className="pv-spec-unit">kWh</span>
                 </td>
                 <td className={`is-num pv-health-pr-cell ${prToneClass(arrayPrStatus)}`}>
-                  {formatPct(health.arrayPrPct)}
+                  <ScrambleNum value={formatPct(health.arrayPrPct)} />
                 </td>
               </tr>
             </tbody>
@@ -738,12 +743,14 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
 
           <div className="pv-health-pair-main">
             <span className={`pv-health-pair-ratio ${pairMeta.className}`}>
-              {formatPct(ratioVal)}
+              <ScrambleNum value={formatPct(ratioVal)} />
             </span>
             {health.pv1VsPv3.deltaPct !== null && (
               <span className="pv-health-pair-delta">
-                {health.pv1VsPv3.deltaPct >= 0 ? "+" : ""}
-                {health.pv1VsPv3.deltaPct.toFixed(1)}% vs matched
+                <ScrambleNum
+                  value={`${health.pv1VsPv3.deltaPct >= 0 ? "+" : ""}${health.pv1VsPv3.deltaPct.toFixed(1)}%`}
+                />{" "}
+                vs matched
               </span>
             )}
           </div>
@@ -775,11 +782,11 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
 
           <div className="pv-health-pair-values">
             <span className="pv-health-pair-num">
-              {health.pv1VsPv3.pv1SpecificYield.toFixed(1)}
+              <ScrambleNum value={health.pv1VsPv3.pv1SpecificYield.toFixed(1)} />
               <span className="pv-unit-tight">kWh/kWp</span>
             </span>
             <span className="pv-health-pair-num">
-              {health.pv1VsPv3.pv3SpecificYield.toFixed(1)}
+              <ScrambleNum value={health.pv1VsPv3.pv3SpecificYield.toFixed(1)} />
               <span className="pv-unit-tight">kWh/kWp</span>
             </span>
           </div>

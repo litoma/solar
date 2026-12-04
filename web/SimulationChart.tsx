@@ -22,6 +22,7 @@ import {
   getAnnualDegradationFactor,
 } from "./pvHealth";
 import { CSS_VAR, THEME_CHANGE_EVENT, getActiveTheme } from "./theme";
+import { ScrambleNum } from "./randomText";
 
 export interface MonthlySimItem {
   month: number;
@@ -317,15 +318,15 @@ function SimulationChartView({
               ANNUAL TOTAL (ACTUAL / ESTIMATED)
             </span>
             <span className="pv-health-floor-pill sim-annual-pct-pill">
-              {totalPct.toFixed(1)}%
+              <ScrambleNum value={`${totalPct.toFixed(1)}%`} />
             </span>
           </div>
           <div className="sim-summary-val">
-            {totalActualKwh.toLocaleString("ja-JP")}
+            <ScrambleNum value={totalActualKwh.toLocaleString("ja-JP")} />
             <span className="sim-annual-unit">kWh</span>
             <span className="sim-summary-sep">/</span>
             <span className="sim-summary-target">
-              {annualEstimatedKwh.toLocaleString("ja-JP")}
+              <ScrambleNum value={annualEstimatedKwh.toLocaleString("ja-JP")} />
               <span className="pv-unit-tight">kWh</span>
             </span>
           </div>
@@ -353,7 +354,7 @@ function SimulationChartView({
               <React.Fragment key={s.key}>
                 {idx > 0 ? <span className="sim-pv-plus">+</span> : null}
                 <span style={{ color: s.color }}>
-                  {annualPvTotals[s.key].toFixed(1)}
+                  <ScrambleNum value={annualPvTotals[s.key].toFixed(1)} />
                   {idx === PV_SERIES.length - 1 ? (
                     <>
                       {" "}
@@ -530,14 +531,16 @@ function SimulationChartView({
             >
               <span className="sim-month-name">{m.label}</span>
               <span className="sim-month-val">
-                {m.actualKwh > 0 ? m.actualKwh : "0"}
-                <small>/{m.estimatedKwh}</small>
+                <ScrambleNum value={m.actualKwh > 0 ? String(m.actualKwh) : "0"} />
+                <small>
+                  /<ScrambleNum value={String(m.estimatedKwh)} />
+                </small>
               </span>
               <span
                 className={`sim-month-pct ${pctStateClass}`}
                 style={dynamicColor ? { color: dynamicColor } : undefined}
               >
-                {m.pct.toFixed(1)}%
+                <ScrambleNum value={`${m.pct.toFixed(1)}%`} />
               </span>
             </div>
           );

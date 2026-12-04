@@ -988,8 +988,14 @@ html[data-theme="light"] .theme-icon-sun {
 }
 
 /* 2段目の数値(40px)と単位 kW (21px) */
+.rand-num {
+  font-variant-numeric: tabular-nums;
+  display: inline;
+}
+
 .ef-card-value {
   font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: 40px;
   font-weight: 500;
   color: var(--text-primary);
@@ -1175,6 +1181,7 @@ html[data-theme="light"] .theme-icon-sun {
 
 .ef-batt-value {
   font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: 40px;
   font-weight: 500;
   color: var(--text-primary);
@@ -3282,6 +3289,7 @@ button.pv-inline-code:hover {
 
 .sim-summary-val {
   font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: 22px;
   font-weight: 500;
   color: var(--text-strong);

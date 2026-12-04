@@ -11,6 +11,7 @@ import {
   YAxis,
 } from "recharts";
 import { CSS_VAR } from "./theme";
+import { ScrambleText } from "./randomText";
 
 export type FlowSourceKey = "solar" | "battIn" | "buy" | "other";
 export type FlowTargetKey = "use" | "battOut" | "sell" | "loss";
@@ -551,7 +552,7 @@ function DailySankeyChart({
             {theme.subLabel}
           </tspan>
           <tspan x={cx} dy={13} fill={theme.valueColor} fontSize={11} fontWeight={600}>
-            {box.val.toFixed(2)}
+            <ScrambleText text={box.val.toFixed(2)} />
             <tspan fill={CSS_VAR.textSecondary} fontSize={9.5} fontWeight={500}>
               {" kWh"}
             </tspan>
@@ -566,7 +567,7 @@ function DailySankeyChart({
             {theme.label}
           </tspan>
           <tspan x={cx} dy={13} fill={theme.valueColor} fontSize={11} fontWeight={600}>
-            {box.val.toFixed(2)}
+            <ScrambleText text={box.val.toFixed(2)} />
             <tspan fill={CSS_VAR.textSecondary} fontSize={9.5} fontWeight={500}>
               {" kWh"}
             </tspan>
@@ -584,7 +585,10 @@ function DailySankeyChart({
         fontFamily="JetBrains Mono, monospace"
       >
         <tspan fill={theme.titleColor}>{theme.label}</tspan>
-        <tspan fill={theme.valueColor}>{` ${box.val.toFixed(2)}`}</tspan>
+        <tspan fill={theme.valueColor}>
+          {" "}
+          <ScrambleText text={box.val.toFixed(2)} />
+        </tspan>
         <tspan fill={CSS_VAR.textSecondary} fontSize={9} fontWeight={500}>
           {" kWh"}
         </tspan>
@@ -751,7 +755,7 @@ function DailySankeyChart({
             fontSize={12}
             fontFamily="JetBrains Mono, monospace"
           >
-            0.00 kWh
+            <ScrambleText text="0.00" /> kWh
           </text>
         ) : (
           <>

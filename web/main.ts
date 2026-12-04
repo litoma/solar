@@ -22,6 +22,12 @@ import {
   type MonthlyTotalsData,
 } from "./SummaryCharts";
 import { applyTheme, getActiveTheme } from "./theme";
+import {
+  animNumHtml,
+  beginScrambleWave,
+  commitScrambleWave,
+  setRandElementText,
+} from "./randomText";
 
 interface SolarMaterial {
   name: string;
@@ -380,8 +386,8 @@ function syncPv3dScene(lat: number, lon: number, now = new Date()): void {
   const snapshot = computeSolarSnapshot(now, lat, lon);
   const readout = document.getElementById("pv-3d-sun-readout");
   if (readout) {
-    const altDeg = `${Math.round(snapshot.altitudeDeg)}°`;
-    const azDeg = `${Math.round(snapshot.azimuthDeg)}°`;
+    const altDeg = `${animNumHtml(String(Math.round(snapshot.altitudeDeg)))}°`;
+    const azDeg = `${animNumHtml(String(Math.round(snapshot.azimuthDeg)))}°`;
     readout.innerHTML = snapshot.isDaylight
       ? `ALT <span class="pv-3d-sun-deg">${altDeg}</span> · AZ <span class="pv-3d-sun-deg">${azDeg}</span>`
       : `NIGHT · ALT <span class="pv-3d-sun-deg">${altDeg}</span>`;
@@ -549,11 +555,11 @@ function updateStatusPill(): void {
 }
 
 function kwHtml(kw: number, unitClass = "ef-unit"): string {
-  return `${kw.toFixed(2)}<span class="${unitClass}">kW</span>`;
+  return `${animNumHtml(kw.toFixed(2))}<span class="${unitClass}">kW</span>`;
 }
 
 function kwhDayHtml(kwh: number): string {
-  return `<span class="ef-kwh-day">${kwh.toFixed(2)}<span class="ef-kwh-unit">kWh/d</span></span>`;
+  return `<span class="ef-kwh-day">${animNumHtml(kwh.toFixed(2))}<span class="ef-kwh-unit">kWh/d</span></span>`;
 }
 
 const AVG_ARROW_UP_RIGHT =
@@ -589,7 +595,7 @@ function kwhDayWithAvgHtml(
         ? AVG_ARROW_DOWN_LEFT
         : AVG_ARROW_FLAT_RIGHT;
   const cls = pct > 0 ? "is-pos" : pct < 0 ? "is-neg" : "is-flat";
-  return `${base}<span class="ef-avg-delta ${cls}">${arrow}${Math.abs(pct)}%<span class="ef-avg-label">Avg.</span></span>`;
+  return `${base}<span class="ef-avg-delta ${cls}">${arrow}${animNumHtml(String(Math.abs(pct)))}%<span class="ef-avg-label">Avg.</span></span>`;
 }
 
 function formatTimeJst(
@@ -781,8 +787,10 @@ function positionSunMarker(
   const glow = el<SVGCircleElement>("sun-marker-glow");
 
   const tempC = weather?.tempC;
-  badgeTemp.textContent =
-    typeof tempC === "number" ? `${Math.round(tempC)}°C` : "--°C";
+  setRandElementText(
+    badgeTemp,
+    typeof tempC === "number" ? `${Math.round(tempC)}°C` : "--°C",
+  );
 
   const isNight = minutesOfDay < sunriseMin || minutesOfDay > sunsetMin;
   const iconSpec = buildWeatherIconSvg(weather?.condition || "CLEAR", isNight);
@@ -956,7 +964,7 @@ function renderBatteryRangeAndReserve(
   const minKwh = (capKwh * minSocPct) / 100;
 
   const minEl = el<HTMLElement>("val-batt-min");
-  minEl.innerHTML = `MIN ${minSocPct}% (${minKwh.toFixed(1)}<span class="ef-kwh-unit">kWh</span>)`;
+  minEl.innerHTML = `MIN ${animNumHtml(String(minSocPct))}% (${animNumHtml(minKwh.toFixed(1))}<span class="ef-kwh-unit">kWh</span>)`;
   const modeName = BATTERY_MODE_NAMES[modeKey] ?? `MODE ${modeKey}`;
   const modeLabel =
     typeof mode === "number" && Number.isFinite(mode)
@@ -972,18 +980,20 @@ function renderBatteryRangeAndReserve(
       : "動作モード未取得";
 
   el("val-batt-cap").innerHTML =
-    `MAX 100% (${capKwh.toFixed(1)}<span class="ef-kwh-unit">kWh</span>)`;
+    `MAX 100% (${animNumHtml(capKwh.toFixed(1))}<span class="ef-kwh-unit">kWh</span>)`;
   return { minSocPct, minKwh, modeLabel };
 }
 
 function renderDashboard(data: DashboardResponse): void {
+  beginScrambleWave();
+  try {
   const cfg = data.config;
   const tzMin = cfg.timezoneOffsetMinutes ?? 540;
 
   syncPv3dScene(cfg.latitude ?? 35.7356, cfg.longitude ?? 139.6517);
 
-  el("sun-rise-label").textContent = data.sun.sunrise;
-  el("sun-set-label").textContent = data.sun.sunset;
+  setRandElementText(el("sun-rise-label"), data.sun.sunrise);
+  setRandElementText(el("sun-set-label"), data.sun.sunset);
   renderBatteryRangeAndReserve(
     cfg.batteryCapacityKwh,
     data.latest?.mode,
@@ -1009,7 +1019,7 @@ function renderDashboard(data: DashboardResponse): void {
       nowSec,
       tzMin,
     );
-    el("ef-time").textContent = `${timeText} UPDATE`;
+    el("ef-time").innerHTML = `${animNumHtml(timeText)} UPDATE`;
     mountOrUpdateSummaryCharts(
       {
         solarToday: 0,
@@ -1060,7 +1070,7 @@ function renderDashboard(data: DashboardResponse): void {
     ts,
     tzMin,
   );
-  el("ef-time").textContent = `${timeText} UPDATE`;
+  el("ef-time").innerHTML = `${animNumHtml(timeText)} UPDATE`;
   const byYear = extractMonthlyActualByYear(data, year);
   const pvByYear = extractPvMonthlyByYear(data, year);
   latestSimYearMap = byYear;
@@ -1185,7 +1195,8 @@ function renderDashboard(data: DashboardResponse): void {
     buyToday,
     data.monthlyAvgKwh?.buy,
   );
-  el("val-buy-yen").textContent = `COST ¥${buyCostYen.toLocaleString("ja-JP")}`;
+  el("val-buy-yen").innerHTML =
+    `COST ¥${animNumHtml(buyCostYen.toLocaleString("ja-JP"))}`;
 
   // SELL カード
   el("val-sell-kw").innerHTML = kwHtml(sellKw);
@@ -1193,7 +1204,8 @@ function renderDashboard(data: DashboardResponse): void {
     sellToday,
     data.monthlyAvgKwh?.sell,
   );
-  el("val-sell-yen").textContent = `REV ¥${sellRevYen.toLocaleString("ja-JP")}`;
+  el("val-sell-yen").innerHTML =
+    `REV ¥${animNumHtml(sellRevYen.toLocaleString("ja-JP"))}`;
 
   // SOLAR カード
   el("val-solar-kw").innerHTML = kwHtml(solarKw);
@@ -1201,8 +1213,8 @@ function renderDashboard(data: DashboardResponse): void {
     solarToday,
     data.monthlyAvgKwh?.solar,
   );
-  el("val-solar-yen").textContent =
-    `VALUE ¥${solarValueYen.toLocaleString("ja-JP")}`;
+  el("val-solar-yen").innerHTML =
+    `VALUE ¥${animNumHtml(solarValueYen.toLocaleString("ja-JP"))}`;
 
   // USE カード
   el("val-use-kw").innerHTML = kwHtml(useKw);
@@ -1210,7 +1222,7 @@ function renderDashboard(data: DashboardResponse): void {
     useToday,
     data.monthlyAvgKwh?.use,
   );
-  el("val-use-self").textContent = `SELF ${selfPct}%`;
+  el("val-use-self").innerHTML = `SELF ${animNumHtml(String(selfPct))}%`;
 
   // フロー接続線 (送電元の色で描画)
   updateFlowLines(
@@ -1246,7 +1258,7 @@ function renderDashboard(data: DashboardResponse): void {
 
   el("val-batt-kw").innerHTML = kwHtml(displayBattKw);
   el("val-batt-soc").innerHTML =
-    `${soc}% (${storedKwh.toFixed(1)}<span class="ef-kwh-unit">kWh</span>)`;
+    `${animNumHtml(String(soc))}% (${animNumHtml(storedKwh.toFixed(1))}<span class="ef-kwh-unit">kWh</span>)`;
   const battBar = el("val-batt-bar");
   const battSpan = Math.max(1, 100 - minSocPct);
   const battBarPct =
@@ -1266,14 +1278,15 @@ function renderDashboard(data: DashboardResponse): void {
     const hrs = usableKwh / refPowerKw;
     const h = Math.floor(hrs);
     const m = Math.floor((hrs - h) * 60);
-    el("val-batt-est").textContent = `EST ${h}h ${String(m).padStart(2, "0")}m`;
+    el("val-batt-est").innerHTML =
+      `EST ${animNumHtml(String(h))}h ${animNumHtml(String(m).padStart(2, "0"))}m`;
   } else {
     el("val-batt-est").textContent = `EST --h --m`;
   }
 
   // PV STRINGS (単位: kW & 1日発電量: kWh/d)
-  el("pv-total-pill").textContent =
-    `TOTAL ${(Math.max(0, pvSumW) / 1000).toFixed(2)} kW`;
+  el("pv-total-pill").innerHTML =
+    `TOTAL ${animNumHtml((Math.max(0, pvSumW) / 1000).toFixed(2))} kW`;
 
   const pvDayMap: Record<number, number> = {
     1: data.pvDayKwh?.pv1 ?? 0,
@@ -1320,19 +1333,19 @@ function renderDashboard(data: DashboardResponse): void {
       ? Math.abs(packV - expectedPackFromCells)
       : null;
 
-  el("bms-pack-val").textContent =
-    typeof packV === "number" ? `${packV.toFixed(1)} V` : "-- V";
-  el("bms-pack-sub").textContent =
+  el("bms-pack-val").innerHTML =
+    typeof packV === "number" ? `${animNumHtml(packV.toFixed(1))} V` : "-- V";
+  el("bms-pack-sub").innerHTML =
     expectedPackFromCells !== null
-      ? `平均 ${avgCellVFromPack} V × 48 = ${expectedPackFromCells.toFixed(1)} V`
-      : `平均 ${avgCellVFromPack} V × 48直列`;
+      ? `平均 ${animNumHtml(avgCellVFromPack)} V × 48 = ${animNumHtml(expectedPackFromCells.toFixed(1))} V`
+      : `平均 ${animNumHtml(avgCellVFromPack)} V × 48直列`;
 
   const packBadge = el("bms-pack-badge");
   if (packDiff !== null && packDiff <= 1.5) {
     packBadge.textContent = "整合性OK (48S LFP)";
     delete packBadge.dataset.level;
   } else if (packDiff !== null) {
-    packBadge.textContent = `差 ${packDiff.toFixed(1)}V`;
+    packBadge.innerHTML = `差 ${animNumHtml(packDiff.toFixed(1))}V`;
     packBadge.dataset.level = "warn";
   } else {
     packBadge.textContent = "48S LFP";
@@ -1342,9 +1355,10 @@ function renderDashboard(data: DashboardResponse): void {
   // 2. TEMP 要素 (+ 2行×8列の16温度センサーグリッド)
   const deltaTemp =
     typeof tMax === "number" && typeof tMin === "number" ? tMax - tMin : null;
-  el("bms-temp-val").textContent = `${tMin ?? "--"}〜${tMax ?? "--"} °C`;
-  el("bms-temp-sub").textContent =
-    `AVG ${typeof tAvg === "number" ? tAvg.toFixed(1) : "--"} °C / 差 Δ ${deltaTemp ?? "--"} °C`;
+  el("bms-temp-val").innerHTML =
+    `${typeof tMin === "number" ? animNumHtml(String(tMin)) : "--"}〜${typeof tMax === "number" ? animNumHtml(String(tMax)) : "--"} °C`;
+  el("bms-temp-sub").innerHTML =
+    `AVG ${typeof tAvg === "number" ? animNumHtml(tAvg.toFixed(1)) : "--"} °C / 差 Δ ${deltaTemp !== null ? animNumHtml(String(deltaTemp)) : "--"} °C`;
 
   const tempBadge = el("bms-temp-badge");
   if (typeof tMin !== "number" || typeof tMax !== "number") {
@@ -1366,7 +1380,7 @@ function renderDashboard(data: DashboardResponse): void {
     tempsGrid.innerHTML = temps
       .map((tc, idx) => {
         const num = String(idx + 1).padStart(2, "0");
-        return `<div class="cell-chip"><span class="cell-id">#${num}</span><span class="cell-mv">${tc}°C</span></div>`;
+        return `<div class="cell-chip"><span class="cell-id">#${num}</span><span class="cell-mv">${animNumHtml(String(tc))}°C</span></div>`;
       })
       .join("");
   } else {
@@ -1378,24 +1392,25 @@ function renderDashboard(data: DashboardResponse): void {
     typeof cMax === "number" && typeof cMin === "number" ? cMax - cMin : null;
   const minCellText =
     minCellIdx >= 0
-      ? ` / 最低 #${String(minCellIdx + 1).padStart(2, "0")}`
+      ? ` / 最低 #${animNumHtml(String(minCellIdx + 1).padStart(2, "0"))}`
       : "";
-  el("bms-cell-val").textContent = `${cMin ?? "--"}〜${cMax ?? "--"} mV`;
-  el("bms-cell-sub").textContent =
-    `AVG ${cAvg ?? "--"} mV / 差 Δ ${deltaMv ?? "--"} mV${minCellText}`;
+  el("bms-cell-val").innerHTML =
+    `${typeof cMin === "number" ? animNumHtml(String(cMin)) : "--"}〜${typeof cMax === "number" ? animNumHtml(String(cMax)) : "--"} mV`;
+  el("bms-cell-sub").innerHTML =
+    `AVG ${typeof cAvg === "number" ? animNumHtml(String(cAvg)) : "--"} mV / 差 Δ ${deltaMv !== null ? animNumHtml(String(deltaMv)) : "--"} mV${minCellText}`;
 
   const cellBadge = el("bms-cell-badge");
   if (deltaMv === null) {
     cellBadge.textContent = "--";
     delete cellBadge.dataset.level;
   } else if (deltaMv <= 15) {
-    cellBadge.textContent = `良好 (Δ${deltaMv}mV)`;
+    cellBadge.innerHTML = `良好 (Δ${animNumHtml(String(deltaMv))}mV)`;
     delete cellBadge.dataset.level;
   } else if (deltaMv <= 30) {
-    cellBadge.textContent = `標準 (Δ${deltaMv}mV)`;
+    cellBadge.innerHTML = `標準 (Δ${animNumHtml(String(deltaMv))}mV)`;
     delete cellBadge.dataset.level;
   } else {
-    cellBadge.textContent = `差拡大 (Δ${deltaMv}mV)`;
+    cellBadge.innerHTML = `差拡大 (Δ${animNumHtml(String(deltaMv))}mV)`;
     cellBadge.dataset.level = "warn";
   }
 
@@ -1404,11 +1419,14 @@ function renderDashboard(data: DashboardResponse): void {
     cellsGrid.innerHTML = cells
       .map((mv, idx) => {
         const num = String(idx + 1).padStart(2, "0");
-        return `<div class="cell-chip"><span class="cell-id">#${num}</span><span class="cell-mv">${mv}</span></div>`;
+        return `<div class="cell-chip"><span class="cell-id">#${num}</span><span class="cell-mv">${animNumHtml(String(mv))}</span></div>`;
       })
       .join("");
   } else {
     cellsGrid.innerHTML = `<div class="cell-chip"><span class="cell-id">--</span><span class="cell-mv">未取得</span></div>`;
+  }
+  } finally {
+    commitScrambleWave();
   }
 }
 
@@ -1764,6 +1782,7 @@ function setupControls(): void {
 }
 
 setupControls();
+beginScrambleWave();
 syncPv3dScene(pvViewerLat, pvViewerLon);
 const initTime = formatTimeJst(Math.floor(Date.now() / 1000));
 latestSimCurrentYear = initTime.year;
@@ -1804,6 +1823,7 @@ mountOrUpdatePaybackChart(
   initTime.month,
 );
 renderPvHealthSections(null);
+commitScrambleWave();
 refresh();
 scheduleRefresh(currentRefreshSec);
 window.setInterval(updateStatusPill, 15_000);
