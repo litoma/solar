@@ -1,9 +1,9 @@
 import React from "react";
 
-/** デフォルトのランダム数字アニメーション時間 (ms: 1.0秒) */
-export const SCRAMBLE_DURATION_MS = 1000;
-/** 表示更新間隔 (ms: ~22fps で数字が判読できる速度に制御) */
-const SCRAMBLE_STEP_MS = 45;
+/** デフォルトのランダム数字アニメーション時間 (ms: 0.5秒) */
+export const SCRAMBLE_DURATION_MS = 500;
+/** フレーム間隔: 0ms で requestAnimationFrame のネイティブFPS (60〜120fps) に追従 */
+const SCRAMBLE_STEP_MS = 0;
 
 interface ActiveJob {
   target: string;
@@ -71,9 +71,9 @@ export function computeScrambledText(
     const code = target.charCodeAt(i);
     if (code >= 48 && code <= 57) {
       digitPos++;
-      // 終盤約38%で左から順に確定値へ収束 (1桁は終盤84%で確定)
+      // 終盤約48%で左から順に確定値へ収束 (1桁は80%で確定)
       const lockAt =
-        totalDigits === 1 ? 0.84 : 0.62 + (0.38 * digitPos) / totalDigits;
+        totalDigits === 1 ? 0.8 : 0.52 + (0.48 * digitPos) / totalDigits;
       if (progress >= lockAt) {
         out += target[i];
       } else {
@@ -95,7 +95,9 @@ function stopRafIfIdle(): void {
 
 function stepAllJobs(now: number): void {
   const canScrambleStep =
-    lastFrameRenderAt === 0 || now - lastFrameRenderAt >= SCRAMBLE_STEP_MS;
+    SCRAMBLE_STEP_MS <= 0 ||
+    lastFrameRenderAt === 0 ||
+    now - lastFrameRenderAt >= SCRAMBLE_STEP_MS;
   let stepped = false;
 
   for (const job of Array.from(activeJobs)) {

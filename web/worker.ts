@@ -14,6 +14,23 @@ import {
   type OpenMeteoHourlyRadiation,
   type PvHealthDailyExpected,
 } from "./pvHealth";
+import {
+  BMS_CELL_COUNT,
+  BMS_EVENT_KNEE_MIN_DELTA_MV,
+  BMS_EVENT_MID_MIN_DELTA_MV,
+  BMS_HIT_MIN_DELTA_MV,
+  BMS_PLATEAU_SOC_MAX,
+  BMS_PLATEAU_SOC_MIN,
+  BMS_SNAPSHOT_ANOMALY_COOLDOWN_SEC,
+  analyzeBmsCellSnapshot,
+  classifyBmsSohStatus,
+  classifyMidDeltaStatus,
+  getCellModuleNumber,
+  type BmsCellAnomalyEvent,
+  type BmsCellLifetimeStat,
+  type BmsDailyHealthPoint,
+  type BmsHealthPayload,
+} from "./bmsHealth";
 
 export interface SellPriceTier {
   startYear: number;
@@ -228,6 +245,58 @@ const CREATE_TABLES_SQL = [
     source TEXT NOT NULL,
     updated_at INTEGER NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS bms_daily_health (
+    jst_date TEXT PRIMARY KEY,
+    cap_kwh REAL,
+    soh_pct REAL,
+    implied_cap_kwh REAL,
+    delta_mv_avg REAL,
+    delta_mv_mid_avg REAL,
+    delta_mv_max INTEGER,
+    delta_mv_max_soc INTEGER,
+    delta_mv_max_ts INTEGER,
+    temp_min_c INTEGER,
+    temp_max_c INTEGER,
+    temp_avg_c REAL,
+    chg_kwh REAL,
+    dischg_kwh REAL,
+    samples INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS bms_cell_stats (
+    cell_idx INTEGER PRIMARY KEY,
+    sample_count INTEGER NOT NULL DEFAULT 0,
+    mid_dev_sum_mv REAL NOT NULL DEFAULT 0,
+    mid_count INTEGER NOT NULL DEFAULT 0,
+    knee_dev_sum_mv REAL NOT NULL DEFAULT 0,
+    knee_count INTEGER NOT NULL DEFAULT 0,
+    bias_sum_mv REAL NOT NULL DEFAULT 0,
+    max_hit_count INTEGER NOT NULL DEFAULT 0,
+    min_hit_count INTEGER NOT NULL DEFAULT 0,
+    peak_diff_mv INTEGER NOT NULL DEFAULT 0,
+    peak_mv INTEGER,
+    peak_soc INTEGER,
+    peak_batt_w REAL,
+    peak_ts INTEGER,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS bms_cell_events (
+    bucket_key TEXT PRIMARY KEY,
+    ts INTEGER NOT NULL,
+    jst_date TEXT NOT NULL,
+    band TEXT NOT NULL,
+    delta_mv INTEGER NOT NULL,
+    soc INTEGER,
+    batt_w REAL,
+    temp_avg_c REAL,
+    max_cell INTEGER NOT NULL,
+    max_mv INTEGER NOT NULL,
+    min_cell INTEGER NOT NULL,
+    min_mv INTEGER NOT NULL,
+    median_mv INTEGER NOT NULL,
+    outliers_json TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_bms_cell_events_ts ON bms_cell_events(ts DESC)`,
 ];
 
 const UPSERT_PV_HEALTH_DAILY_SQL =
@@ -327,6 +396,53 @@ const DASHBOARD_CACHE_MAX_SEC = 60;
 const DASHBOARD_R2_KEY = "dashboard.json";
 // 1分値 ts の分が確定し、毎分 Cron 取り込みで反映されるまでの目安秒数
 const NEXT_DATA_ARRIVAL_SEC = 150;
+
+const UPSERT_BMS_CELL_STAT_SQL =
+  `INSERT INTO bms_cell_stats (` +
+  `cell_idx, sample_count, mid_dev_sum_mv, mid_count, knee_dev_sum_mv, knee_count, ` +
+  `bias_sum_mv, max_hit_count, min_hit_count, peak_diff_mv, peak_mv, peak_soc, peak_batt_w, peak_ts, updated_at` +
+  `) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ` +
+  `ON CONFLICT(cell_idx) DO UPDATE SET ` +
+  `sample_count = bms_cell_stats.sample_count + 1, ` +
+  `mid_dev_sum_mv = bms_cell_stats.mid_dev_sum_mv + excluded.mid_dev_sum_mv, ` +
+  `mid_count = bms_cell_stats.mid_count + excluded.mid_count, ` +
+  `knee_dev_sum_mv = bms_cell_stats.knee_dev_sum_mv + excluded.knee_dev_sum_mv, ` +
+  `knee_count = bms_cell_stats.knee_count + excluded.knee_count, ` +
+  `bias_sum_mv = bms_cell_stats.bias_sum_mv + excluded.bias_sum_mv, ` +
+  `max_hit_count = bms_cell_stats.max_hit_count + excluded.max_hit_count, ` +
+  `min_hit_count = bms_cell_stats.min_hit_count + excluded.min_hit_count, ` +
+  `peak_diff_mv = CASE WHEN ABS(excluded.peak_diff_mv) > ABS(bms_cell_stats.peak_diff_mv) THEN excluded.peak_diff_mv ELSE bms_cell_stats.peak_diff_mv END, ` +
+  `peak_mv = CASE WHEN ABS(excluded.peak_diff_mv) > ABS(bms_cell_stats.peak_diff_mv) THEN excluded.peak_mv ELSE bms_cell_stats.peak_mv END, ` +
+  `peak_soc = CASE WHEN ABS(excluded.peak_diff_mv) > ABS(bms_cell_stats.peak_diff_mv) THEN excluded.peak_soc ELSE bms_cell_stats.peak_soc END, ` +
+  `peak_batt_w = CASE WHEN ABS(excluded.peak_diff_mv) > ABS(bms_cell_stats.peak_diff_mv) THEN excluded.peak_batt_w ELSE bms_cell_stats.peak_batt_w END, ` +
+  `peak_ts = CASE WHEN ABS(excluded.peak_diff_mv) > ABS(bms_cell_stats.peak_diff_mv) THEN excluded.peak_ts ELSE bms_cell_stats.peak_ts END, ` +
+  `updated_at = excluded.updated_at`;
+
+const UPSERT_BMS_CELL_EVENT_SQL =
+  `INSERT INTO bms_cell_events (` +
+  `bucket_key, ts, jst_date, band, delta_mv, soc, batt_w, temp_avg_c, max_cell, max_mv, min_cell, min_mv, median_mv, outliers_json` +
+  `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ` +
+  `ON CONFLICT(bucket_key) DO UPDATE SET ` +
+  `ts = excluded.ts, jst_date = excluded.jst_date, delta_mv = excluded.delta_mv, ` +
+  `soc = excluded.soc, batt_w = excluded.batt_w, temp_avg_c = excluded.temp_avg_c, ` +
+  `max_cell = excluded.max_cell, max_mv = excluded.max_mv, min_cell = excluded.min_cell, ` +
+  `min_mv = excluded.min_mv, median_mv = excluded.median_mv, outliers_json = excluded.outliers_json ` +
+  `WHERE excluded.delta_mv > bms_cell_events.delta_mv`;
+
+const UPSERT_BMS_DAILY_HEALTH_SQL =
+  `INSERT INTO bms_daily_health (` +
+  `jst_date, cap_kwh, soh_pct, implied_cap_kwh, delta_mv_avg, delta_mv_mid_avg, ` +
+  `delta_mv_max, delta_mv_max_soc, delta_mv_max_ts, temp_min_c, temp_max_c, temp_avg_c, ` +
+  `chg_kwh, dischg_kwh, samples, updated_at` +
+  `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ` +
+  `ON CONFLICT(jst_date) DO UPDATE SET ` +
+  `cap_kwh = excluded.cap_kwh, soh_pct = excluded.soh_pct, implied_cap_kwh = excluded.implied_cap_kwh, ` +
+  `delta_mv_avg = excluded.delta_mv_avg, delta_mv_mid_avg = excluded.delta_mv_mid_avg, ` +
+  `delta_mv_max = excluded.delta_mv_max, delta_mv_max_soc = excluded.delta_mv_max_soc, ` +
+  `delta_mv_max_ts = excluded.delta_mv_max_ts, temp_min_c = excluded.temp_min_c, ` +
+  `temp_max_c = excluded.temp_max_c, temp_avg_c = excluded.temp_avg_c, ` +
+  `chg_kwh = excluded.chg_kwh, dischg_kwh = excluded.dischg_kwh, ` +
+  `samples = excluded.samples, updated_at = excluded.updated_at`;
 
 const UPSERT_SNAPSHOT_SQL =
   `INSERT INTO bms_snapshots (ts, cells_json, temps_json) VALUES (?, ?, ?) ` +
@@ -909,10 +1025,17 @@ function parseGatewayMinutes(
   return Array.from(byTs.values()).sort((a, b) => a.ts - b.ts);
 }
 
+interface ParsedGatewaySnapshot {
+  ts: number;
+  cellsJson: string;
+  tempsJson: string | null;
+  cellsMv: number[];
+}
+
 function parseGatewaySnapshot(
   raw: unknown,
   prevSnapTs: number | null,
-): { ts: number; cellsJson: string; tempsJson: string | null } | null {
+): ParsedGatewaySnapshot | null {
   if (!raw || typeof raw !== "object") return null;
   const obj = raw as Record<string, unknown>;
   if (obj.time_valid !== true) return null;
@@ -947,7 +1070,213 @@ function parseGatewaySnapshot(
     ts: snapTs,
     cellsJson: JSON.stringify(cellsMv),
     tempsJson,
+    cellsMv,
   };
+}
+
+async function buildBmsCellStatAndEventStmts(
+  db: D1Database,
+  snapshot: ParsedGatewaySnapshot,
+  parsedMinutes: ParsedMinuteRow[],
+  tzSec: number,
+  nowSec: number,
+): Promise<D1PreparedStatement[]> {
+  // まず今回同時取得した分値から最も近い行を探し、なければ DB から取得する
+  let bestMinute: {
+    soc: number | null;
+    batt_w: number | null;
+    temp_avg_c: number | null;
+  } | null = null;
+  let bestDist = Infinity;
+  for (const m of parsedMinutes) {
+    const dist = Math.abs(m.ts - snapshot.ts);
+    if (dist <= 120 && dist < bestDist) {
+      bestDist = dist;
+      bestMinute = {
+        soc: typeof m.soc === "number" ? m.soc : null,
+        batt_w: typeof m.batt_w === "number" ? m.batt_w : null,
+        temp_avg_c: typeof m.temp_avg_c === "number" ? m.temp_avg_c : null,
+      };
+    }
+  }
+  if (!bestMinute) {
+    const row = await db
+      .prepare(
+        "SELECT soc, batt_w, temp_avg_c FROM minute_samples WHERE ts BETWEEN ? AND ? ORDER BY ABS(ts - ?) ASC LIMIT 1",
+      )
+      .bind(snapshot.ts - 120, snapshot.ts + 120, snapshot.ts)
+      .first<{ soc: number | null; batt_w: number | null; temp_avg_c: number | null }>();
+    if (row) bestMinute = row;
+  }
+
+  const analyzed = analyzeBmsCellSnapshot({
+    ts: snapshot.ts,
+    cellsMv: snapshot.cellsMv,
+    soc: bestMinute?.soc ?? null,
+    battW: bestMinute?.batt_w ?? null,
+    tempAvgC: bestMinute?.temp_avg_c ?? null,
+    tzSec,
+  });
+  if (!analyzed) return [];
+
+  const stmts: D1PreparedStatement[] = [];
+  const isMid = analyzed.band === "MID";
+  const countHits = analyzed.deltaMv >= BMS_HIT_MIN_DELTA_MV;
+  for (let i = 0; i < BMS_CELL_COUNT; i++) {
+    const cellIdx = i + 1;
+    const diff = analyzed.diffs[i];
+    const absDiff = Math.abs(diff);
+    const isMax = cellIdx === analyzed.maxCell && countHits ? 1 : 0;
+    const isMin = cellIdx === analyzed.minCell && countHits ? 1 : 0;
+    stmts.push(
+      db
+        .prepare(UPSERT_BMS_CELL_STAT_SQL)
+        .bind(
+          cellIdx,
+          isMid ? absDiff : 0,
+          isMid ? 1 : 0,
+          isMid ? 0 : absDiff,
+          isMid ? 0 : 1,
+          diff,
+          isMax,
+          isMin,
+          diff,
+          snapshot.cellsMv[i],
+          analyzed.soc,
+          analyzed.battW,
+          analyzed.ts,
+          nowSec,
+        ),
+    );
+  }
+
+  if (analyzed.isRecordableEvent) {
+    stmts.push(
+      db
+        .prepare(UPSERT_BMS_CELL_EVENT_SQL)
+        .bind(
+          analyzed.bucketKey,
+          analyzed.ts,
+          analyzed.jstDate,
+          analyzed.band,
+          analyzed.deltaMv,
+          analyzed.soc,
+          analyzed.battW,
+          analyzed.tempAvgC,
+          analyzed.maxCell,
+          analyzed.maxMv,
+          analyzed.minCell,
+          analyzed.minMv,
+          analyzed.medianMv,
+          JSON.stringify(analyzed.outliers),
+        ),
+    );
+  }
+  return stmts;
+}
+
+async function buildBmsDailyHealthStmts(
+  db: D1Database,
+  jstDates: string[],
+  ratedCapKwh: number,
+  tzSec: number,
+  nowSec: number,
+): Promise<D1PreparedStatement[]> {
+  if (jstDates.length === 0) return [];
+  const stmts: D1PreparedStatement[] = [];
+  const round2 = (v: number) => Math.round(v * 100) / 100;
+  const round1 = (v: number) => Math.round(v * 10) / 10;
+
+  for (const jstDate of jstDates) {
+    const dayStartUtc = Math.floor(Date.parse(`${jstDate}T00:00:00Z`) / 1000);
+    if (!Number.isFinite(dayStartUtc)) continue;
+    const dayStartTs = dayStartUtc - tzSec;
+    const dayEndTs = dayStartTs + 86400;
+
+    const [aggRow, capRow, maxRow, dailyRow] = await Promise.all([
+      db
+        .prepare(
+          `SELECT ` +
+            `AVG(CASE WHEN cell_max_mv IS NOT NULL AND cell_min_mv IS NOT NULL THEN cell_max_mv - cell_min_mv END) AS delta_mv_avg, ` +
+            `AVG(CASE WHEN cell_max_mv IS NOT NULL AND cell_min_mv IS NOT NULL AND soc BETWEEN ? AND ? AND ABS(COALESCE(batt_w, 0)) <= 400 THEN cell_max_mv - cell_min_mv END) AS delta_mv_mid_avg, ` +
+            `MAX(CASE WHEN cell_max_mv IS NOT NULL AND cell_min_mv IS NOT NULL THEN cell_max_mv - cell_min_mv END) AS delta_mv_max, ` +
+            `AVG(CASE WHEN batt_kwh IS NOT NULL AND soc BETWEEN 25 AND 95 AND ABS(COALESCE(batt_w, 0)) <= 150 THEN batt_kwh * 100.0 / soc END) AS implied_cap_kwh, ` +
+            `MIN(temp_min_c) AS temp_min_c, MAX(temp_max_c) AS temp_max_c, AVG(temp_avg_c) AS temp_avg_c, ` +
+            `COUNT(cell_max_mv) AS bms_samples ` +
+            `FROM minute_samples WHERE ts >= ? AND ts < ?`,
+        )
+        .bind(BMS_PLATEAU_SOC_MIN, BMS_PLATEAU_SOC_MAX, dayStartTs, dayEndTs)
+        .first<{
+          delta_mv_avg: number | null;
+          delta_mv_mid_avg: number | null;
+          delta_mv_max: number | null;
+          implied_cap_kwh: number | null;
+          temp_min_c: number | null;
+          temp_max_c: number | null;
+          temp_avg_c: number | null;
+          bms_samples: number | null;
+        }>(),
+      db
+        .prepare(
+          `SELECT batt_cap_kwh FROM minute_samples WHERE ts >= ? AND ts < ? AND batt_cap_kwh IS NOT NULL AND batt_cap_kwh > 0 ORDER BY ts DESC LIMIT 1`,
+        )
+        .bind(dayStartTs, dayEndTs)
+        .first<{ batt_cap_kwh: number | null }>(),
+      db
+        .prepare(
+          `SELECT ts, soc FROM minute_samples WHERE ts >= ? AND ts < ? AND cell_max_mv IS NOT NULL AND cell_min_mv IS NOT NULL ORDER BY (cell_max_mv - cell_min_mv) DESC, ts DESC LIMIT 1`,
+        )
+        .bind(dayStartTs, dayEndTs)
+        .first<{ ts: number | null; soc: number | null }>(),
+      db
+        .prepare(
+          `SELECT batt_chg_kwh, batt_dischg_kwh FROM daily_summary WHERE jst_date = ?`,
+        )
+        .bind(jstDate)
+        .first<{ batt_chg_kwh: number | null; batt_dischg_kwh: number | null }>(),
+    ]);
+
+    const capKwh =
+      typeof capRow?.batt_cap_kwh === "number" && capRow.batt_cap_kwh > 0
+        ? round2(capRow.batt_cap_kwh)
+        : null;
+    const sohPct =
+      capKwh !== null && ratedCapKwh > 0
+        ? round2((capKwh / ratedCapKwh) * 100)
+        : null;
+
+    stmts.push(
+      db
+        .prepare(UPSERT_BMS_DAILY_HEALTH_SQL)
+        .bind(
+          jstDate,
+          capKwh,
+          sohPct,
+          typeof aggRow?.implied_cap_kwh === "number"
+            ? round2(aggRow.implied_cap_kwh)
+            : null,
+          typeof aggRow?.delta_mv_avg === "number"
+            ? round2(aggRow.delta_mv_avg)
+            : null,
+          typeof aggRow?.delta_mv_mid_avg === "number"
+            ? round2(aggRow.delta_mv_mid_avg)
+            : null,
+          typeof aggRow?.delta_mv_max === "number"
+            ? Math.round(aggRow.delta_mv_max)
+            : null,
+          typeof maxRow?.soc === "number" ? Math.round(maxRow.soc) : null,
+          typeof maxRow?.ts === "number" ? maxRow.ts : null,
+          typeof aggRow?.temp_min_c === "number" ? Math.round(aggRow.temp_min_c) : null,
+          typeof aggRow?.temp_max_c === "number" ? Math.round(aggRow.temp_max_c) : null,
+          typeof aggRow?.temp_avg_c === "number" ? round1(aggRow.temp_avg_c) : null,
+          round2(Math.max(0, dailyRow?.batt_chg_kwh ?? 0)),
+          round2(Math.max(0, dailyRow?.batt_dischg_kwh ?? 0)),
+          aggRow?.bms_samples ?? 0,
+          nowSec,
+        ),
+    );
+  }
+  return stmts;
 }
 
 async function buildDailyUpsertStmts(
@@ -1175,9 +1504,26 @@ async function handleScheduledIngest(
     }
   }
 
-  let snapshot: { ts: number; cellsJson: string; tempsJson: string | null } | null =
-    null;
-  if (maxSnapTs === null || nowSec - maxSnapTs >= SNAPSHOT_INTERVAL_SEC - 15) {
+  const hasHighDeltaMinute = parsedMinutes.some((m) => {
+    if (typeof m.cell_max_mv !== "number" || typeof m.cell_min_mv !== "number") {
+      return false;
+    }
+    const delta = m.cell_max_mv - m.cell_min_mv;
+    const isMid =
+      typeof m.soc === "number" &&
+      m.soc >= BMS_PLATEAU_SOC_MIN &&
+      m.soc <= BMS_PLATEAU_SOC_MAX;
+    return isMid
+      ? delta >= BMS_EVENT_MID_MIN_DELTA_MV
+      : delta >= BMS_EVENT_KNEE_MIN_DELTA_MV;
+  });
+
+  let snapshot: ParsedGatewaySnapshot | null = null;
+  if (
+    maxSnapTs === null ||
+    nowSec - maxSnapTs >= SNAPSHOT_INTERVAL_SEC - 15 ||
+    (hasHighDeltaMinute && nowSec - maxSnapTs >= BMS_SNAPSHOT_ANOMALY_COOLDOWN_SEC)
+  ) {
     try {
       const rawLatest = await fetchGatewayJson(
         env.EP_GATEWAY,
@@ -1190,6 +1536,7 @@ async function handleScheduledIngest(
     }
   }
 
+  const tzSec = (cfg.timezoneOffsetMinutes ?? 540) * 60;
   if (parsedMinutes.length > 0 || snapshot) {
     const stmts: D1PreparedStatement[] = [];
     for (const row of parsedMinutes) {
@@ -1204,6 +1551,14 @@ async function handleScheduledIngest(
           snapshot.tempsJson,
         ),
       );
+      const cellHealthStmts = await buildBmsCellStatAndEventStmts(
+        env.DB,
+        snapshot,
+        parsedMinutes,
+        tzSec,
+        nowSec,
+      );
+      stmts.push(...cellHealthStmts);
     }
     const dailyStmts = await buildDailyUpsertStmts(
       env.DB,
@@ -1214,7 +1569,26 @@ async function handleScheduledIngest(
 
     await execBatched(env.DB, stmts);
 
-    const tzSec = (cfg.timezoneOffsetMinutes ?? 540) * 60;
+    if (parsedMinutes.length > 0) {
+      const touchedDates = Array.from(
+        new Set(
+          parsedMinutes.map((m) =>
+            new Date((m.ts + tzSec) * 1000).toISOString().slice(0, 10),
+          ),
+        ),
+      );
+      const bmsDailyStmts = await buildBmsDailyHealthStmts(
+        env.DB,
+        touchedDates,
+        cfg.batteryCapacityKwh,
+        tzSec,
+        nowSec,
+      );
+      if (bmsDailyStmts.length > 0) {
+        await execBatched(env.DB, bmsDailyStmts);
+      }
+    }
+
     const todayJst = new Date((nowSec + tzSec) * 1000).toISOString().slice(0, 10);
     await syncMissingPvHealthDaily(env.DB, cfg, todayJst, nowSec, null);
 
@@ -1572,11 +1946,24 @@ async function queryDashboardRows(env: Env) {
     env.DB.prepare(
       "SELECT jst_date, pv1_exp_kwh, pv2_exp_kwh, pv3_exp_kwh, pv4_exp_kwh, ghi_kwh_m2, avg_day_temp_c FROM pv_health_daily",
     ),
+    env.DB.prepare(
+      "SELECT jst_date, cap_kwh, soh_pct, implied_cap_kwh, delta_mv_avg, delta_mv_mid_avg, delta_mv_max, delta_mv_max_soc, temp_min_c, temp_max_c, chg_kwh, dischg_kwh FROM bms_daily_health ORDER BY jst_date ASC",
+    ),
+    env.DB.prepare(
+      "SELECT cell_idx, sample_count, mid_dev_sum_mv, mid_count, knee_dev_sum_mv, knee_count, bias_sum_mv, max_hit_count, min_hit_count, peak_diff_mv, peak_mv, peak_soc, peak_batt_w, peak_ts FROM bms_cell_stats ORDER BY cell_idx ASC",
+    ),
+    env.DB.prepare(
+      "SELECT bucket_key, ts, jst_date, band, delta_mv, soc, batt_w, temp_avg_c, max_cell, max_mv, min_cell, min_mv, median_mv, outliers_json FROM bms_cell_events ORDER BY ts DESC LIMIT 25",
+    ),
+    env.DB.prepare(
+      "SELECT bucket_key, ts, jst_date, band, delta_mv, soc, batt_w, temp_avg_c, max_cell, max_mv, min_cell, min_mv, median_mv, outliers_json FROM bms_cell_events ORDER BY delta_mv DESC, ts DESC LIMIT 5",
+    ),
+    env.DB.prepare("SELECT COUNT(*) AS cnt FROM bms_cell_events"),
   ];
   try {
     return await env.DB.batch<Record<string, unknown>>(stmts);
   } catch (err) {
-    // 初回デプロイ直後など daily_summary / pv_health_daily 未作成時のみスキーマ初期化して再試行する
+    // 初回デプロイ直後など新規テーブル未作成時のみスキーマ初期化して再試行する
     if (err instanceof Error && /no such table/i.test(err.message)) {
       await ensureSchema(env.DB);
       return await env.DB.batch<Record<string, unknown>>(stmts);
@@ -1592,9 +1979,18 @@ async function buildDashboard(
   const tzSec = (cfg.timezoneOffsetMinutes ?? 540) * 60;
   const nowSec = Math.floor(Date.now() / 1000);
 
-  // D1 の読み取りは「最新1分値1行」「最新BMS 1行」「日別サマリー」「日別POA期待発電量」だけ
-  const [latestResult, snapResult, dailyResult, healthResult] =
-    await queryDashboardRows(env);
+  // D1 の読み取りは「最新1分値1行」「最新BMS 1行」「日別サマリー」「POA期待発電量」「蓄電池劣化履歴」だけ
+  const [
+    latestResult,
+    snapResult,
+    dailyResult,
+    healthResult,
+    bmsDailyResult,
+    bmsCellStatsResult,
+    bmsRecentEventsResult,
+    bmsPeakEventsResult,
+    bmsEventCountResult,
+  ] = await queryDashboardRows(env);
   const latest =
     (latestResult.results?.[0] as Record<string, number | null> | undefined) ??
     null;
@@ -2100,6 +2496,260 @@ async function buildDashboard(
     todayJst,
   });
 
+  // EP CUBE 蓄電池劣化・セル誤差履歴ペイロード組み立て
+  const bmsDailyRaw = (bmsDailyResult?.results || []) as Array<{
+    jst_date: string;
+    cap_kwh: number | null;
+    soh_pct: number | null;
+    implied_cap_kwh: number | null;
+    delta_mv_avg: number | null;
+    delta_mv_mid_avg: number | null;
+    delta_mv_max: number | null;
+    delta_mv_max_soc: number | null;
+    temp_min_c: number | null;
+    temp_max_c: number | null;
+    chg_kwh: number | null;
+    dischg_kwh: number | null;
+  }>;
+  const bmsDailyHistory: BmsDailyHealthPoint[] = bmsDailyRaw.map((r) => ({
+    date: r.jst_date,
+    capKwh: r.cap_kwh,
+    sohPct: r.soh_pct,
+    impliedCapKwh: r.implied_cap_kwh,
+    deltaAvgMv: r.delta_mv_avg,
+    deltaMidAvgMv: r.delta_mv_mid_avg,
+    deltaMaxMv: r.delta_mv_max,
+    deltaMaxSoc: r.delta_mv_max_soc,
+    tempMinC: r.temp_min_c,
+    tempMaxC: r.temp_max_c,
+    chgKwh: round2(Math.max(0, r.chg_kwh ?? 0)),
+    dischgKwh: round2(Math.max(0, r.dischg_kwh ?? 0)),
+  }));
+
+  const capPoints = bmsDailyHistory.filter(
+    (d): d is BmsDailyHealthPoint & { capKwh: number } =>
+      typeof d.capKwh === "number" && d.capKwh > 0,
+  );
+  const firstCapKwh = capPoints.length > 0 ? capPoints[0].capKwh : null;
+  const latestCapFromDaily =
+    capPoints.length > 0 ? capPoints[capPoints.length - 1].capKwh : null;
+  const latestCapFromSample =
+    typeof latest?.batt_cap_kwh === "number" && latest.batt_cap_kwh > 0
+      ? round2(latest.batt_cap_kwh)
+      : null;
+  const latestCapKwh = latestCapFromSample ?? latestCapFromDaily;
+  const ratedCapKwh = cfg.batteryCapacityKwh;
+  const sohPct =
+    latestCapKwh !== null && ratedCapKwh > 0
+      ? round2((latestCapKwh / ratedCapKwh) * 100)
+      : null;
+
+  const recentImplied = bmsDailyHistory
+    .filter((d) => typeof d.impliedCapKwh === "number" && d.impliedCapKwh > 0)
+    .slice(-7);
+  const impliedCapKwh =
+    recentImplied.length > 0
+      ? round2(
+          recentImplied.reduce((s, d) => s + (d.impliedCapKwh ?? 0), 0) /
+            recentImplied.length,
+        )
+      : null;
+
+  let totalChargeKwh = 0;
+  let totalDischargeKwh = 0;
+  if (bmsDailyHistory.length > 0) {
+    for (const d of bmsDailyHistory) {
+      totalChargeKwh += d.chgKwh;
+      totalDischargeKwh += d.dischgKwh;
+    }
+  } else {
+    for (const d of dailyRows) {
+      totalChargeKwh += Math.max(0, d.batt_chg_kwh ?? 0);
+      totalDischargeKwh += Math.max(0, d.batt_dischg_kwh ?? 0);
+    }
+  }
+  totalChargeKwh = round2(totalChargeKwh);
+  totalDischargeKwh = round2(totalDischargeKwh);
+  const equivalentCycles =
+    ratedCapKwh > 0 ? Math.round((totalDischargeKwh / ratedCapKwh) * 10) / 10 : 0;
+  const roundTripEffPct =
+    totalChargeKwh >= 20
+      ? Math.round((totalDischargeKwh / totalChargeKwh) * 1000) / 10
+      : null;
+
+  const recentMidDays = bmsDailyHistory
+    .filter((d) => typeof d.deltaMidAvgMv === "number")
+    .slice(-7);
+  const midPlateauAvgDeltaMv =
+    recentMidDays.length > 0
+      ? Math.round(
+          (recentMidDays.reduce((s, d) => s + (d.deltaMidAvgMv ?? 0), 0) /
+            recentMidDays.length) *
+            10,
+        ) / 10
+      : null;
+
+  const rawCellStats = (bmsCellStatsResult?.results || []) as Array<{
+    cell_idx: number;
+    sample_count: number;
+    mid_dev_sum_mv: number;
+    mid_count: number;
+    knee_dev_sum_mv: number;
+    knee_count: number;
+    bias_sum_mv: number;
+    max_hit_count: number;
+    min_hit_count: number;
+    peak_diff_mv: number;
+    peak_mv: number | null;
+    peak_soc: number | null;
+    peak_batt_w: number | null;
+    peak_ts: number | null;
+  }>;
+  const cellStatsByIdx = new Map<number, (typeof rawCellStats)[number]>();
+  for (const row of rawCellStats) {
+    cellStatsByIdx.set(row.cell_idx, row);
+  }
+  let maxSnapCount = 0;
+  const cellStats: BmsCellLifetimeStat[] = [];
+  for (let i = 1; i <= BMS_CELL_COUNT; i++) {
+    const r = cellStatsByIdx.get(i);
+    if (!r) {
+      cellStats.push({
+        cell: i,
+        module: getCellModuleNumber(i),
+        sampleCount: 0,
+        midAvgAbsDevMv: 0,
+        kneeAvgAbsDevMv: 0,
+        biasAvgMv: 0,
+        maxHits: 0,
+        minHits: 0,
+        peakDiffMv: 0,
+        peakMv: null,
+        peakSoc: null,
+        peakBattW: null,
+        peakTs: null,
+      });
+      continue;
+    }
+    if (r.sample_count > maxSnapCount) maxSnapCount = r.sample_count;
+    cellStats.push({
+      cell: i,
+      module: getCellModuleNumber(i),
+      sampleCount: r.sample_count,
+      midAvgAbsDevMv:
+        r.mid_count > 0 ? Math.round((r.mid_dev_sum_mv / r.mid_count) * 10) / 10 : 0,
+      kneeAvgAbsDevMv:
+        r.knee_count > 0 ? Math.round((r.knee_dev_sum_mv / r.knee_count) * 10) / 10 : 0,
+      biasAvgMv:
+        r.sample_count > 0
+          ? Math.round((r.bias_sum_mv / r.sample_count) * 10) / 10
+          : 0,
+      maxHits: r.max_hit_count,
+      minHits: r.min_hit_count,
+      peakDiffMv: r.peak_diff_mv,
+      peakMv: r.peak_mv,
+      peakSoc: r.peak_soc,
+      peakBattW: r.peak_batt_w,
+      peakTs: r.peak_ts,
+    });
+  }
+
+  type RawEventRow = {
+    bucket_key: string;
+    ts: number;
+    jst_date: string;
+    band: string;
+    delta_mv: number;
+    soc: number | null;
+    batt_w: number | null;
+    temp_avg_c: number | null;
+    max_cell: number;
+    max_mv: number;
+    min_cell: number;
+    min_mv: number;
+    median_mv: number;
+    outliers_json: string | null;
+  };
+  const mergedEventsMap = new Map<string, RawEventRow>();
+  for (const r of (bmsRecentEventsResult?.results || []) as RawEventRow[]) {
+    mergedEventsMap.set(r.bucket_key, r);
+  }
+  for (const r of (bmsPeakEventsResult?.results || []) as RawEventRow[]) {
+    mergedEventsMap.set(r.bucket_key, r);
+  }
+  const events: BmsCellAnomalyEvent[] = Array.from(mergedEventsMap.values())
+    .sort((a, b) => b.ts - a.ts)
+    .map((r) => {
+      let outliers: Array<{ cell: number; diffMv: number; mv: number }> = [];
+      if (r.outliers_json) {
+        try {
+          const parsed = JSON.parse(r.outliers_json);
+          if (Array.isArray(parsed)) outliers = parsed;
+        } catch {
+          outliers = [];
+        }
+      }
+      return {
+        ts: r.ts,
+        jstDate: r.jst_date,
+        band: r.band === "MID" ? "MID" : "KNEE",
+        deltaMv: r.delta_mv,
+        soc: r.soc,
+        battW: r.batt_w,
+        tempAvgC: r.temp_avg_c,
+        maxCell: r.max_cell,
+        maxMv: r.max_mv,
+        minCell: r.min_cell,
+        minMv: r.min_mv,
+        medianMv: r.median_mv,
+        outliers,
+      };
+    });
+
+  let midPlateauMaxDeltaMv: number | null = null;
+  let kneeMaxDeltaMv: number | null = null;
+  for (const ev of events) {
+    if (ev.band === "MID") {
+      if (midPlateauMaxDeltaMv === null || ev.deltaMv > midPlateauMaxDeltaMv) {
+        midPlateauMaxDeltaMv = ev.deltaMv;
+      }
+    } else if (kneeMaxDeltaMv === null || ev.deltaMv > kneeMaxDeltaMv) {
+      kneeMaxDeltaMv = ev.deltaMv;
+    }
+  }
+  if (kneeMaxDeltaMv === null) {
+    for (const d of bmsDailyHistory) {
+      if (typeof d.deltaMaxMv === "number") {
+        kneeMaxDeltaMv =
+          kneeMaxDeltaMv === null ? d.deltaMaxMv : Math.max(kneeMaxDeltaMv, d.deltaMaxMv);
+      }
+    }
+  }
+  const eventCountRow = (bmsEventCountResult?.results?.[0] ?? null) as
+    | { cnt?: number }
+    | null;
+  const bmsHealth: BmsHealthPayload = {
+    ratedCapKwh,
+    latestCapKwh,
+    firstCapKwh,
+    sohPct,
+    impliedCapKwh,
+    sohStatus: classifyBmsSohStatus(sohPct, latestCapKwh !== null),
+    midDeltaStatus: classifyMidDeltaStatus(midPlateauAvgDeltaMv),
+    totalChargeKwh,
+    totalDischargeKwh,
+    equivalentCycles,
+    roundTripEffPct,
+    midPlateauAvgDeltaMv,
+    midPlateauMaxDeltaMv,
+    kneeMaxDeltaMv,
+    totalSnapshotsAnalyzed: maxSnapCount,
+    eventCount: Number(eventCountRow?.cnt ?? events.length),
+    dailyHistory: bmsDailyHistory,
+    cellStats,
+    events,
+  };
+
   const body = {
     hasData: Boolean(latest),
     gatewayOnline,
@@ -2123,6 +2773,7 @@ async function buildDashboard(
     monthlyActualByYear,
     payback,
     pvHealth,
+    bmsHealth,
     snapshot: latestSnap
       ? {
           ts: latestSnap.ts,

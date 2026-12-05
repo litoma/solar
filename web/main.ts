@@ -4,6 +4,8 @@ import {
   mountOrUpdatePvHealthView,
   mountOrUpdateWarrantyCurveView,
 } from "./PvHealthView";
+import { mountOrUpdateBmsHealthView } from "./BmsHealthView";
+import type { BmsHealthPayload } from "./bmsHealth";
 import type { PvHealthPayload } from "./pvHealth";
 import { DEFAULT_BUY_TARIFF, type BuyTariffConfig } from "./tariff";
 import {
@@ -130,6 +132,7 @@ interface DashboardResponse {
   monthlyActualKwh?: Record<number, number>;
   monthlyActualByYear?: Record<string, Record<string, number>>;
   payback?: PaybackData;
+  bmsHealth?: BmsHealthPayload;
   snapshot: {
     ts: number;
     cells_mv: number[];
@@ -535,6 +538,26 @@ function renderPvGenerationForYear(year: number): void {
 function renderPvHealthSections(pvHealth: PvHealthPayload | null): void {
   mountOrUpdatePvHealthView(pvHealth);
   mountOrUpdateWarrantyCurveView(pvHealth);
+}
+
+function syncBmsSohPill(
+  bmsHealth: BmsHealthPayload | null | undefined,
+  ratedCapKwh: number,
+  latestCapKwh?: number | null,
+): void {
+  const pill = document.getElementById("bms-soh-pill");
+  if (!pill) return;
+  const cap = bmsHealth?.latestCapKwh ?? latestCapKwh ?? null;
+  const soh =
+    bmsHealth?.sohPct ??
+    (cap !== null && ratedCapKwh > 0
+      ? Math.round((cap / ratedCapKwh) * 1000) / 10
+      : null);
+  if (soh !== null && cap !== null) {
+    pill.innerHTML = `SOH ${animNumHtml(soh.toFixed(1))}% · ${animNumHtml(cap.toFixed(1))}kWh`;
+  } else {
+    pill.textContent = "SOH --%";
+  }
 }
 
 function el<T extends HTMLElement | SVGElement>(id: string): T {
@@ -1048,6 +1071,8 @@ function renderDashboard(data: DashboardResponse): void {
       month,
     );
     renderPvHealthSections(data.pvHealth ?? null);
+    syncBmsSohPill(data.bmsHealth, cfg.batteryCapacityKwh, null);
+    mountOrUpdateBmsHealthView(data.bmsHealth ?? null, cfg.batteryCapacityKwh);
     positionSunMarker(
       minutesOfDay,
       data.sun.sunriseMin,
@@ -1086,6 +1111,8 @@ function renderDashboard(data: DashboardResponse): void {
     month,
   );
   renderPvHealthSections(data.pvHealth ?? null);
+  syncBmsSohPill(data.bmsHealth, cfg.batteryCapacityKwh, latest.batt_cap_kwh);
+  mountOrUpdateBmsHealthView(data.bmsHealth ?? null, cfg.batteryCapacityKwh);
 
   // IoT (192.168.0.36) との接続状態: ブラウザ現在時刻と latest.ts の差分で判定
   updateStatusPill();
@@ -1414,12 +1441,31 @@ function renderDashboard(data: DashboardResponse): void {
     cellBadge.dataset.level = "warn";
   }
 
+  const flaggedCellMap = new Map<number, string>();
+  if (data.bmsHealth?.cellStats) {
+    for (const s of data.bmsHealth.cellStats) {
+      if (s.sampleCount <= 0) continue;
+      const absPeak = Math.abs(s.peakDiffMv);
+      const hits = s.maxHits + s.minHits;
+      if (absPeak >= 60 || hits >= 30 || s.midAvgAbsDevMv >= 3) {
+        flaggedCellMap.set(
+          s.cell,
+          `生涯最大乖離 ${s.peakDiffMv >= 0 ? "+" : ""}${s.peakDiffMv}mV (MID平均 ${s.midAvgAbsDevMv.toFixed(1)}mV / 突出 ${hits}回)`,
+        );
+      }
+    }
+  }
+
   const cellsGrid = el("cells-grid");
   if (cells.length > 0) {
     cellsGrid.innerHTML = cells
       .map((mv, idx) => {
-        const num = String(idx + 1).padStart(2, "0");
-        return `<div class="cell-chip"><span class="cell-id">#${num}</span><span class="cell-mv">${animNumHtml(String(mv))}</span></div>`;
+        const cellNo = idx + 1;
+        const num = String(cellNo).padStart(2, "0");
+        const flagTitle = flaggedCellMap.get(cellNo);
+        const cls = flagTitle ? "cell-chip is-flagged" : "cell-chip";
+        const titleAttr = flagTitle ? ` title="${flagTitle}"` : "";
+        return `<div class="${cls}"${titleAttr}><span class="cell-id">#${num}</span><span class="cell-mv">${animNumHtml(String(mv))}</span></div>`;
       })
       .join("");
   } else {
@@ -1741,10 +1787,25 @@ function setupControls(): void {
     });
   }
 
-  // SUMMARY / PV STRINGS / PV GENERATION ページ送り (横スクロールスナップ + ドットクリック連動)
+  // SUMMARY / PV STRINGS / PV GENERATION / BMS STATUS ページ送り (横スクロールスナップ + ドットクリック連動)
   setupSnapPager("summary-pager", "#summary-dots .pv-dot");
   setupSnapPager("pv-pager", "#pv-dots .pv-dot");
   setupSnapPager("pv-gen-pager", "#pv-gen-dots .pv-dot");
+  setupSnapPager("bms-pager", "#bms-dots .pv-dot");
+
+  const bmsSohPill = document.getElementById("bms-soh-pill");
+  const bmsPager = document.getElementById("bms-pager");
+  if (bmsSohPill && bmsPager) {
+    bmsSohPill.addEventListener("click", () => {
+      const onPage1 =
+        bmsPager.clientWidth > 0 &&
+        Math.round(bmsPager.scrollLeft / bmsPager.clientWidth) === 0;
+      bmsPager.scrollTo({
+        left: onPage1 ? bmsPager.clientWidth : 0,
+        behavior: "smooth",
+      });
+    });
+  }
 
   const simYearSelect = document.getElementById("pv-gen-year") as HTMLSelectElement | null;
   if (simYearSelect) {
@@ -1823,6 +1884,8 @@ mountOrUpdatePaybackChart(
   initTime.month,
 );
 renderPvHealthSections(null);
+syncBmsSohPill(null, 13.3, null);
+mountOrUpdateBmsHealthView(null, 13.3);
 commitScrambleWave();
 refresh();
 scheduleRefresh(currentRefreshSec);

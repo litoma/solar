@@ -67,6 +67,7 @@ type SiteHelpTermKey =
   | "PR"
   | "PV_RETENTION"
   | "SIMULATED_PACE"
+  | "SOH"
   | "USE"
   | "WARRANTY_CURVE"
   | "YIELD";
@@ -94,6 +95,7 @@ const SITE_HELP_ORDER: readonly SiteHelpTermKey[] = [
   "PR",
   "PV_RETENTION",
   "SIMULATED_PACE",
+  "SOH",
   "USE",
   "WARRANTY_CURVE",
   "YIELD",
@@ -253,6 +255,19 @@ function buildSiteHelpCatalog(
         "月間消費電力量（Consumption）。投資回収計算では、15日以上の確定実測月がある月は日割り実績値を使用し、未観測月は過去の同月実績から直近重視の指数加重平均 ",
         { code: "wᵢ = 2ⁱ" },
         "（1:2:4…）で算出しています。",
+      ],
+    },
+    SOH: {
+      key: "SOH",
+      title: "SOH",
+      segments: [
+        "蓄電池の健全度（State of Health）。定格容量 ",
+        { code: "13.3 kWh" },
+        " に対する ",
+        { code: "EP CUBE BMS (0x5046)" },
+        " の実容量割合に加え、平坦域（",
+        { code: "SOC 20〜85%" },
+        "）でのセル電圧バラつきや高誤差イベントの長期推移を併せて検証します。",
       ],
     },
   };

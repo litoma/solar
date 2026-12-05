@@ -869,7 +869,7 @@
 
     <div id="payback-dots-root" class="payback-dots-slot"></div>
 
-    <!-- 5. BMS STATUS ウィジェット (PACK → TEMP → CELL の順) -->
+    <!-- 5. BMS STATUS ウィジェット (1ページ目: PACK → TEMP → CELL / 2ページ目: 劣化検証・誤差履歴) -->
     <section class="ef-shell ef-shell-battery" aria-label="BMS Status Monitor">
       <header class="ef-header">
         <div class="ef-header-left">
@@ -883,61 +883,80 @@
           </span>
           <h2 class="ef-title ef-title-battery">BMS STATUS</h2>
         </div>
+        <button type="button" class="ef-pill ef-pill-battery bms-soh-pill-btn" id="bms-soh-pill"
+          title="蓄電池劣化・セル誤差履歴ページへ切替">SOH --%</button>
       </header>
 
       <div class="ef-canvas ef-canvas-bms">
-        <div class="bms-sections">
-          <!-- 要素1: PACK (48セル合計電圧・確認観点の要約) -->
-          <article class="bms-box" id="bms-box-pack">
-            <div class="bms-box-head">
-              <div class="bms-box-title-group">
-                <span class="bms-box-key">PACK</span>
-                <span class="bms-box-val" id="bms-pack-val">-- V</span>
-                <span class="bms-box-sub" id="bms-pack-sub">平均 -- V × 48直列</span>
-              </div>
-              <span class="ef-outline-badge bms-eval-badge" id="bms-pack-badge">48S LFP</span>
-            </div>
-            <ul class="bms-check-list">
-              <li><strong>整合性:</strong> 「平均セル電圧 × 48」と一致するか確認（ズレは計測・レジスタ異常）</li>
-              <li><strong>劣化目安:</strong> 充電中は上昇・放電中は低下。同SOC・同電力での電圧が経年低下していれば内部抵抗の上昇</li>
-              <li><strong>上下限と注意:</strong> 満充電の到達電圧や放電末期の落ち込みを監視（一般LFP動作域: 約120〜175V）。中間域は電圧が平坦なためPACKからSOCは判断不可</li>
-            </ul>
-          </article>
+        <div class="pv-pager bms-pager" id="bms-pager">
+          <!-- 1ページ目: リアルタイム BMS 状態 (PACK → TEMP → CELL) -->
+          <div class="pv-page">
+            <div class="bms-sections">
+              <!-- 要素1: PACK (48セル合計電圧・確認観点の要約) -->
+              <article class="bms-box" id="bms-box-pack">
+                <div class="bms-box-head">
+                  <div class="bms-box-title-group">
+                    <span class="bms-box-key">PACK</span>
+                    <span class="bms-box-val" id="bms-pack-val">-- V</span>
+                    <span class="bms-box-sub" id="bms-pack-sub">平均 -- V × 48直列</span>
+                  </div>
+                  <span class="ef-outline-badge bms-eval-badge" id="bms-pack-badge">48S LFP</span>
+                </div>
+                <ul class="bms-check-list">
+                  <li><strong>整合性:</strong> 「平均セル電圧 × 48」と一致するか確認（ズレは計測・レジスタ異常）</li>
+                  <li><strong>劣化目安:</strong> 充電中は上昇・放電中は低下。同SOC・同電力での電圧が経年低下していれば内部抵抗の上昇</li>
+                  <li><strong>上下限と注意:</strong> 満充電の到達電圧や放電末期の落ち込みを監視（一般LFP動作域: 約120〜175V）。中間域は電圧が平坦なためPACKからSOCは判断不可</li>
+                </ul>
+              </article>
 
-          <!-- 要素2: TEMP (2行×8列の16温度センサー表示を内包) -->
-          <article class="bms-box" id="bms-box-temp">
-            <div class="bms-box-head">
-              <div class="bms-box-title-group">
-                <span class="bms-box-key">TEMP</span>
-                <span class="bms-box-val" id="bms-temp-val">--〜-- °C</span>
-                <span class="bms-box-sub" id="bms-temp-sub">AVG -- °C / 差 Δ -- °C</span>
-              </div>
-              <span class="ef-outline-badge bms-eval-badge" id="bms-temp-badge">--</span>
-            </div>
-            <p class="bms-box-reason">
-              16か所のセンサー値。ほぼ均一なら局所的な発熱はありません。低温時(充電制限)や高温時の挙動確認に使います
-            </p>
-            <div class="temps-grid" id="temps-grid"></div>
-          </article>
+              <!-- 要素2: TEMP (2行×8列の16温度センサー表示を内包) -->
+              <article class="bms-box" id="bms-box-temp">
+                <div class="bms-box-head">
+                  <div class="bms-box-title-group">
+                    <span class="bms-box-key">TEMP</span>
+                    <span class="bms-box-val" id="bms-temp-val">--〜-- °C</span>
+                    <span class="bms-box-sub" id="bms-temp-sub">AVG -- °C / 差 Δ -- °C</span>
+                  </div>
+                  <span class="ef-outline-badge bms-eval-badge" id="bms-temp-badge">--</span>
+                </div>
+                <p class="bms-box-reason">
+                  16か所のセンサー値。ほぼ均一なら局所的な発熱はありません。低温時(充電制限)や高温時の挙動確認に使います
+                </p>
+                <div class="temps-grid" id="temps-grid"></div>
+              </article>
 
-          <!-- 要素3: CELL (4行×12列の48セル表示を内包) -->
-          <article class="bms-box" id="bms-box-cell">
-            <div class="bms-box-head">
-              <div class="bms-box-title-group">
-                <span class="bms-box-key">CELL</span>
-                <span class="bms-box-val" id="bms-cell-val">--〜-- mV</span>
-                <span class="bms-box-sub" id="bms-cell-sub">AVG -- mV / 差 Δ -- mV</span>
-              </div>
-              <span class="ef-outline-badge bms-eval-badge" id="bms-cell-badge">--</span>
+              <!-- 要素3: CELL (4行×12列の48セル表示を内包) -->
+              <article class="bms-box" id="bms-box-cell">
+                <div class="bms-box-head">
+                  <div class="bms-box-title-group">
+                    <span class="bms-box-key">CELL</span>
+                    <span class="bms-box-val" id="bms-cell-val">--〜-- mV</span>
+                    <span class="bms-box-sub" id="bms-cell-sub">AVG -- mV / 差 Δ -- mV</span>
+                  </div>
+                  <span class="ef-outline-badge bms-eval-badge" id="bms-cell-badge">--</span>
+                </div>
+                <p class="bms-box-reason">
+                  最大と最小の差(Δ)が小さいほど均等（中間域で数mV〜15mV以下は良好）。満充電や放電末期にΔが広がらないか・特定の最低セルが固定化しないかを監視します
+                </p>
+                <div class="cells-grid" id="cells-grid"></div>
+              </article>
             </div>
-            <p class="bms-box-reason">
-              最大と最小の差(Δ)が小さいほど均等（中間域で数mV〜15mV以下は良好）。満充電や放電末期にΔが広がらないか・特定の最低セルが固定化しないかを監視します
-            </p>
-            <div class="cells-grid" id="cells-grid"></div>
-          </article>
+          </div>
+
+          <!-- 2ページ目: 蓄電池劣化・セル誤差履歴検証 -->
+          <div class="pv-page bms-health-page">
+            <div id="bms-health-root"></div>
+          </div>
         </div>
       </div>
     </section>
+
+    <div class="pv-dots bms-dots" id="bms-dots" role="tablist" aria-label="BMS Status pages">
+      <button type="button" role="tab" aria-selected="true" aria-label="ページ 1" class="pv-dot is-active"
+        data-page="0"></button>
+      <button type="button" role="tab" aria-selected="false" aria-label="ページ 2" class="pv-dot"
+        data-page="1"></button>
+    </div>
 
     <footer class="site-footer" aria-label="Site Footer">
       <svg class="cf-logo" viewBox="0 0 460 271.2" width="32" height="19" aria-hidden="true">
