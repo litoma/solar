@@ -261,7 +261,29 @@ const CREATE_TABLES_SQL = [
     chg_kwh REAL,
     dischg_kwh REAL,
     samples INTEGER NOT NULL DEFAULT 0,
-    updated_at INTEGER NOT NULL
+    updated_at INTEGER NOT NULL,
+    last_ts INTEGER,
+    delta_mv_sum REAL NOT NULL DEFAULT 0,
+    delta_mv_cnt INTEGER NOT NULL DEFAULT 0,
+    delta_mv_mid_sum REAL NOT NULL DEFAULT 0,
+    delta_mv_mid_cnt INTEGER NOT NULL DEFAULT 0,
+    implied_cap_sum REAL NOT NULL DEFAULT 0,
+    implied_cap_cnt INTEGER NOT NULL DEFAULT 0,
+    temp_sum_c REAL NOT NULL DEFAULT 0,
+    temp_cnt INTEGER NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS daily_flow_buckets (
+    jst_date TEXT NOT NULL,
+    bkt INTEGER NOT NULL,
+    cnt INTEGER NOT NULL DEFAULT 0,
+    sol REAL NOT NULL DEFAULT 0,
+    b_in REAL NOT NULL DEFAULT 0,
+    buy REAL NOT NULL DEFAULT 0,
+    use_w REAL NOT NULL DEFAULT 0,
+    b_out REAL NOT NULL DEFAULT 0,
+    sell REAL NOT NULL DEFAULT 0,
+    last_ts INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (jst_date, bkt)
   )`,
   `CREATE TABLE IF NOT EXISTS bms_cell_stats (
     cell_idx INTEGER PRIMARY KEY,
@@ -297,6 +319,7 @@ const CREATE_TABLES_SQL = [
     outliers_json TEXT
   )`,
   `CREATE INDEX IF NOT EXISTS idx_bms_cell_events_ts ON bms_cell_events(ts DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_bms_cell_events_delta ON bms_cell_events(delta_mv DESC, ts DESC)`,
 ];
 
 const UPSERT_PV_HEALTH_DAILY_SQL =
@@ -433,8 +456,10 @@ const UPSERT_BMS_DAILY_HEALTH_SQL =
   `INSERT INTO bms_daily_health (` +
   `jst_date, cap_kwh, soh_pct, implied_cap_kwh, delta_mv_avg, delta_mv_mid_avg, ` +
   `delta_mv_max, delta_mv_max_soc, delta_mv_max_ts, temp_min_c, temp_max_c, temp_avg_c, ` +
-  `chg_kwh, dischg_kwh, samples, updated_at` +
-  `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ` +
+  `chg_kwh, dischg_kwh, samples, updated_at, ` +
+  `last_ts, delta_mv_sum, delta_mv_cnt, delta_mv_mid_sum, delta_mv_mid_cnt, ` +
+  `implied_cap_sum, implied_cap_cnt, temp_sum_c, temp_cnt` +
+  `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ` +
   `ON CONFLICT(jst_date) DO UPDATE SET ` +
   `cap_kwh = excluded.cap_kwh, soh_pct = excluded.soh_pct, implied_cap_kwh = excluded.implied_cap_kwh, ` +
   `delta_mv_avg = excluded.delta_mv_avg, delta_mv_mid_avg = excluded.delta_mv_mid_avg, ` +
@@ -442,7 +467,21 @@ const UPSERT_BMS_DAILY_HEALTH_SQL =
   `delta_mv_max_ts = excluded.delta_mv_max_ts, temp_min_c = excluded.temp_min_c, ` +
   `temp_max_c = excluded.temp_max_c, temp_avg_c = excluded.temp_avg_c, ` +
   `chg_kwh = excluded.chg_kwh, dischg_kwh = excluded.dischg_kwh, ` +
-  `samples = excluded.samples, updated_at = excluded.updated_at`;
+  `samples = excluded.samples, updated_at = excluded.updated_at, ` +
+  `last_ts = excluded.last_ts, ` +
+  `delta_mv_sum = excluded.delta_mv_sum, delta_mv_cnt = excluded.delta_mv_cnt, ` +
+  `delta_mv_mid_sum = excluded.delta_mv_mid_sum, delta_mv_mid_cnt = excluded.delta_mv_mid_cnt, ` +
+  `implied_cap_sum = excluded.implied_cap_sum, implied_cap_cnt = excluded.implied_cap_cnt, ` +
+  `temp_sum_c = excluded.temp_sum_c, temp_cnt = excluded.temp_cnt`;
+
+const UPSERT_FLOW_BUCKET_SQL =
+  `INSERT INTO daily_flow_buckets (` +
+  `jst_date, bkt, cnt, sol, b_in, buy, use_w, b_out, sell, last_ts` +
+  `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ` +
+  `ON CONFLICT(jst_date, bkt) DO UPDATE SET ` +
+  `cnt = excluded.cnt, sol = excluded.sol, b_in = excluded.b_in, ` +
+  `buy = excluded.buy, use_w = excluded.use_w, b_out = excluded.b_out, ` +
+  `sell = excluded.sell, last_ts = excluded.last_ts`;
 
 const UPSERT_SNAPSHOT_SQL =
   `INSERT INTO bms_snapshots (ts, cells_json, temps_json) VALUES (?, ?, ?) ` +
@@ -1175,75 +1214,261 @@ async function buildBmsCellStatAndEventStmts(
   return stmts;
 }
 
+interface BmsDailyHealthAccumulatorRow {
+  jst_date: string;
+  cap_kwh: number | null;
+  soh_pct: number | null;
+  delta_mv_max: number | null;
+  delta_mv_max_soc: number | null;
+  delta_mv_max_ts: number | null;
+  temp_min_c: number | null;
+  temp_max_c: number | null;
+  chg_kwh: number | null;
+  dischg_kwh: number | null;
+  samples: number | null;
+  last_ts: number | null;
+  delta_mv_sum: number | null;
+  delta_mv_cnt: number | null;
+  delta_mv_mid_sum: number | null;
+  delta_mv_mid_cnt: number | null;
+  implied_cap_sum: number | null;
+  implied_cap_cnt: number | null;
+  temp_sum_c: number | null;
+  temp_cnt: number | null;
+}
+
 async function buildBmsDailyHealthStmts(
   db: D1Database,
-  jstDates: string[],
+  minutes: ParsedMinuteRow[],
+  dailyFlowByDate: Map<
+    string,
+    { battChgKwh: number; battDischgKwh: number; prevSamples: number }
+  >,
   ratedCapKwh: number,
   tzSec: number,
   nowSec: number,
 ): Promise<D1PreparedStatement[]> {
-  if (jstDates.length === 0) return [];
+  if (minutes.length === 0) return [];
+  const byDate = new Map<string, ParsedMinuteRow[]>();
+  for (const m of minutes) {
+    const jstDate = new Date((m.ts + tzSec) * 1000).toISOString().slice(0, 10);
+    const list = byDate.get(jstDate) ?? [];
+    list.push(m);
+    byDate.set(jstDate, list);
+  }
+  const dates = Array.from(byDate.keys()).sort();
+  if (dates.length === 0) return [];
+
+  const placeholders = dates.map(() => "?").join(", ");
+  const existingRes = await db
+    .prepare(
+      `SELECT jst_date, cap_kwh, soh_pct, delta_mv_max, delta_mv_max_soc, delta_mv_max_ts, ` +
+        `temp_min_c, temp_max_c, chg_kwh, dischg_kwh, samples, last_ts, ` +
+        `delta_mv_sum, delta_mv_cnt, delta_mv_mid_sum, delta_mv_mid_cnt, ` +
+        `implied_cap_sum, implied_cap_cnt, temp_sum_c, temp_cnt ` +
+        `FROM bms_daily_health WHERE jst_date IN (${placeholders})`,
+    )
+    .bind(...dates)
+    .all<BmsDailyHealthAccumulatorRow>();
+
+  const existingByDate = new Map<string, BmsDailyHealthAccumulatorRow>();
+  for (const r of existingRes.results || []) {
+    existingByDate.set(r.jst_date, r);
+  }
+
   const stmts: D1PreparedStatement[] = [];
   const round2 = (v: number) => Math.round(v * 100) / 100;
   const round1 = (v: number) => Math.round(v * 10) / 10;
 
-  for (const jstDate of jstDates) {
-    const dayStartUtc = Math.floor(Date.parse(`${jstDate}T00:00:00Z`) / 1000);
-    if (!Number.isFinite(dayStartUtc)) continue;
-    const dayStartTs = dayStartUtc - tzSec;
-    const dayEndTs = dayStartTs + 86400;
+  for (const jstDate of dates) {
+    const cur = existingByDate.get(jstDate);
+    const dailyFlow = dailyFlowByDate.get(jstDate);
 
-    const [aggRow, capRow, maxRow, dailyRow] = await Promise.all([
-      db
-        .prepare(
-          `SELECT ` +
-            `AVG(CASE WHEN cell_max_mv IS NOT NULL AND cell_min_mv IS NOT NULL THEN cell_max_mv - cell_min_mv END) AS delta_mv_avg, ` +
-            `AVG(CASE WHEN cell_max_mv IS NOT NULL AND cell_min_mv IS NOT NULL AND soc BETWEEN ? AND ? AND ABS(COALESCE(batt_w, 0)) <= 400 THEN cell_max_mv - cell_min_mv END) AS delta_mv_mid_avg, ` +
-            `MAX(CASE WHEN cell_max_mv IS NOT NULL AND cell_min_mv IS NOT NULL THEN cell_max_mv - cell_min_mv END) AS delta_mv_max, ` +
-            `AVG(CASE WHEN batt_kwh IS NOT NULL AND soc BETWEEN 25 AND 95 AND ABS(COALESCE(batt_w, 0)) <= 150 THEN batt_kwh * 100.0 / soc END) AS implied_cap_kwh, ` +
-            `MIN(temp_min_c) AS temp_min_c, MAX(temp_max_c) AS temp_max_c, AVG(temp_avg_c) AS temp_avg_c, ` +
-            `COUNT(cell_max_mv) AS bms_samples ` +
-            `FROM minute_samples WHERE ts >= ? AND ts < ?`,
-        )
-        .bind(BMS_PLATEAU_SOC_MIN, BMS_PLATEAU_SOC_MAX, dayStartTs, dayEndTs)
-        .first<{
-          delta_mv_avg: number | null;
-          delta_mv_mid_avg: number | null;
-          delta_mv_max: number | null;
-          implied_cap_kwh: number | null;
-          temp_min_c: number | null;
-          temp_max_c: number | null;
-          temp_avg_c: number | null;
-          bms_samples: number | null;
-        }>(),
-      db
-        .prepare(
-          `SELECT batt_cap_kwh FROM minute_samples WHERE ts >= ? AND ts < ? AND batt_cap_kwh IS NOT NULL AND batt_cap_kwh > 0 ORDER BY ts DESC LIMIT 1`,
-        )
-        .bind(dayStartTs, dayEndTs)
-        .first<{ batt_cap_kwh: number | null }>(),
-      db
-        .prepare(
-          `SELECT ts, soc FROM minute_samples WHERE ts >= ? AND ts < ? AND cell_max_mv IS NOT NULL AND cell_min_mv IS NOT NULL ORDER BY (cell_max_mv - cell_min_mv) DESC, ts DESC LIMIT 1`,
-        )
-        .bind(dayStartTs, dayEndTs)
-        .first<{ ts: number | null; soc: number | null }>(),
-      db
-        .prepare(
-          `SELECT batt_chg_kwh, batt_dischg_kwh FROM daily_summary WHERE jst_date = ?`,
-        )
-        .bind(jstDate)
-        .first<{ batt_chg_kwh: number | null; batt_dischg_kwh: number | null }>(),
-    ]);
+    // O(1) 増分更新が利用可能かチェック (既存行の last_ts があるか、前日履歴なしの完全に新規の日)
+    const canIncrement =
+      cur !== undefined
+        ? typeof cur.last_ts === "number"
+        : (dailyFlow?.prevSamples ?? 0) === 0;
 
-    const capKwh =
-      typeof capRow?.batt_cap_kwh === "number" && capRow.batt_cap_kwh > 0
-        ? round2(capRow.batt_cap_kwh)
-        : null;
-    const sohPct =
-      capKwh !== null && ratedCapKwh > 0
-        ? round2((capKwh / ratedCapKwh) * 100)
-        : null;
+    let capKwh = cur?.cap_kwh ?? null;
+    let sohPct = cur?.soh_pct ?? null;
+    let deltaMvMax = cur?.delta_mv_max ?? null;
+    let deltaMvMaxSoc = cur?.delta_mv_max_soc ?? null;
+    let deltaMvMaxTs = cur?.delta_mv_max_ts ?? null;
+    let tempMinC = cur?.temp_min_c ?? null;
+    let tempMaxC = cur?.temp_max_c ?? null;
+    let samples = cur?.samples ?? 0;
+    let lastTs = typeof cur?.last_ts === "number" ? cur.last_ts : -1;
+    let deltaMvSum = cur?.delta_mv_sum ?? 0;
+    let deltaMvCnt = cur?.delta_mv_cnt ?? 0;
+    let deltaMvMidSum = cur?.delta_mv_mid_sum ?? 0;
+    let deltaMvMidCnt = cur?.delta_mv_mid_cnt ?? 0;
+    let impliedCapSum = cur?.implied_cap_sum ?? 0;
+    let impliedCapCnt = cur?.implied_cap_cnt ?? 0;
+    let tempSumC = cur?.temp_sum_c ?? 0;
+    let tempCnt = cur?.temp_cnt ?? 0;
+
+    if (canIncrement) {
+      const dayMins = [...(byDate.get(jstDate) ?? [])].sort((a, b) => a.ts - b.ts);
+      let updated = false;
+      for (const m of dayMins) {
+        if (m.ts <= lastTs) continue;
+        updated = true;
+        lastTs = m.ts;
+
+        if (typeof m.batt_cap_kwh === "number" && m.batt_cap_kwh > 0) {
+          capKwh = round2(m.batt_cap_kwh);
+          sohPct = ratedCapKwh > 0 ? round2((capKwh / ratedCapKwh) * 100) : null;
+        }
+        if (typeof m.cell_max_mv === "number" && typeof m.cell_min_mv === "number") {
+          const deltaMv = m.cell_max_mv - m.cell_min_mv;
+          samples += 1;
+          deltaMvSum += deltaMv;
+          deltaMvCnt += 1;
+          if (
+            typeof m.soc === "number" &&
+            m.soc >= BMS_PLATEAU_SOC_MIN &&
+            m.soc <= BMS_PLATEAU_SOC_MAX &&
+            Math.abs(m.batt_w ?? 0) <= 400
+          ) {
+            deltaMvMidSum += deltaMv;
+            deltaMvMidCnt += 1;
+          }
+          if (
+            deltaMvMax === null ||
+            deltaMv > deltaMvMax ||
+            (deltaMv === deltaMvMax && m.ts >= (deltaMvMaxTs ?? -1))
+          ) {
+            deltaMvMax = Math.round(deltaMv);
+            deltaMvMaxSoc = typeof m.soc === "number" ? Math.round(m.soc) : null;
+            deltaMvMaxTs = m.ts;
+          }
+        }
+        if (
+          typeof m.batt_kwh === "number" &&
+          typeof m.soc === "number" &&
+          m.soc >= 25 &&
+          m.soc <= 95 &&
+          Math.abs(m.batt_w ?? 0) <= 150
+        ) {
+          impliedCapSum += (m.batt_kwh * 100.0) / m.soc;
+          impliedCapCnt += 1;
+        }
+        if (typeof m.temp_min_c === "number") {
+          const tMin = Math.round(m.temp_min_c);
+          tempMinC = tempMinC === null ? tMin : Math.min(tempMinC, tMin);
+        }
+        if (typeof m.temp_max_c === "number") {
+          const tMax = Math.round(m.temp_max_c);
+          tempMaxC = tempMaxC === null ? tMax : Math.max(tempMaxC, tMax);
+        }
+        if (typeof m.temp_avg_c === "number") {
+          tempSumC += m.temp_avg_c;
+          tempCnt += 1;
+        }
+      }
+      if (!updated && cur) continue;
+    } else {
+      // 未初期化の既存日のみ1度だけ当日集計してアキュムレータを初期化する
+      const dayStartUtc = Math.floor(Date.parse(`${jstDate}T00:00:00Z`) / 1000);
+      if (!Number.isFinite(dayStartUtc)) continue;
+      const dayStartTs = dayStartUtc - tzSec;
+      const dayEndTs = dayStartTs + 86400;
+
+      const [aggRow, capRow, maxRow] = await Promise.all([
+        db
+          .prepare(
+            `SELECT ` +
+              `SUM(CASE WHEN cell_max_mv IS NOT NULL AND cell_min_mv IS NOT NULL THEN cell_max_mv - cell_min_mv ELSE 0 END) AS delta_mv_sum, ` +
+              `COUNT(CASE WHEN cell_max_mv IS NOT NULL AND cell_min_mv IS NOT NULL THEN 1 END) AS delta_mv_cnt, ` +
+              `SUM(CASE WHEN cell_max_mv IS NOT NULL AND cell_min_mv IS NOT NULL AND soc BETWEEN ? AND ? AND ABS(COALESCE(batt_w, 0)) <= 400 THEN cell_max_mv - cell_min_mv ELSE 0 END) AS delta_mv_mid_sum, ` +
+              `COUNT(CASE WHEN cell_max_mv IS NOT NULL AND cell_min_mv IS NOT NULL AND soc BETWEEN ? AND ? AND ABS(COALESCE(batt_w, 0)) <= 400 THEN 1 END) AS delta_mv_mid_cnt, ` +
+              `MAX(CASE WHEN cell_max_mv IS NOT NULL AND cell_min_mv IS NOT NULL THEN cell_max_mv - cell_min_mv END) AS delta_mv_max, ` +
+              `SUM(CASE WHEN batt_kwh IS NOT NULL AND soc BETWEEN 25 AND 95 AND ABS(COALESCE(batt_w, 0)) <= 150 THEN batt_kwh * 100.0 / soc ELSE 0 END) AS implied_cap_sum, ` +
+              `COUNT(CASE WHEN batt_kwh IS NOT NULL AND soc BETWEEN 25 AND 95 AND ABS(COALESCE(batt_w, 0)) <= 150 THEN 1 END) AS implied_cap_cnt, ` +
+              `MIN(temp_min_c) AS temp_min_c, MAX(temp_max_c) AS temp_max_c, ` +
+              `SUM(CASE WHEN temp_avg_c IS NOT NULL THEN temp_avg_c ELSE 0 END) AS temp_sum_c, ` +
+              `COUNT(temp_avg_c) AS temp_cnt, ` +
+              `COUNT(cell_max_mv) AS bms_samples, MAX(ts) AS max_ts ` +
+              `FROM minute_samples WHERE ts >= ? AND ts < ?`,
+          )
+          .bind(
+            BMS_PLATEAU_SOC_MIN,
+            BMS_PLATEAU_SOC_MAX,
+            BMS_PLATEAU_SOC_MIN,
+            BMS_PLATEAU_SOC_MAX,
+            dayStartTs,
+            dayEndTs,
+          )
+          .first<{
+            delta_mv_sum: number | null;
+            delta_mv_cnt: number | null;
+            delta_mv_mid_sum: number | null;
+            delta_mv_mid_cnt: number | null;
+            delta_mv_max: number | null;
+            implied_cap_sum: number | null;
+            implied_cap_cnt: number | null;
+            temp_min_c: number | null;
+            temp_max_c: number | null;
+            temp_sum_c: number | null;
+            temp_cnt: number | null;
+            bms_samples: number | null;
+            max_ts: number | null;
+          }>(),
+        db
+          .prepare(
+            `SELECT batt_cap_kwh FROM minute_samples WHERE ts >= ? AND ts < ? AND batt_cap_kwh IS NOT NULL AND batt_cap_kwh > 0 ORDER BY ts DESC LIMIT 1`,
+          )
+          .bind(dayStartTs, dayEndTs)
+          .first<{ batt_cap_kwh: number | null }>(),
+        db
+          .prepare(
+            `SELECT ts, soc FROM minute_samples WHERE ts >= ? AND ts < ? AND cell_max_mv IS NOT NULL AND cell_min_mv IS NOT NULL ORDER BY (cell_max_mv - cell_min_mv) DESC, ts DESC LIMIT 1`,
+          )
+          .bind(dayStartTs, dayEndTs)
+          .first<{ ts: number | null; soc: number | null }>(),
+      ]);
+
+      capKwh =
+        typeof capRow?.batt_cap_kwh === "number" && capRow.batt_cap_kwh > 0
+          ? round2(capRow.batt_cap_kwh)
+          : null;
+      sohPct =
+        capKwh !== null && ratedCapKwh > 0
+          ? round2((capKwh / ratedCapKwh) * 100)
+          : null;
+      deltaMvSum = aggRow?.delta_mv_sum ?? 0;
+      deltaMvCnt = aggRow?.delta_mv_cnt ?? 0;
+      deltaMvMidSum = aggRow?.delta_mv_mid_sum ?? 0;
+      deltaMvMidCnt = aggRow?.delta_mv_mid_cnt ?? 0;
+      deltaMvMax =
+        typeof aggRow?.delta_mv_max === "number"
+          ? Math.round(aggRow.delta_mv_max)
+          : null;
+      deltaMvMaxSoc = typeof maxRow?.soc === "number" ? Math.round(maxRow.soc) : null;
+      deltaMvMaxTs = typeof maxRow?.ts === "number" ? maxRow.ts : null;
+      impliedCapSum = aggRow?.implied_cap_sum ?? 0;
+      impliedCapCnt = aggRow?.implied_cap_cnt ?? 0;
+      tempMinC =
+        typeof aggRow?.temp_min_c === "number" ? Math.round(aggRow.temp_min_c) : null;
+      tempMaxC =
+        typeof aggRow?.temp_max_c === "number" ? Math.round(aggRow.temp_max_c) : null;
+      tempSumC = aggRow?.temp_sum_c ?? 0;
+      tempCnt = aggRow?.temp_cnt ?? 0;
+      samples = aggRow?.bms_samples ?? 0;
+      lastTs = typeof aggRow?.max_ts === "number" ? aggRow.max_ts : -1;
+    }
+
+    const chgKwh = round2(Math.max(0, dailyFlow?.battChgKwh ?? cur?.chg_kwh ?? 0));
+    const dischgKwh = round2(
+      Math.max(0, dailyFlow?.battDischgKwh ?? cur?.dischg_kwh ?? 0),
+    );
+    const deltaMvAvg = deltaMvCnt > 0 ? round2(deltaMvSum / deltaMvCnt) : null;
+    const deltaMvMidAvg =
+      deltaMvMidCnt > 0 ? round2(deltaMvMidSum / deltaMvMidCnt) : null;
+    const impliedCapKwh =
+      impliedCapCnt > 0 ? round2(impliedCapSum / impliedCapCnt) : null;
+    const tempAvgC = tempCnt > 0 ? round1(tempSumC / tempCnt) : null;
 
     stmts.push(
       db
@@ -1252,29 +1477,132 @@ async function buildBmsDailyHealthStmts(
           jstDate,
           capKwh,
           sohPct,
-          typeof aggRow?.implied_cap_kwh === "number"
-            ? round2(aggRow.implied_cap_kwh)
-            : null,
-          typeof aggRow?.delta_mv_avg === "number"
-            ? round2(aggRow.delta_mv_avg)
-            : null,
-          typeof aggRow?.delta_mv_mid_avg === "number"
-            ? round2(aggRow.delta_mv_mid_avg)
-            : null,
-          typeof aggRow?.delta_mv_max === "number"
-            ? Math.round(aggRow.delta_mv_max)
-            : null,
-          typeof maxRow?.soc === "number" ? Math.round(maxRow.soc) : null,
-          typeof maxRow?.ts === "number" ? maxRow.ts : null,
-          typeof aggRow?.temp_min_c === "number" ? Math.round(aggRow.temp_min_c) : null,
-          typeof aggRow?.temp_max_c === "number" ? Math.round(aggRow.temp_max_c) : null,
-          typeof aggRow?.temp_avg_c === "number" ? round1(aggRow.temp_avg_c) : null,
-          round2(Math.max(0, dailyRow?.batt_chg_kwh ?? 0)),
-          round2(Math.max(0, dailyRow?.batt_dischg_kwh ?? 0)),
-          aggRow?.bms_samples ?? 0,
+          impliedCapKwh,
+          deltaMvAvg,
+          deltaMvMidAvg,
+          deltaMvMax,
+          deltaMvMaxSoc,
+          deltaMvMaxTs,
+          tempMinC,
+          tempMaxC,
+          tempAvgC,
+          chgKwh,
+          dischgKwh,
+          samples,
           nowSec,
+          lastTs >= 0 ? lastTs : null,
+          deltaMvSum,
+          deltaMvCnt,
+          deltaMvMidSum,
+          deltaMvMidCnt,
+          impliedCapSum,
+          impliedCapCnt,
+          tempSumC,
+          tempCnt,
         ),
     );
+  }
+  return stmts;
+}
+
+interface DailyFlowBucketRow extends TodayFlowBucket {
+  jst_date: string;
+  last_ts: number | null;
+}
+
+async function buildDailyFlowBucketStmts(
+  db: D1Database,
+  minutes: ParsedMinuteRow[],
+  tzSec: number,
+): Promise<D1PreparedStatement[]> {
+  if (minutes.length === 0) return [];
+  const grouped = new Map<
+    string,
+    { jstDate: string; bkt: number; mins: ParsedMinuteRow[] }
+  >();
+  for (const m of minutes) {
+    const jstDate = new Date((m.ts + tzSec) * 1000).toISOString().slice(0, 10);
+    const bkt = Math.floor((m.ts + tzSec) / 900);
+    const key = `${jstDate}:${bkt}`;
+    const entry = grouped.get(key) ?? { jstDate, bkt, mins: [] };
+    entry.mins.push(m);
+    grouped.set(key, entry);
+  }
+  const entries = Array.from(grouped.values());
+  if (entries.length === 0) return [];
+
+  const conds = entries.map(() => "(jst_date = ? AND bkt = ?)").join(" OR ");
+  const bindParams: Array<string | number> = [];
+  for (const e of entries) {
+    bindParams.push(e.jstDate, e.bkt);
+  }
+
+  const existingRes = await db
+    .prepare(
+      `SELECT jst_date, bkt, cnt, sol, b_in, buy, use_w, b_out, sell, last_ts ` +
+        `FROM daily_flow_buckets WHERE ${conds}`,
+    )
+    .bind(...bindParams)
+    .all<DailyFlowBucketRow>();
+
+  const existingMap = new Map<string, DailyFlowBucketRow>();
+  for (const r of existingRes.results || []) {
+    existingMap.set(`${r.jst_date}:${r.bkt}`, r);
+  }
+
+  const stmts: D1PreparedStatement[] = [];
+  const touchedDatesForPrune = new Set<string>();
+  for (const entry of entries) {
+    const cur = existingMap.get(`${entry.jstDate}:${entry.bkt}`);
+    let cnt = cur?.cnt ?? 0;
+    let sol = cur?.sol ?? 0;
+    let bIn = cur?.b_in ?? 0;
+    let buy = cur?.buy ?? 0;
+    let useW = cur?.use_w ?? 0;
+    let bOut = cur?.b_out ?? 0;
+    let sell = cur?.sell ?? 0;
+    let lastTs = cur?.last_ts ?? -1;
+
+    const sorted = [...entry.mins].sort((a, b) => a.ts - b.ts);
+    let updated = false;
+    for (const m of sorted) {
+      if (m.ts <= lastTs) continue;
+      updated = true;
+      lastTs = m.ts;
+      cnt += 1;
+      sol += Math.max(0, m.solar_w ?? 0) / 60000;
+      if (typeof m.batt_w === "number") {
+        if (m.batt_w >= 15) bIn += m.batt_w / 60000;
+        else if (m.batt_w <= -15) bOut += -m.batt_w / 60000;
+      }
+      if (typeof m.grid_w === "number") {
+        if (m.grid_w > 0) buy += m.grid_w / 60000;
+        else if (m.grid_w < 0) sell += -m.grid_w / 60000;
+      }
+      useW += Math.max(0, m.load_w ?? 0) / 60000;
+    }
+    if (!updated) continue;
+
+    if (!cur && entry.bkt % 96 <= 2) {
+      touchedDatesForPrune.add(entry.jstDate);
+    }
+
+    stmts.push(
+      db
+        .prepare(UPSERT_FLOW_BUCKET_SQL)
+        .bind(entry.jstDate, entry.bkt, cnt, sol, bIn, buy, useW, bOut, sell, lastTs),
+    );
+  }
+
+  // 日替わり直後のみ7日以上前の古いバケットを削除してテーブルを極小に保つ
+  for (const dt of touchedDatesForPrune) {
+    const ms = Date.parse(`${dt}T00:00:00Z`);
+    if (Number.isFinite(ms)) {
+      const cutoff = new Date(ms - 7 * 86400000).toISOString().slice(0, 10);
+      stmts.push(
+        db.prepare("DELETE FROM daily_flow_buckets WHERE jst_date < ?").bind(cutoff),
+      );
+    }
   }
   return stmts;
 }
@@ -1283,8 +1611,18 @@ async function buildDailyUpsertStmts(
   db: D1Database,
   minutes: ParsedMinuteRow[],
   tzOffsetMin: number,
-): Promise<D1PreparedStatement[]> {
-  if (minutes.length === 0) return [];
+): Promise<{
+  stmts: D1PreparedStatement[];
+  flowByDate: Map<
+    string,
+    { battChgKwh: number; battDischgKwh: number; prevSamples: number }
+  >;
+}> {
+  const flowByDate = new Map<
+    string,
+    { battChgKwh: number; battDischgKwh: number; prevSamples: number }
+  >();
+  if (minutes.length === 0) return { stmts: [], flowByDate };
   const tzSec = tzOffsetMin * 60;
   const byDate = new Map<string, ParsedMinuteRow[]>();
   for (const m of minutes) {
@@ -1416,6 +1754,11 @@ async function buildDailyUpsertStmts(
       prevSlot = curSlot;
     }
 
+    flowByDate.set(jstDate, {
+      battChgKwh,
+      battDischgKwh,
+      prevSamples: cur?.samples ?? 0,
+    });
     if (!updated) continue;
     stmts.push(
       db
@@ -1455,7 +1798,7 @@ async function buildDailyUpsertStmts(
       );
     }
   }
-  return stmts;
+  return { stmts, flowByDate };
 }
 
 /**
@@ -1560,37 +1903,36 @@ async function handleScheduledIngest(
       );
       stmts.push(...cellHealthStmts);
     }
-    const dailyStmts = await buildDailyUpsertStmts(
+    const { stmts: dailyStmts, flowByDate } = await buildDailyUpsertStmts(
       env.DB,
       parsedMinutes,
       cfg.timezoneOffsetMinutes,
     );
     stmts.push(...dailyStmts);
 
-    await execBatched(env.DB, stmts);
-
     if (parsedMinutes.length > 0) {
-      const touchedDates = Array.from(
-        new Set(
-          parsedMinutes.map((m) =>
-            new Date((m.ts + tzSec) * 1000).toISOString().slice(0, 10),
-          ),
+      const [flowBucketStmts, bmsDailyStmts] = await Promise.all([
+        buildDailyFlowBucketStmts(env.DB, parsedMinutes, tzSec),
+        buildBmsDailyHealthStmts(
+          env.DB,
+          parsedMinutes,
+          flowByDate,
+          cfg.batteryCapacityKwh,
+          tzSec,
+          nowSec,
         ),
-      );
-      const bmsDailyStmts = await buildBmsDailyHealthStmts(
-        env.DB,
-        touchedDates,
-        cfg.batteryCapacityKwh,
-        tzSec,
-        nowSec,
-      );
-      if (bmsDailyStmts.length > 0) {
-        await execBatched(env.DB, bmsDailyStmts);
-      }
+      ]);
+      stmts.push(...flowBucketStmts, ...bmsDailyStmts);
     }
 
-    const todayJst = new Date((nowSec + tzSec) * 1000).toISOString().slice(0, 10);
-    await syncMissingPvHealthDaily(env.DB, cfg, todayJst, nowSec, null);
+    await execBatched(env.DB, stmts);
+
+    // 通常の毎分取り込みではこの後の writeDashboardToR2 -> buildDashboard で既にロード済みの行を使って
+    // syncMissingPvHealthDaily が走るため、ここでの重複フルクエリはスキップする
+    if (!env.R2) {
+      const todayJst = new Date((nowSec + tzSec) * 1000).toISOString().slice(0, 10);
+      await syncMissingPvHealthDaily(env.DB, cfg, todayJst, nowSec, null);
+    }
 
     if (parsedMinutes.length > 0 || dailyStmts.length > 0) {
       const siteOrigin = (env.SOLAR_SITE_ORIGIN || "").trim();
@@ -2448,7 +2790,13 @@ async function buildDashboard(
 
   const [monthlyAvgKwh, todayBuckets] = await Promise.all([
     queryCheckpointMonthlyAvg(env.DB, refTs, tzSec, todayJst),
-    queryTodayFlowBuckets(env.DB, refTs, tzSec),
+    queryTodayFlowBuckets(
+      env.DB,
+      refTs,
+      tzSec,
+      todayJst,
+      Boolean(today && (today.samples ?? 0) > 0),
+    ),
   ]);
 
   const solarTodayTarget = round2(
@@ -2809,7 +3157,29 @@ async function queryTodayFlowBuckets(
   db: D1Database,
   refTs: number,
   tzSec: number,
+  todayJst: string,
+  hasTodaySamples: boolean,
 ): Promise<TodayFlowBucket[]> {
+  try {
+    const res = await db
+      .prepare(
+        "SELECT bkt, cnt, sol, b_in, buy, use_w, b_out, sell FROM daily_flow_buckets WHERE jst_date = ? ORDER BY bkt",
+      )
+      .bind(todayJst)
+      .all<TodayFlowBucket>();
+    if (res.results && res.results.length > 0) {
+      return res.results;
+    }
+    if (!hasTodaySamples) {
+      return [];
+    }
+  } catch (err) {
+    if (!(err instanceof Error && /no such table/i.test(err.message))) {
+      throw err;
+    }
+  }
+
+  // 初回デプロイ直後など daily_flow_buckets 未初期化時のみ minute_samples にフォールバック
   const refDayStartSec = Math.floor((refTs + tzSec) / 86400) * 86400;
   const startUtc = refDayStartSec - tzSec;
   const endUtc = startUtc + 86400;
