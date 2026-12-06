@@ -884,13 +884,15 @@
           <h2 class="ef-title ef-title-battery">BMS STATUS</h2>
         </div>
         <button type="button" class="ef-pill ef-pill-battery bms-soh-pill-btn" id="bms-soh-pill"
-          title="蓄電池劣化・セル誤差履歴ページへ切替">SOH --%</button>
+          title="蓄電池 SOH / 48セル詳細ページへ切替">SOH --%</button>
       </header>
 
       <div class="ef-canvas ef-canvas-bms">
         <div class="pv-pager bms-pager" id="bms-pager">
-          <!-- 1ページ目: リアルタイム BMS 状態 (PACK → TEMP → CELL) -->
-          <div class="pv-page">
+          <!-- 1ページ目: SOH/サイクル/劣化トレンド + PACK / TEMP -->
+          <div class="pv-page bms-overview-page">
+            <div id="bms-overview-root"></div>
+
             <div class="bms-sections">
               <!-- 要素1: PACK (48セル合計電圧・確認観点の要約) -->
               <article class="bms-box" id="bms-box-pack">
@@ -924,26 +926,10 @@
                 </p>
                 <div class="temps-grid" id="temps-grid"></div>
               </article>
-
-              <!-- 要素3: CELL (4行×12列の48セル表示を内包) -->
-              <article class="bms-box" id="bms-box-cell">
-                <div class="bms-box-head">
-                  <div class="bms-box-title-group">
-                    <span class="bms-box-key">CELL</span>
-                    <span class="bms-box-val" id="bms-cell-val">--〜-- mV</span>
-                    <span class="bms-box-sub" id="bms-cell-sub">AVG -- mV / 差 Δ -- mV</span>
-                  </div>
-                  <span class="ef-outline-badge bms-eval-badge" id="bms-cell-badge">--</span>
-                </div>
-                <p class="bms-box-reason">
-                  最大と最小の差(Δ)が小さいほど均等（中間域で数mV〜15mV以下は良好）。満充電や放電末期にΔが広がらないか・特定の最低セルが固定化しないかを監視します
-                </p>
-                <div class="cells-grid" id="cells-grid"></div>
-              </article>
             </div>
           </div>
 
-          <!-- 2ページ目: 蓄電池劣化・セル誤差履歴検証 -->
+          <!-- 2ページ目: 48セル現在値・生涯偏差マップ + 高誤差イベントログ -->
           <div class="pv-page bms-health-page">
             <div id="bms-health-root"></div>
           </div>

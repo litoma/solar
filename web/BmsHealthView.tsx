@@ -24,6 +24,7 @@ import {
   type BmsDailyHealthPoint,
   type BmsHealthPayload,
   type BmsHealthStatus,
+  type BmsLiveCellSnapshot,
 } from "./bmsHealth";
 import { ScrambleNum } from "./randomText";
 import { CSS_VAR } from "./theme";
@@ -128,7 +129,7 @@ function BmsTrendTooltip({ active, payload }: TrendTooltipProps) {
   );
 }
 
-export function BmsHealthView({
+export function BmsOverviewView({
   data,
   ratedCapFallback,
 }: {
@@ -182,53 +183,6 @@ export function BmsHealthView({
     }
   }
 
-  // 上位乖離セル TOP 6
-  const topOutliers = useMemo(
-    () =>
-      [...health.cellStats]
-        .filter((s) => s.sampleCount > 0)
-        .sort((a, b) => {
-          const scoreA =
-            Math.abs(a.peakDiffMv) * 1.4 +
-            a.midAvgAbsDevMv * 8 +
-            (a.maxHits + a.minHits) * 0.6;
-          const scoreB =
-            Math.abs(b.peakDiffMv) * 1.4 +
-            b.midAvgAbsDevMv * 8 +
-            (b.maxHits + b.minHits) * 0.6;
-          return scoreB - scoreA;
-        })
-        .slice(0, 6),
-    [health.cellStats],
-  );
-
-  const [selectedCellIdx, setSelectedCellIdx] = useState<number | null>(null);
-  const activeCellIdx =
-    selectedCellIdx ?? topOutliers[0]?.cell ?? 1;
-  const activeCellStat =
-    health.cellStats.find((s) => s.cell === activeCellIdx) ??
-    health.cellStats[0];
-
-  const [bandFilter, setBandFilter] = useState<"ALL" | "MID" | "KNEE">("ALL");
-  const midEventsCount = useMemo(
-    () => health.events.filter((e) => e.band === "MID").length,
-    [health.events],
-  );
-  const kneeEventsCount = useMemo(
-    () => health.events.filter((e) => e.band === "KNEE").length,
-    [health.events],
-  );
-  const filteredEvents: BmsCellAnomalyEvent[] = useMemo(() => {
-    if (bandFilter === "ALL") return health.events;
-    return health.events.filter((e) => e.band === bandFilter);
-  }, [health.events, bandFilter]);
-
-  const moduleGroups = [
-    { module: 1, label: "MODULE 1 (#01–#16)", start: 1, end: 16 },
-    { module: 2, label: "MODULE 2 (#17–#32)", start: 17, end: 32 },
-    { module: 3, label: "MODULE 3 (#33–#48)", start: 33, end: 48 },
-  ];
-
   return (
     <div className="bms-health-wrap">
       {/* 1段目: 容量劣化(SOH) と サイクル・セル均衡 サマリー */}
@@ -275,7 +229,7 @@ export function BmsHealthView({
               </div>
             </div>
             <div
-              className="bms-soh-track"
+              className="pv-health-term-track"
               role="progressbar"
               aria-valuenow={sohAriaVal}
               aria-valuemin={60}
@@ -283,17 +237,19 @@ export function BmsHealthView({
               aria-label={`Battery SOH ${health.sohPct !== null ? `${health.sohPct.toFixed(1)}%` : "--"}`}
             >
               <div
-                className="bms-soh-fill"
-                style={{ width: `${sohBarPct.toFixed(1)}%` }}
+                className="pv-health-term-fill-tri is-soh"
+                style={{
+                  clipPath: `inset(0 ${(100 - sohBarPct).toFixed(1)}% 0 0)`,
+                }}
               />
-              <div className="bms-soh-tick is-80" aria-hidden="true" />
-              <div className="bms-soh-tick is-90" aria-hidden="true" />
+              <div className="pv-health-term-tick is-soh-80" aria-hidden="true" />
+              <div className="pv-health-term-tick is-soh-90" aria-hidden="true" />
             </div>
-            <div className="pv-health-term-scale bms-soh-scale" aria-hidden="true">
-              <span className="bms-scale-lbl is-start">60%</span>
-              <span className="bms-scale-lbl is-80">80%</span>
-              <span className="bms-scale-lbl is-90">90%</span>
-              <span className="bms-scale-lbl is-end">100%</span>
+            <div className="pv-health-term-scale" aria-hidden="true">
+              <span className="pv-health-term-tick-lbl is-start">60%</span>
+              <span className="pv-health-term-tick-lbl is-soh-80">80%</span>
+              <span className="pv-health-term-tick-lbl is-soh-90">90%</span>
+              <span className="pv-health-term-tick-lbl is-end">100%</span>
             </div>
           </div>
 
@@ -560,8 +516,107 @@ export function BmsHealthView({
           )}
         </div>
       </section>
+    </div>
+  );
+}
 
-      {/* 3段目: 48セル生涯偏差マップ (M1〜M3) + 上位突出セル診断 */}
+export function BmsCellsView({
+  data,
+  ratedCapFallback,
+  liveCells,
+}: {
+  data: BmsHealthPayload | null;
+  ratedCapFallback: number;
+  liveCells?: BmsLiveCellSnapshot | null;
+}) {
+  const health = data ?? buildEmptyBmsHealthPayload(ratedCapFallback);
+
+  // 上位乖離セル TOP 6
+  const topOutliers = useMemo(
+    () =>
+      [...health.cellStats]
+        .filter((s) => s.sampleCount > 0)
+        .sort((a, b) => {
+          const scoreA =
+            Math.abs(a.peakDiffMv) * 1.4 +
+            a.midAvgAbsDevMv * 8 +
+            (a.maxHits + a.minHits) * 0.6;
+          const scoreB =
+            Math.abs(b.peakDiffMv) * 1.4 +
+            b.midAvgAbsDevMv * 8 +
+            (b.maxHits + b.minHits) * 0.6;
+          return scoreB - scoreA;
+        })
+        .slice(0, 6),
+    [health.cellStats],
+  );
+
+  const [selectedCellIdx, setSelectedCellIdx] = useState<number | null>(null);
+  const activeCellIdx = selectedCellIdx ?? topOutliers[0]?.cell ?? 1;
+  const activeCellStat =
+    health.cellStats.find((s) => s.cell === activeCellIdx) ??
+    health.cellStats[0];
+
+  const [bandFilter, setBandFilter] = useState<"ALL" | "MID" | "KNEE">("ALL");
+  const midEventsCount = useMemo(
+    () => health.events.filter((e) => e.band === "MID").length,
+    [health.events],
+  );
+  const kneeEventsCount = useMemo(
+    () => health.events.filter((e) => e.band === "KNEE").length,
+    [health.events],
+  );
+  const filteredEvents: BmsCellAnomalyEvent[] = useMemo(() => {
+    if (bandFilter === "ALL") return health.events;
+    return health.events.filter((e) => e.band === bandFilter);
+  }, [health.events, bandFilter]);
+
+  const moduleGroups = [
+    { module: 1, label: "MODULE 1 (#01–#16)", start: 1, end: 16 },
+    { module: 2, label: "MODULE 2 (#17–#32)", start: 17, end: 32 },
+    { module: 3, label: "MODULE 3 (#33–#48)", start: 33, end: 48 },
+  ];
+
+  const cellsMv = liveCells?.cellsMv ?? [];
+  const liveMinMv =
+    liveCells?.minMv ?? (cellsMv.length > 0 ? Math.min(...cellsMv) : null);
+  const liveMaxMv =
+    liveCells?.maxMv ?? (cellsMv.length > 0 ? Math.max(...cellsMv) : null);
+  const liveAvgMv =
+    liveCells?.avgMv ??
+    (cellsMv.length > 0
+      ? Math.round(cellsMv.reduce((a, b) => a + b, 0) / cellsMv.length)
+      : null);
+  const liveDeltaMv =
+    liveMinMv !== null && liveMaxMv !== null ? liveMaxMv - liveMinMv : null;
+  const liveMinCellNo =
+    liveCells && liveCells.minCellIdx >= 0
+      ? liveCells.minCellIdx + 1
+      : cellsMv.length > 0
+        ? cellsMv.indexOf(Math.min(...cellsMv)) + 1
+        : null;
+
+  const liveMedianMv = useMemo(() => {
+    if (cellsMv.length === 0) return null;
+    const sorted = [...cellsMv].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 === 0
+      ? (sorted[mid - 1] + sorted[mid]) / 2
+      : sorted[mid];
+  }, [cellsMv]);
+
+  const activeLiveMv =
+    activeCellStat && cellsMv.length >= activeCellStat.cell
+      ? cellsMv[activeCellStat.cell - 1]
+      : null;
+  const activeLiveDiffMv =
+    activeLiveMv !== null && liveMedianMv !== null
+      ? Math.round(activeLiveMv - liveMedianMv)
+      : null;
+
+  return (
+    <div className="bms-health-wrap">
+      {/* 1段目: 48セル生涯偏差マップ + リアルタイム各セルmV統合 */}
       <section className="summary-graph-block" aria-label="48-Cell Lifetime Deviation Map">
         <div className="summary-subpage-head">
           <span className="summary-subpage-title">48-CELL LIFETIME DEVIATION MAP</span>
@@ -571,6 +626,45 @@ export function BmsHealthView({
         </div>
 
         <div className="sim-summary-card bms-cell-map-card">
+          <div className="bms-live-cell-summary">
+            <div className="bms-box-head">
+              <div className="bms-box-title-group">
+                <span className="bms-box-key">CELL</span>
+                <span className="bms-box-val">
+                  <ScrambleNum value={liveMinMv !== null ? String(liveMinMv) : "--"} />〜
+                  <ScrambleNum value={liveMaxMv !== null ? String(liveMaxMv) : "--"} /> mV
+                </span>
+                <span className="bms-box-sub">
+                  AVG <ScrambleNum value={liveAvgMv !== null ? String(liveAvgMv) : "--"} /> mV /
+                  差 Δ <ScrambleNum value={liveDeltaMv !== null ? String(liveDeltaMv) : "--"} /> mV
+                  {liveMinCellNo !== null ? (
+                    <>
+                      {" "}
+                      / 最低 #<ScrambleNum value={String(liveMinCellNo).padStart(2, "0")} />
+                    </>
+                  ) : null}
+                </span>
+              </div>
+              <span
+                className="ef-outline-badge bms-eval-badge"
+                data-level={liveDeltaMv !== null && liveDeltaMv > 30 ? "warn" : undefined}
+              >
+                {liveDeltaMv === null ? (
+                  "--"
+                ) : (
+                  <>
+                    {liveDeltaMv <= 15 ? "良好" : liveDeltaMv <= 30 ? "標準" : "差拡大"} (Δ
+                    <ScrambleNum value={String(liveDeltaMv)} />
+                    mV)
+                  </>
+                )}
+              </span>
+            </div>
+            <p className="bms-box-reason">
+              最大と最小の差(Δ)が小さいほど均等（中間域で数mV〜15mV以下は良好）。各枠は上段＝セル番号、中段＝現在値(mV)、下段＝生涯最大乖離(±mV)を示し、満充電や放電末期にΔが広がらないか・特定の最低セルが固定化しないかを監視します
+            </p>
+          </div>
+
           {topOutliers.length > 0 ? (
             <div className="bms-outlier-strip" role="group" aria-label="要注意・上位乖離セル">
               {topOutliers.map((s) => {
@@ -607,19 +701,37 @@ export function BmsHealthView({
                     .map((s) => {
                       const sevCls = getCellSeverityClass(s);
                       const isSel = s.cell === activeCellIdx;
+                      const liveMv = cellsMv.length >= s.cell ? cellsMv[s.cell - 1] : null;
                       return (
                         <button
                           key={s.cell}
                           type="button"
                           className={`bms-dev-cell ${sevCls}${isSel ? " is-selected" : ""}`}
-                          title={`${formatCellId(s.cell)}: 最大偏差 ${s.peakDiffMv >= 0 ? "+" : ""}${s.peakDiffMv}mV / MID平均 ${s.midAvgAbsDevMv.toFixed(1)}mV`}
+                          title={`${formatCellId(s.cell)}: 現在 ${liveMv !== null ? `${liveMv}mV` : "--"} / 最大乖離 ${s.peakDiffMv >= 0 ? "+" : ""}${s.peakDiffMv}mV / MID平均 ${s.midAvgAbsDevMv.toFixed(1)}mV`}
                           onClick={() => setSelectedCellIdx(s.cell)}
                         >
                           <span className="bms-dev-id">{formatCellId(s.cell)}</span>
+                          <span className="bms-dev-mv">
+                            {liveMv !== null ? (
+                              <>
+                                <ScrambleNum value={String(liveMv)} />
+                                <span className="bms-dev-unit">mV</span>
+                              </>
+                            ) : (
+                              "—"
+                            )}
+                          </span>
                           <span className="bms-dev-val">
-                            {s.sampleCount > 0
-                              ? `${s.peakDiffMv >= 0 ? "+" : ""}${s.peakDiffMv}`
-                              : "—"}
+                            {s.sampleCount > 0 ? (
+                              <>
+                                <ScrambleNum
+                                  value={`${s.peakDiffMv >= 0 ? "+" : ""}${s.peakDiffMv}`}
+                                />
+                                <span className="bms-dev-unit">mV</span>
+                              </>
+                            ) : (
+                              "—"
+                            )}
                           </span>
                         </button>
                       );
@@ -634,6 +746,15 @@ export function BmsHealthView({
               <div className="bms-inspector-head">
                 <span className="bms-inspector-title">
                   {formatCellId(activeCellStat.cell)} (MODULE {activeCellStat.module})
+                  {activeLiveMv !== null ? (
+                    <span className="bms-inspector-live">
+                      {" "}
+                      · 現在 {activeLiveMv}mV
+                      {activeLiveDiffMv !== null
+                        ? ` (${activeLiveDiffMv >= 0 ? "+" : ""}${activeLiveDiffMv}mV)`
+                        : ""}
+                    </span>
+                  ) : null}
                 </span>
                 <span className="bms-inspector-peak">
                   最大乖離{" "}
@@ -680,7 +801,7 @@ export function BmsHealthView({
         </div>
       </section>
 
-      {/* 4段目: 高誤差セルイベント記録ログ */}
+      {/* 2段目: 高誤差セルイベント記録ログ */}
       <section className="summary-graph-block" aria-label="High Delta Cell Event Log">
         <div className="summary-subpage-head">
           <span className="summary-subpage-title">HIGH-ΔmV ANOMALY LOG</span>
@@ -786,6 +907,27 @@ export function BmsHealthView({
   );
 }
 
+export function BmsHealthView({
+  data,
+  ratedCapFallback,
+  liveCells,
+}: {
+  data: BmsHealthPayload | null;
+  ratedCapFallback: number;
+  liveCells?: BmsLiveCellSnapshot | null;
+}) {
+  return (
+    <div className="bms-health-wrap">
+      <BmsOverviewView data={data} ratedCapFallback={ratedCapFallback} />
+      <BmsCellsView
+        data={data}
+        ratedCapFallback={ratedCapFallback}
+        liveCells={liveCells}
+      />
+    </div>
+  );
+}
+
 interface BmsGuideItem {
   id: string;
   kicker: string;
@@ -821,9 +963,9 @@ const BMS_GUIDE_ITEMS: readonly BmsGuideItem[] = [
   {
     id: "map",
     kicker: "48-CELL LIFETIME DEVIATION MAP",
-    jaLabel: "48セル生涯偏差マップ (M1–M3)",
+    jaLabel: "48セル現在値・生涯偏差マップ (M1–M3)",
     summary:
-      "EP CUBEの48直列セルを実機モジュール（M1: #01–#16 / M2: #17–#32 / M3: #33–#48）ごとに整理し、全解析スナップショットにおける中央値比のバイアス・MID/KNEE平均乖離・最大/最小突出回数を可視化します。",
+      "EP CUBEの48直列セルを実機モジュール（M1: #01–#16 / M2: #17–#32 / M3: #33–#48）ごとに整理し、上段に現在セル範囲・平均・差Δ、各枠に上段=番号 / 中段=現在値(mV) / 下段=生涯最大乖離(±mV)を集約します。",
     normal:
       "満充電付近（SOC 95〜100%）で一部セル（例: #25）が+30〜90mV先に頭打ちになっても、インスペクタの MID平均乖離 が ≤3 mV・通算バイアス小 であれば個体容量差（バランス調整前後の先行）の範囲内です。",
     abnormal:
@@ -982,7 +1124,7 @@ export function BmsGuideView({
                 と <strong>カレンダー経年（年 1〜2% 前後の緩やかな低下）</strong>{" "}
                 の合算で進みます。年 300 回前後の標準運用なら <strong>10〜15年で SOH 80%前後</strong>{" "}
                 、実用下限の 70% までは <strong>15年以上</strong> が一般的目安です。数値だけでなく
-                Page 2 の <strong>換算推計 (水色線) の傾き</strong> と{" "}
+                Page 1 の <strong>換算推計 (水色線) の傾き</strong> と{" "}
                 <strong>平坦域 MID ΔmV の上昇有無</strong> を併用すると、実劣化の予兆をより正確に判定できます。
               </p>
             </div>
@@ -990,11 +1132,11 @@ export function BmsGuideView({
         </div>
       </section>
 
-      {/* 2段目: Page 2 4要素の解説と正常/異常基準 */}
+      {/* 2段目: Page 1・2 4要素の解説と正常/異常基準 */}
       <section className="summary-graph-block" aria-label="BMS Metrics Guide">
         <div className="summary-subpage-head">
           <span className="summary-subpage-title">EVALUATION GUIDE（見方と正常・異常基準）</span>
-          <span className="ef-outline-badge bms-snap-badge">Page 2 対応</span>
+          <span className="ef-outline-badge bms-snap-badge">Page 1・2 対応</span>
         </div>
 
         <div className="bms-guide-grid">
@@ -1023,34 +1165,38 @@ export function BmsGuideView({
   );
 }
 
-let bmsHealthRoot: Root | null = null;
-let bmsGuideRoot: Root | null = null;
+const bmsRootCache = new WeakMap<HTMLElement, Root>();
+
+function mountBmsRoot(elementId: string, node: React.ReactElement): void {
+  const container = document.getElementById(elementId);
+  if (!container) return;
+  let root = bmsRootCache.get(container);
+  if (!root) {
+    root = createRoot(container);
+    bmsRootCache.set(container, root);
+  }
+  root.render(<React.StrictMode>{node}</React.StrictMode>);
+}
 
 export function mountOrUpdateBmsHealthView(
   data: BmsHealthPayload | null,
   ratedCapFallback = BMS_RATED_CAP_KWH_DEFAULT,
+  liveCells: BmsLiveCellSnapshot | null = null,
 ): void {
-  const healthContainer = document.getElementById("bms-health-root");
-  if (healthContainer) {
-    if (!bmsHealthRoot) {
-      bmsHealthRoot = createRoot(healthContainer);
-    }
-    bmsHealthRoot.render(
-      <React.StrictMode>
-        <BmsHealthView data={data} ratedCapFallback={ratedCapFallback} />
-      </React.StrictMode>,
-    );
-  }
-
-  const guideContainer = document.getElementById("bms-guide-root");
-  if (guideContainer) {
-    if (!bmsGuideRoot) {
-      bmsGuideRoot = createRoot(guideContainer);
-    }
-    bmsGuideRoot.render(
-      <React.StrictMode>
-        <BmsGuideView data={data} ratedCapFallback={ratedCapFallback} />
-      </React.StrictMode>,
-    );
-  }
+  mountBmsRoot(
+    "bms-overview-root",
+    <BmsOverviewView data={data} ratedCapFallback={ratedCapFallback} />,
+  );
+  mountBmsRoot(
+    "bms-health-root",
+    <BmsCellsView
+      data={data}
+      ratedCapFallback={ratedCapFallback}
+      liveCells={liveCells}
+    />,
+  );
+  mountBmsRoot(
+    "bms-guide-root",
+    <BmsGuideView data={data} ratedCapFallback={ratedCapFallback} />,
+  );
 }

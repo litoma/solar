@@ -5,7 +5,7 @@ import {
   mountOrUpdateWarrantyCurveView,
 } from "./PvHealthView";
 import { mountOrUpdateBmsHealthView } from "./BmsHealthView";
-import type { BmsHealthPayload } from "./bmsHealth";
+import type { BmsHealthPayload, BmsLiveCellSnapshot } from "./bmsHealth";
 import type { PvHealthPayload } from "./pvHealth";
 import { DEFAULT_BUY_TARIFF, type BuyTariffConfig } from "./tariff";
 import {
@@ -1072,7 +1072,7 @@ function renderDashboard(data: DashboardResponse): void {
     );
     renderPvHealthSections(data.pvHealth ?? null);
     syncBmsSohPill(data.bmsHealth, cfg.batteryCapacityKwh, null);
-    mountOrUpdateBmsHealthView(data.bmsHealth ?? null, cfg.batteryCapacityKwh);
+    mountOrUpdateBmsHealthView(data.bmsHealth ?? null, cfg.batteryCapacityKwh, null);
     positionSunMarker(
       minutesOfDay,
       data.sun.sunriseMin,
@@ -1112,7 +1112,19 @@ function renderDashboard(data: DashboardResponse): void {
   );
   renderPvHealthSections(data.pvHealth ?? null);
   syncBmsSohPill(data.bmsHealth, cfg.batteryCapacityKwh, latest.batt_cap_kwh);
-  mountOrUpdateBmsHealthView(data.bmsHealth ?? null, cfg.batteryCapacityKwh);
+  const liveCellsMv = data.snapshot?.cells_mv ?? [];
+  const liveCellSnap: BmsLiveCellSnapshot = {
+    cellsMv: liveCellsMv,
+    minMv: typeof latest.cell_min_mv === "number" ? latest.cell_min_mv : null,
+    maxMv: typeof latest.cell_max_mv === "number" ? latest.cell_max_mv : null,
+    avgMv: typeof latest.cell_avg_mv === "number" ? latest.cell_avg_mv : null,
+    minCellIdx: liveCellsMv.length > 0 ? liveCellsMv.indexOf(Math.min(...liveCellsMv)) : -1,
+  };
+  mountOrUpdateBmsHealthView(
+    data.bmsHealth ?? null,
+    cfg.batteryCapacityKwh,
+    liveCellSnap,
+  );
 
   // IoT (192.168.0.36) との接続状態: ブラウザ現在時刻と latest.ts の差分で判定
   updateStatusPill();
@@ -1333,22 +1345,14 @@ function renderDashboard(data: DashboardResponse): void {
   const mv = document.getElementById("pv-roof-viewer") as SolarModelViewerElement | null;
   applyPv3dMaterials(mv);
 
-  // BMS STATUS (1: PACK → 2: TEMP → 3: CELL)
+  // BMS STATUS (1: PACK → 2: TEMP; CELL統合ビューは BmsCellsView に集約)
   const packV = latest.pack_v;
-  const cMin = latest.cell_min_mv;
-  const cMax = latest.cell_max_mv;
   const cAvg = latest.cell_avg_mv;
   const tMin = latest.temp_min_c;
   const tMax = latest.temp_max_c;
   const tAvg = latest.temp_avg_c;
 
-  const cells = data.snapshot?.cells_mv || [];
   const temps = data.snapshot?.temps_c || [];
-  let minCellIdx = -1;
-  if (cells.length > 0) {
-    const minMvVal = Math.min(...cells);
-    minCellIdx = cells.indexOf(minMvVal);
-  }
 
   // 1. PACK 要素 (平均セル電圧×48との整合性チェック)
   const avgCellVFromPack =
@@ -1412,64 +1416,6 @@ function renderDashboard(data: DashboardResponse): void {
       .join("");
   } else {
     tempsGrid.innerHTML = `<div class="cell-chip"><span class="cell-id">--</span><span class="cell-mv">未取得</span></div>`;
-  }
-
-  // 3. CELL 要素 (+ 4行×12列の48セルグリッド)
-  const deltaMv =
-    typeof cMax === "number" && typeof cMin === "number" ? cMax - cMin : null;
-  const minCellText =
-    minCellIdx >= 0
-      ? ` / 最低 #${animNumHtml(String(minCellIdx + 1).padStart(2, "0"))}`
-      : "";
-  el("bms-cell-val").innerHTML =
-    `${typeof cMin === "number" ? animNumHtml(String(cMin)) : "--"}〜${typeof cMax === "number" ? animNumHtml(String(cMax)) : "--"} mV`;
-  el("bms-cell-sub").innerHTML =
-    `AVG ${typeof cAvg === "number" ? animNumHtml(String(cAvg)) : "--"} mV / 差 Δ ${deltaMv !== null ? animNumHtml(String(deltaMv)) : "--"} mV${minCellText}`;
-
-  const cellBadge = el("bms-cell-badge");
-  if (deltaMv === null) {
-    cellBadge.textContent = "--";
-    delete cellBadge.dataset.level;
-  } else if (deltaMv <= 15) {
-    cellBadge.innerHTML = `良好 (Δ${animNumHtml(String(deltaMv))}mV)`;
-    delete cellBadge.dataset.level;
-  } else if (deltaMv <= 30) {
-    cellBadge.innerHTML = `標準 (Δ${animNumHtml(String(deltaMv))}mV)`;
-    delete cellBadge.dataset.level;
-  } else {
-    cellBadge.innerHTML = `差拡大 (Δ${animNumHtml(String(deltaMv))}mV)`;
-    cellBadge.dataset.level = "warn";
-  }
-
-  const flaggedCellMap = new Map<number, string>();
-  if (data.bmsHealth?.cellStats) {
-    for (const s of data.bmsHealth.cellStats) {
-      if (s.sampleCount <= 0) continue;
-      const absPeak = Math.abs(s.peakDiffMv);
-      const hits = s.maxHits + s.minHits;
-      if (absPeak >= 60 || hits >= 30 || s.midAvgAbsDevMv >= 3) {
-        flaggedCellMap.set(
-          s.cell,
-          `生涯最大乖離 ${s.peakDiffMv >= 0 ? "+" : ""}${s.peakDiffMv}mV (MID平均 ${s.midAvgAbsDevMv.toFixed(1)}mV / 突出 ${hits}回)`,
-        );
-      }
-    }
-  }
-
-  const cellsGrid = el("cells-grid");
-  if (cells.length > 0) {
-    cellsGrid.innerHTML = cells
-      .map((mv, idx) => {
-        const cellNo = idx + 1;
-        const num = String(cellNo).padStart(2, "0");
-        const flagTitle = flaggedCellMap.get(cellNo);
-        const cls = flagTitle ? "cell-chip is-flagged" : "cell-chip";
-        const titleAttr = flagTitle ? ` title="${flagTitle}"` : "";
-        return `<div class="${cls}"${titleAttr}><span class="cell-id">#${num}</span><span class="cell-mv">${animNumHtml(String(mv))}</span></div>`;
-      })
-      .join("");
-  } else {
-    cellsGrid.innerHTML = `<div class="cell-chip"><span class="cell-id">--</span><span class="cell-mv">未取得</span></div>`;
   }
   } finally {
     commitScrambleWave();

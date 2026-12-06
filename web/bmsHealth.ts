@@ -104,6 +104,14 @@ export interface BmsHealthPayload {
   events: BmsCellAnomalyEvent[];
 }
 
+export interface BmsLiveCellSnapshot {
+  cellsMv: number[];
+  minMv: number | null;
+  maxMv: number | null;
+  avgMv: number | null;
+  minCellIdx: number;
+}
+
 export interface AnalyzedBmsSnapshot {
   ts: number;
   jstDate: string;

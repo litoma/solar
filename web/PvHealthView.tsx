@@ -124,7 +124,7 @@ function buildSiteHelpCatalog(
         { code: "POA", target: "POA" },
         "に外気温と温度係数（-0.29%/°C）の温度補正を加えた",
         { code: "EXP", target: "EXP" },
-        "に対する実測発電量の割合。80%以上で緑（正常）、70〜80%未満で黄（注意）、70%未満で赤（要確認）を表示",
+        "に対する実測発電量の割合。80%以上で緑（OK / 正常）、70〜80%未満で黄（WATCH / 要経過観察）、70%未満で赤（CHECK / 要確認）を表示",
       ],
     },
     POA: {
@@ -548,7 +548,7 @@ function prToneClass(status: HealthStatus): string {
   return STATUS_META[status].className;
 }
 
-function PvHealthView({ data }: { data: PvHealthPayload | null }) {
+export function PvHealthView({ data }: { data: PvHealthPayload | null }) {
   const activeHelpTerm = useActiveSiteHelpTerm();
   const health = data ?? buildFallbackHealthPayload();
   const pairMeta = STATUS_META[health.pv1VsPv3.status];
@@ -617,7 +617,7 @@ function PvHealthView({ data }: { data: PvHealthPayload | null }) {
               <div className="pv-health-bar-guide">
                 <span className="is-check">&lt;70% CHECK</span>
                 <span className="pv-health-bar-sep">/</span>
-                <span className="is-warn">70–80% WARN</span>
+                <span className="is-warn">70–80% WATCH</span>
                 <span className="pv-health-bar-sep">/</span>
                 <span className="is-ok">≥80% OK</span>
               </div>
@@ -866,7 +866,7 @@ function WarrantyXAxisTick({
   );
 }
 
-function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
+export function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
   const activeHelpTerm = useActiveSiteHelpTerm();
   const health = data ?? buildFallbackHealthPayload();
 
@@ -876,9 +876,9 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
       pt.simulatedPacePct ?? (pt.isCurrentYear ? health.canataroPacePct : null),
   }));
 
-  // 30年保証カーブのY軸は基本 85〜110% とし、範囲外データがある年のみ拡張する
+  // 30年保証カーブのY軸は基本 85〜105% とし、範囲外データがある年のみ拡張する
   let minY = 85;
-  let maxY = 110;
+  let maxY = 105;
   for (const pt of curveData) {
     for (const val of [pt.measuredRetentionPct, pt.simulatedPacePct]) {
       if (val === null) continue;
@@ -981,7 +981,7 @@ function WarrantyCurveView({ data }: { data: PvHealthPayload | null }) {
                 />
                 <YAxis
                   domain={[minY, maxY]}
-                  ticks={minY === 85 && maxY === 110 ? [85, 90, 95, 100, 105, 110] : undefined}
+                  ticks={minY === 85 && maxY === 105 ? [85, 90, 95, 100, 105] : undefined}
                   tickFormatter={(v) => `${v}%`}
                   tick={{ fill: CSS_VAR.textMuted, fontSize: 10, fontFamily: "JetBrains Mono" }}
                   axisLine={false}

@@ -1445,6 +1445,11 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   padding-right: 16px;
 }
 
+.bms-pager > .pv-page:first-child {
+  justify-content: flex-start;
+  gap: 14px;
+}
+
 .bms-dots .pv-dot.is-active {
   background-color: var(--color-battery);
 }
@@ -1953,6 +1958,18 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   );
 }
 
+.pv-health-term-fill-tri.is-soh {
+  background: linear-gradient(
+    90deg,
+    var(--status-danger) 0%,
+    var(--status-danger) 50%,
+    var(--status-warn) 50%,
+    var(--status-warn) 75%,
+    var(--status-ok) 75%,
+    var(--status-ok) 100%
+  );
+}
+
 .pv-health-term-tick {
   position: absolute;
   top: 0;
@@ -1969,6 +1986,14 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 
 .pv-health-term-tick.is-80 {
   left: 60%;
+}
+
+.pv-health-term-tick.is-soh-80 {
+  left: 50%;
+}
+
+.pv-health-term-tick.is-soh-90 {
+  left: 75%;
 }
 
 .pv-health-term-scale {
@@ -1997,6 +2022,16 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 
 .pv-health-term-tick-lbl.is-80 {
   left: 60%;
+  transform: translateX(-50%);
+}
+
+.pv-health-term-tick-lbl.is-soh-80 {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.pv-health-term-tick-lbl.is-soh-90 {
+  left: 75%;
   transform: translateX(-50%);
 }
 
@@ -3226,14 +3261,6 @@ button.pv-inline-code:hover {
   margin-top: 6px;
 }
 
-/* CELL 要素内の 4行×12列 (48セル) グリッド */
-.cells-grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 5px;
-  margin-top: 6px;
-}
-
 .cell-chip {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-default);
@@ -3249,13 +3276,8 @@ button.pv-inline-code:hover {
   white-space: nowrap;
 }
 
-.cell-chip.is-flagged {
-  border-color: color-mix(in srgb, var(--status-warn) 58%, transparent);
-  background-color: color-mix(in srgb, var(--status-warn) 9%, var(--bg-surface));
-}
-
 /* ==========================================================================
-   BMS STATUS 2ページ目 (蓄電池劣化検証・セル誤差履歴)
+   BMS STATUS 劣化指標・セル誤差履歴 (Page 1 上段 & Page 2 統合セルマップ)
    ========================================================================== */
 .bms-health-wrap {
   display: flex;
@@ -3270,73 +3292,24 @@ button.pv-inline-code:hover {
   gap: 8px;
 }
 
-.bms-soh-track {
-  position: relative;
-  height: 11px;
-  border-radius: 999px;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  overflow: hidden;
+.bms-live-cell-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--border-subtle);
 }
 
-.bms-soh-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(
-    90deg,
-    var(--color-battery-fill-1) 0%,
-    var(--color-battery) 100%
-  );
-  transition: width 0.3s ease;
+.bms-live-cell-summary .bms-box-val {
+  font-size: 16.5px;
 }
 
-.bms-soh-tick {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background-color: var(--text-muted);
-  opacity: 0.7;
+.bms-live-cell-summary .bms-box-sub {
+  font-size: 11.5px;
 }
 
-.bms-soh-tick.is-80 {
-  left: 50%;
-}
-
-.bms-soh-tick.is-90 {
-  left: 75%;
-}
-
-.bms-soh-scale {
-  position: relative;
-  height: 13px;
-}
-
-.bms-scale-lbl {
-  position: absolute;
-  top: 0;
-  font-family: var(--font-mono);
-  font-size: 9px;
-  color: var(--text-muted);
-  transform: translateX(-50%);
-}
-
-.bms-scale-lbl.is-start {
-  left: 0;
-  transform: none;
-}
-
-.bms-scale-lbl.is-80 {
-  left: 50%;
-}
-
-.bms-scale-lbl.is-90 {
-  left: 75%;
-}
-
-.bms-scale-lbl.is-end {
-  right: 0;
-  transform: none;
+.bms-live-cell-summary .bms-box-reason {
+  font-size: 11px;
 }
 
 .bms-health-kv-grid {
@@ -3550,11 +3523,11 @@ button.pv-inline-code:hover {
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: 6px;
-  padding: 3px 2px;
+  padding: 4px 2px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
+  gap: 1.5px;
   font-family: var(--font-mono);
   cursor: pointer;
   color: var(--text-secondary);
@@ -3585,14 +3558,40 @@ button.pv-inline-code:hover {
 
 .bms-dev-id {
   font-size: 8px;
+  line-height: 1.05;
   color: var(--text-muted);
 }
 
-.bms-dev-val {
+.bms-dev-mv {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.5px;
   font-size: 9.5px;
   font-weight: 600;
+  line-height: 1.1;
   color: var(--text-strong);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bms-dev-val {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.5px;
+  font-size: 8.8px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bms-dev-unit {
+  font-size: 7px;
+  font-weight: 400;
+  opacity: 0.72;
 }
 
 .bms-dev-cell.is-elevated .bms-dev-val,
@@ -3628,6 +3627,11 @@ button.pv-inline-code:hover {
   font-size: 11px;
   font-weight: 700;
   color: var(--color-battery);
+}
+
+.bms-inspector-live {
+  color: var(--text-strong);
+  font-weight: 500;
 }
 
 .bms-inspector-peak {
@@ -5695,17 +5699,22 @@ button.pv-inline-code:hover {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .cells-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
   .bms-modules-grid {
     grid-template-columns: 1fr;
     gap: 6px;
   }
 
   .bms-module-cells {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .bms-dev-mv {
+    font-size: 10px;
+  }
+
+  .bms-dev-val {
+    font-size: 9.2px;
   }
 
   .bms-event-table th,
