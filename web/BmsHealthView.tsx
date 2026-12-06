@@ -12,8 +12,13 @@ import {
   YAxis,
 } from "recharts";
 import {
+  BMS_MIN_CAP_DROP_KWH_FOR_SLOPE,
+  BMS_MIN_OBSERVED_DAYS_FOR_SLOPE,
   BMS_RATED_CAP_KWH_DEFAULT,
+  LFP_TYPICAL_CYCLE_LIFE_MAX,
+  LFP_TYPICAL_CYCLE_LIFE_MIN,
   buildEmptyBmsHealthPayload,
+  computeBmsLifespanProjection,
   type BmsCellAnomalyEvent,
   type BmsCellLifetimeStat,
   type BmsDailyHealthPoint,
@@ -781,20 +786,271 @@ export function BmsHealthView({
   );
 }
 
+interface BmsGuideItem {
+  id: string;
+  kicker: string;
+  jaLabel: string;
+  summary: string;
+  normal: string;
+  abnormal: string;
+}
+
+const BMS_GUIDE_ITEMS: readonly BmsGuideItem[] = [
+  {
+    id: "cycles",
+    kicker: "CYCLES & CELL BALANCE",
+    jaLabel: "サイクル・平坦域均等度",
+    summary:
+      "日次充放電量から定格換算の等価サイクル数（総放電kWh ÷ 13.3kWh）とDC往復効率を算出し、セル電圧差ΔmVを平坦域 MID（SOC 20〜85%・|W| ≤ 400W）と端域 KNEE（<20% / >85%）に分けて監視します。",
+    normal:
+      "MID平均 ΔmV ≤ 15 mV（理想 ≤ 5 mV / HEALTHY）、DC往復効率 75〜92%前後。KNEE側だけ一時的に数十mV開いても、中間域へ戻った際にすぐ数mVへ収束すれば正常範囲です。",
+    abnormal:
+      "WATCH: MID平均 15〜30 mV 継続、CHECK: >30 mV。平坦域での定常的なズレ拡大は自己放電増大・内部抵抗ばらつき・バランシング追従限界のサインです。同条件でDC効率が急落する場合も要注意。",
+  },
+  {
+    id: "trend",
+    kicker: "CAPACITY & IMBALANCE TREND",
+    jaLabel: "実容量・乖離の経日推移",
+    summary:
+      "右軸のBMS実容量（0x5046・0.1kWh刻みの紫段差）と低負荷換算推計（SOC 25〜95%・|W| ≤ 150W時の batt_kwh ÷ SOC・水色破線）に対し、左軸でMID平均ΔmV（緑面）と日別最大ΔmV（黄線）を重ねて追跡します。",
+    normal:
+      "BMS実容量と換算推計が年1〜2%程度の緩やかな範囲で安定し、緑面（MID平均ΔmV）が低位横ばい（≤15 mV）。満充電日に黄線（最大ΔmV）が瞬間的に跳ねても、翌日のMID帯に引きずらなければ正常です。",
+    abnormal:
+      "BMS実容量と換算推計の双方が数週〜数ヶ月にわたり右肩下がりで一致し、同時に緑面（MID ΔmV）が段階的に上昇する状態。温度上昇や充電制限頻度増を伴う場合は劣化加速や弱セル進行が疑われます。",
+  },
+  {
+    id: "map",
+    kicker: "48-CELL LIFETIME DEVIATION MAP",
+    jaLabel: "48セル生涯偏差マップ (M1–M3)",
+    summary:
+      "EP CUBEの48直列セルを実機モジュール（M1: #01–#16 / M2: #17–#32 / M3: #33–#48）ごとに整理し、全解析スナップショットにおける中央値比のバイアス・MID/KNEE平均乖離・最大/最小突出回数を可視化します。",
+    normal:
+      "満充電付近（SOC 95〜100%）で一部セル（例: #25）が+30〜90mV先に頭打ちになっても、インスペクタの MID平均乖離 が ≤3 mV・通算バイアス小 であれば個体容量差（バランス調整前後の先行）の範囲内です。",
+    abnormal:
+      "充電時に最高（maxHits増）、放電時に最低（minHits増）へ符号が反転するセルは内部抵抗上昇（または接続抵抗増）の典型兆候です。また特定セルだけ通算バイアスが大きくマイナス固定し最低突出が集中する場合は弱セル化の懸念があります。",
+  },
+  {
+    id: "events",
+    kicker: "HIGH-ΔmV ANOMALY LOG",
+    jaLabel: "高誤差セルイベント記録",
+    summary:
+      "MID帯 ≥ 15 mV または KNEE帯 ≥ 30 mV を検知すると高頻度スナップショット取得を起動し、3時間枠ごとに最大ΔmVイベントを日時・帯域・SOC・充放電W・上位乖離セルと共に永久保存します。",
+    normal:
+      "ログのほとんどが KNEE（SOC > 85% の満充電直前または < 20% 付近）に集中し、発生後に電圧差が収まっている状態。フィルタで MID タブを開いた際に0件〜ごく散発的なら健全です。",
+    abnormal:
+      "MID タブで 15 mV 超（特に 30 mV 超や低負荷時）のイベントが継続発生し、最大セルまたは最小セル欄に毎回同じセル番号が固定出現して ΔmV が拡大傾向にある場合は要点検です。",
+  },
+];
+
+export function BmsGuideView({
+  data,
+  ratedCapFallback,
+}: {
+  data: BmsHealthPayload | null;
+  ratedCapFallback: number;
+}) {
+  const health = data ?? buildEmptyBmsHealthPayload(ratedCapFallback);
+  const ratedCap = health.ratedCapKwh || BMS_RATED_CAP_KWH_DEFAULT;
+  const proj = useMemo(() => computeBmsLifespanProjection(health), [health]);
+
+  const cycleYearsText =
+    proj.cycleOnlyYearsMin !== null && proj.cycleOnlyYearsMax !== null
+      ? proj.cycleOnlyYearsMin > 25
+        ? `>${Math.min(40, Math.round(proj.cycleOnlyYearsMin))}年 (カレンダー優先)`
+        : `約 ${proj.cycleOnlyYearsMin.toFixed(0)}〜${proj.cycleOnlyYearsMax.toFixed(0)} 年`
+      : "計測中";
+
+  const observedHeadline =
+    proj.hasReliableObservedSlope &&
+    proj.projectedYearsTo80Pct !== null &&
+    proj.projectedYearsTo70Pct !== null
+      ? `SOH80%まで 約${proj.projectedYearsTo80Pct.toFixed(1)}年 (${proj.projectedYear80 ?? "--"}年頃)`
+      : "通年標準稼働目安 約10〜15年+";
+
+  const observedSub =
+    proj.hasReliableObservedSlope &&
+    proj.observedAnnualFadePct !== null &&
+    proj.projectedYearsTo70Pct !== null
+      ? `実測低下 年−${proj.observedAnnualFadePct.toFixed(2)}% / SOH70%目安 約${proj.projectedYearsTo70Pct.toFixed(1)}年 (${proj.projectedYear70 ?? "--"}年頃)`
+      : `SOH80%目安 約10〜15年・SOH70%実用 約15年〜（現ペース ${cycleYearsText}）`;
+
+  return (
+    <div className="bms-health-wrap bms-guide-wrap">
+      {/* 1段目: 今後の蓄電池 寿命予測 */}
+      <section className="summary-graph-block" aria-label="Battery Lifespan Projection">
+        <div className="summary-subpage-head">
+          <span className="summary-subpage-title">BATTERY LIFESPAN PROJECTION</span>
+          <span
+            className={`pv-health-mini-pill ${
+              proj.hasReliableObservedSlope ? "is-healthy" : "is-collecting"
+            }`}
+          >
+            {proj.hasReliableObservedSlope ? (
+              <>
+                実測外挿 有効 (<ScrambleNum value={String(proj.bmsSpanDays)} />日)
+              </>
+            ) : (
+              <>
+                実測外挿 待機中 (<ScrambleNum value={String(proj.bmsSpanDays)} />/
+                {BMS_MIN_OBSERVED_DAYS_FOR_SLOPE}日)
+              </>
+            )}
+          </span>
+        </div>
+
+        <div className="sim-summary-card bms-health-card bms-life-card">
+          <div className="bms-life-kpis">
+            <div className="bms-life-kpi">
+              <span className="bms-life-kpi-k">実測 SOH / 容量変化</span>
+              <span className="bms-life-kpi-v is-batt">
+                <ScrambleNum
+                  value={health.sohPct !== null ? `${health.sohPct.toFixed(1)}%` : "--%"}
+                />
+                <small>
+                  {" "}
+                  (<ScrambleNum
+                    value={
+                      health.latestCapKwh !== null ? health.latestCapKwh.toFixed(1) : "--"
+                    }
+                  />{" "}
+                  / {ratedCap.toFixed(1)} kWh)
+                </small>
+              </span>
+              <span className="bms-life-kpi-sub">
+                {proj.firstBmsDate ?? "--"}〜（<ScrambleNum value={String(proj.bmsSpanDays)} />
+                日間 · Δ
+                <ScrambleNum
+                  value={
+                    proj.capDeltaKwh !== null
+                      ? `${proj.capDeltaKwh >= 0 ? "+" : ""}${proj.capDeltaKwh.toFixed(1)}`
+                      : "--"
+                  }
+                />{" "}
+                kWh）
+              </span>
+            </div>
+
+            <div className="bms-life-kpi">
+              <span className="bms-life-kpi-k">実測サイクル稼働ペース</span>
+              <span className="bms-life-kpi-v is-use">
+                <ScrambleNum
+                  value={proj.cyclesPerDay !== null ? proj.cyclesPerDay.toFixed(2) : "--"}
+                />
+                <small>
+                  {" "}
+                  回/日 (年約
+                  <ScrambleNum
+                    value={
+                      proj.annualCyclesObserved !== null
+                        ? String(proj.annualCyclesObserved)
+                        : "--"
+                    }
+                  />
+                  回)
+                </small>
+              </span>
+              <span className="bms-life-kpi-sub">
+                稼働 <ScrambleNum value={String(proj.flowActiveDays)} />日実績 · 春夏含む通年見込
+                250〜330回/年
+              </span>
+            </div>
+
+            <div className="bms-life-kpi">
+              <span className="bms-life-kpi-k">今後の寿命見通し (参考)</span>
+              <span className="bms-life-kpi-v is-sell">{observedHeadline}</span>
+              <span className="bms-life-kpi-sub">{observedSub}</span>
+            </div>
+          </div>
+
+          <div className="bms-life-notes">
+            <div className="bms-life-note-row">
+              <span className="bms-life-note-tag is-info">長期傾向の算出条件</span>
+              <p className="bms-life-note-body">
+                BMS 実容量レジスタ（0x5046）は <strong>0.1 kWh（約0.75% SOH）刻み</strong>{" "}
+                で更新されるため、初期の 1 ステップ変化（例: 13.3 → 13.2 kWh）を数週間分で直線外挿すると過大予測になります。
+                <strong>
+                  {BMS_MIN_OBSERVED_DAYS_FOR_SLOPE}日以上かつ {BMS_MIN_CAP_DROP_KWH_FOR_SLOPE} kWh 以上
+                </strong>
+                の減少が観測された段階で上段が実測傾き外挿へ自動切替します。
+              </p>
+            </div>
+            <div className="bms-life-note-row">
+              <span className="bms-life-note-tag is-batt">LFP 寿命評価の考え方</span>
+              <p className="bms-life-note-body">
+                一般的な住宅用 LFP（リン酸鉄リチウム）蓄電池の劣化は{" "}
+                <strong>サイクル消耗（約 {LFP_TYPICAL_CYCLE_LIFE_MIN.toLocaleString("ja-JP")}〜{LFP_TYPICAL_CYCLE_LIFE_MAX.toLocaleString("ja-JP")} 回目安）</strong>{" "}
+                と <strong>カレンダー経年（年 1〜2% 前後の緩やかな低下）</strong>{" "}
+                の合算で進みます。年 300 回前後の標準運用なら <strong>10〜15年で SOH 80%前後</strong>{" "}
+                、実用下限の 70% までは <strong>15年以上</strong> が一般的目安です。数値だけでなく
+                Page 2 の <strong>換算推計 (水色線) の傾き</strong> と{" "}
+                <strong>平坦域 MID ΔmV の上昇有無</strong> を併用すると、実劣化の予兆をより正確に判定できます。
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 2段目: Page 2 4要素の解説と正常/異常基準 */}
+      <section className="summary-graph-block" aria-label="BMS Metrics Guide">
+        <div className="summary-subpage-head">
+          <span className="summary-subpage-title">EVALUATION GUIDE（見方と正常・異常基準）</span>
+          <span className="ef-outline-badge bms-snap-badge">Page 2 対応</span>
+        </div>
+
+        <div className="bms-guide-grid">
+          {BMS_GUIDE_ITEMS.map((item) => (
+            <article key={item.id} className="sim-summary-card bms-guide-card">
+              <div className="bms-guide-card-head">
+                <span className="bms-guide-kicker">{item.kicker}</span>
+                <span className="bms-guide-ja">{item.jaLabel}</span>
+              </div>
+              <p className="bms-guide-summary">{item.summary}</p>
+              <div className="bms-guide-criteria">
+                <div className="bms-guide-row is-ok">
+                  <span className="bms-guide-badge is-ok">正常の目安</span>
+                  <span className="bms-guide-text">{item.normal}</span>
+                </div>
+                <div className="bms-guide-row is-warn">
+                  <span className="bms-guide-badge is-warn">注意・異常</span>
+                  <span className="bms-guide-text">{item.abnormal}</span>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 let bmsHealthRoot: Root | null = null;
+let bmsGuideRoot: Root | null = null;
 
 export function mountOrUpdateBmsHealthView(
   data: BmsHealthPayload | null,
   ratedCapFallback = BMS_RATED_CAP_KWH_DEFAULT,
 ): void {
-  const container = document.getElementById("bms-health-root");
-  if (!container) return;
-  if (!bmsHealthRoot) {
-    bmsHealthRoot = createRoot(container);
+  const healthContainer = document.getElementById("bms-health-root");
+  if (healthContainer) {
+    if (!bmsHealthRoot) {
+      bmsHealthRoot = createRoot(healthContainer);
+    }
+    bmsHealthRoot.render(
+      <React.StrictMode>
+        <BmsHealthView data={data} ratedCapFallback={ratedCapFallback} />
+      </React.StrictMode>,
+    );
   }
-  bmsHealthRoot.render(
-    <React.StrictMode>
-      <BmsHealthView data={data} ratedCapFallback={ratedCapFallback} />
-    </React.StrictMode>,
-  );
+
+  const guideContainer = document.getElementById("bms-guide-root");
+  if (guideContainer) {
+    if (!bmsGuideRoot) {
+      bmsGuideRoot = createRoot(guideContainer);
+    }
+    bmsGuideRoot.render(
+      <React.StrictMode>
+        <BmsGuideView data={data} ratedCapFallback={ratedCapFallback} />
+      </React.StrictMode>,
+    );
+  }
 }

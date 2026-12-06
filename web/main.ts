@@ -1797,11 +1797,12 @@ function setupControls(): void {
   const bmsPager = document.getElementById("bms-pager");
   if (bmsSohPill && bmsPager) {
     bmsSohPill.addEventListener("click", () => {
-      const onPage1 =
-        bmsPager.clientWidth > 0 &&
-        Math.round(bmsPager.scrollLeft / bmsPager.clientWidth) === 0;
+      const pageIdx =
+        bmsPager.clientWidth > 0
+          ? Math.round(bmsPager.scrollLeft / bmsPager.clientWidth)
+          : 0;
       bmsPager.scrollTo({
-        left: onPage1 ? bmsPager.clientWidth : 0,
+        left: pageIdx === 1 ? 0 : bmsPager.clientWidth,
         behavior: "smooth",
       });
     });

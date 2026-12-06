@@ -235,6 +235,140 @@ export function analyzeBmsCellSnapshot(params: {
   };
 }
 
+export const BMS_MIN_OBSERVED_DAYS_FOR_SLOPE = 180;
+export const BMS_MIN_CAP_DROP_KWH_FOR_SLOPE = 0.3;
+export const LFP_TYPICAL_CYCLE_LIFE_MIN = 4000;
+export const LFP_TYPICAL_CYCLE_LIFE_MAX = 6000;
+
+export interface BmsLifespanProjection {
+  flowActiveDays: number;
+  bmsSampleDays: number;
+  bmsSpanDays: number;
+  firstBmsDate: string | null;
+  latestBmsDate: string | null;
+  capDeltaKwh: number | null;
+  cyclesPerDay: number | null;
+  annualCyclesObserved: number | null;
+  cycleOnlyYearsMin: number | null;
+  cycleOnlyYearsMax: number | null;
+  hasReliableObservedSlope: boolean;
+  observedAnnualFadePct: number | null;
+  projectedYearsTo80Pct: number | null;
+  projectedYearsTo70Pct: number | null;
+  projectedYear80: number | null;
+  projectedYear70: number | null;
+}
+
+/**
+ * 蓄電池の実測履歴から稼働ペース・容量推移・外挿予測可否を算出する。
+ * Modbus 実容量 (0x5046) は 0.1 kWh (= 約0.75% SOH) 刻みのため、
+ * 180日以上かつ 0.3 kWh 以上の変化が観測されるまでは単発ステップの誤外挿を抑止する。
+ */
+export function computeBmsLifespanProjection(
+  health: BmsHealthPayload,
+): BmsLifespanProjection {
+  const flowActiveDays = health.dailyHistory.filter(
+    (d) => d.chgKwh > 0 || d.dischgKwh > 0,
+  ).length;
+  const bmsDays = health.dailyHistory.filter((d) => d.capKwh !== null);
+  const bmsSampleDays = bmsDays.length;
+  const firstBmsDate = bmsDays[0]?.date ?? null;
+  const latestBmsDate = bmsDays[bmsDays.length - 1]?.date ?? null;
+
+  let bmsSpanDays = 0;
+  if (firstBmsDate && latestBmsDate) {
+    const startMs = Date.parse(`${firstBmsDate}T00:00:00Z`);
+    const endMs = Date.parse(`${latestBmsDate}T00:00:00Z`);
+    if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs) {
+      bmsSpanDays = Math.round((endMs - startMs) / 86400000) + 1;
+    }
+  }
+
+  const capDeltaKwh =
+    health.firstCapKwh !== null && health.latestCapKwh !== null
+      ? Math.round((health.latestCapKwh - health.firstCapKwh) * 100) / 100
+      : null;
+
+  const cyclesPerDay =
+    flowActiveDays > 0 && health.equivalentCycles > 0
+      ? Math.round((health.equivalentCycles / flowActiveDays) * 100) / 100
+      : null;
+  const annualCyclesObserved =
+    cyclesPerDay !== null ? Math.round(cyclesPerDay * 365) : null;
+
+  const cycleOnlyYearsMin =
+    annualCyclesObserved !== null && annualCyclesObserved > 0
+      ? Math.round(
+          (Math.max(0, LFP_TYPICAL_CYCLE_LIFE_MIN - health.equivalentCycles) /
+            annualCyclesObserved) *
+            10,
+        ) / 10
+      : null;
+  const cycleOnlyYearsMax =
+    annualCyclesObserved !== null && annualCyclesObserved > 0
+      ? Math.round(
+          (Math.max(0, LFP_TYPICAL_CYCLE_LIFE_MAX - health.equivalentCycles) /
+            annualCyclesObserved) *
+            10,
+        ) / 10
+      : null;
+
+  const hasReliableObservedSlope =
+    bmsSpanDays >= BMS_MIN_OBSERVED_DAYS_FOR_SLOPE &&
+    capDeltaKwh !== null &&
+    capDeltaKwh <= -BMS_MIN_CAP_DROP_KWH_FOR_SLOPE &&
+    health.ratedCapKwh > 0 &&
+    health.sohPct !== null;
+
+  let observedAnnualFadePct: number | null = null;
+  let projectedYearsTo80Pct: number | null = null;
+  let projectedYearsTo70Pct: number | null = null;
+  let projectedYear80: number | null = null;
+  let projectedYear70: number | null = null;
+
+  if (hasReliableObservedSlope && capDeltaKwh !== null && health.sohPct !== null) {
+    const annualDropKwh = (-capDeltaKwh / bmsSpanDays) * 365;
+    observedAnnualFadePct =
+      Math.round(((annualDropKwh / health.ratedCapKwh) * 100) * 100) / 100;
+    if (observedAnnualFadePct > 0) {
+      projectedYearsTo80Pct =
+        health.sohPct <= 80
+          ? 0
+          : Math.round(((health.sohPct - 80) / observedAnnualFadePct) * 10) / 10;
+      projectedYearsTo70Pct =
+        health.sohPct <= 70
+          ? 0
+          : Math.round(((health.sohPct - 70) / observedAnnualFadePct) * 10) / 10;
+      const baseYear = latestBmsDate
+        ? Number(latestBmsDate.slice(0, 4))
+        : new Date().getUTCFullYear();
+      if (Number.isFinite(baseYear)) {
+        projectedYear80 = Math.round(baseYear + projectedYearsTo80Pct);
+        projectedYear70 = Math.round(baseYear + projectedYearsTo70Pct);
+      }
+    }
+  }
+
+  return {
+    flowActiveDays,
+    bmsSampleDays,
+    bmsSpanDays,
+    firstBmsDate,
+    latestBmsDate,
+    capDeltaKwh,
+    cyclesPerDay,
+    annualCyclesObserved,
+    cycleOnlyYearsMin,
+    cycleOnlyYearsMax,
+    hasReliableObservedSlope,
+    observedAnnualFadePct,
+    projectedYearsTo80Pct,
+    projectedYearsTo70Pct,
+    projectedYear80,
+    projectedYear70,
+  };
+}
+
 export function buildEmptyBmsHealthPayload(
   ratedCapKwh = BMS_RATED_CAP_KWH_DEFAULT,
 ): BmsHealthPayload {
