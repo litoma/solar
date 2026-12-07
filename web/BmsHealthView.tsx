@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
   Area,
@@ -152,6 +152,8 @@ export function BmsOverviewView({
       ? Math.round(Math.min(100, Math.max(60, health.sohPct)))
       : 60;
 
+  const proj = useMemo(() => computeBmsLifespanProjection(health), [health]);
+
   const capLossKwh =
     health.firstCapKwh !== null && health.latestCapKwh !== null
       ? health.latestCapKwh - health.firstCapKwh
@@ -281,9 +283,9 @@ export function BmsOverviewView({
 
         <div className="sim-summary-card bms-health-card">
           <div className="pv-health-top-row">
-            <span className="pv-health-card-kicker">CYCLES &amp; CELL BALANCE</span>
-            <span className={`pv-health-mini-pill ${midMeta.className}`}>
-              MID {midMeta.label}
+            <span className="pv-health-card-kicker">CYCLES &amp; EFFICIENCY</span>
+            <span className="ef-outline-badge bms-snap-badge">
+              稼働 <ScrambleNum value={String(proj.flowActiveDays)} />日
             </span>
           </div>
 
@@ -304,9 +306,56 @@ export function BmsOverviewView({
             <ScrambleNum value={health.totalDischargeKwh.toFixed(1)} /> kWh
           </div>
 
-          <div className="bms-balance-split">
+          <div className="bms-health-kv-grid">
+            <div className="bms-health-kv">
+              <span className="bms-health-kv-k">実測サイクル稼働ペース</span>
+              <span className="bms-health-kv-v is-use">
+                <ScrambleNum
+                  value={proj.cyclesPerDay !== null ? proj.cyclesPerDay.toFixed(2) : "--"}
+                />
+                <small>
+                  {" "}
+                  回/日 (年約
+                  <ScrambleNum
+                    value={
+                      proj.annualCyclesObserved !== null
+                        ? String(proj.annualCyclesObserved)
+                        : "--"
+                    }
+                  />
+                  回)
+                </small>
+              </span>
+            </div>
+            <div className="bms-health-kv">
+              <span className="bms-health-kv-k">季節・通年見込</span>
+              <span className="bms-health-kv-v">
+                <small>通年見込 250〜330回/年</small>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 2段目: 日別 容量 & セル乖離トレンド (+ 平坦域/端域サマリー統合) */}
+      <section className="summary-graph-block" aria-label="Capacity and Cell Imbalance Trend">
+        <div className="summary-subpage-head">
+          <span className="summary-subpage-title pv-health-outer-title">
+            <span>CAPACITY &amp; IMBALANCE TREND</span>
+            <SiteHelpButton term="CAPACITY_TREND" activeTerm={activeHelpTerm} />
+          </span>
+          <span className={`pv-health-mini-pill ${midMeta.className}`}>
+            MID {midMeta.label}
+          </span>
+        </div>
+
+        <div className="sim-chart-box bms-trend-box">
+          <div className="bms-balance-split bms-trend-balance">
             <div className="bms-balance-box">
-              <span className="bms-balance-k">平坦域 (SOC 20–85%)</span>
+              <span className="bms-balance-k bms-balance-k-inline">
+                <span>平坦域 (SOC 20–85%)</span>
+                <SiteHelpButton term="MID_DELTA_MV" activeTerm={activeHelpTerm} />
+              </span>
               <span className="bms-balance-v is-mid">
                 <ScrambleNum
                   value={
@@ -330,7 +379,10 @@ export function BmsOverviewView({
             </div>
 
             <div className="bms-balance-box">
-              <span className="bms-balance-k">端域 (満充電/低SOC)</span>
+              <span className="bms-balance-k bms-balance-k-inline">
+                <span>端域 (満充電/低SOC)</span>
+                <SiteHelpButton term="MAX_DELTA_MV" activeTerm={activeHelpTerm} />
+              </span>
               <span className="bms-balance-v is-knee">
                 <ScrambleNum
                   value={
@@ -344,31 +396,14 @@ export function BmsOverviewView({
               </span>
             </div>
           </div>
-        </div>
-      </div>
 
-      {/* 2段目: 日別 容量 & セル乖離トレンド */}
-      <section className="summary-graph-block" aria-label="Capacity and Cell Imbalance Trend">
-        <div className="pv-specs-title-wrap">
-          <div className="summary-subpage-head">
-            <span className="summary-subpage-title pv-health-outer-title">
-              <span>CAPACITY &amp; IMBALANCE TREND</span>
-              <SiteHelpButton term="CAPACITY_TREND" activeTerm={activeHelpTerm} />
-            </span>
-          </div>
-          <div className="sim-note pv-specs-note">
-            Tracks registered BMS capacity (0x5046), implied energy capacity, and plateau ΔmV trend.
-          </div>
-        </div>
-
-        <div className="sim-chart-box">
           <div className="summary-chart-legend sim-chart-legend">
             <span className="summary-legend-item">
               <span
                 className="summary-legend-line"
                 style={{ backgroundColor: CSS_VAR.battery }}
               />
-              <span style={{ color: CSS_VAR.battery }}>BMS CAP (kWh)</span>
+              <span style={{ color: CSS_VAR.battery }}>BMS CAP</span>
             </span>
             <span className="summary-legend-item">
               <span
@@ -664,6 +699,16 @@ export function BmsLivePackCellView({
   );
 }
 
+interface CellPopoverState {
+  cell: number;
+  left: number;
+  top: number;
+  width: number;
+  caretX: number;
+  placement: "top" | "bottom";
+  mode: "hover" | "pin";
+}
+
 export function BmsCellsView({
   data,
   ratedCapFallback,
@@ -676,31 +721,60 @@ export function BmsCellsView({
   const activeHelpTerm = useActiveSiteHelpTerm();
   const health = data ?? buildEmptyBmsHealthPayload(ratedCapFallback);
 
-  // デフォルト選択セル決定用 (上位乖離セル)
-  const topOutliers = useMemo(
-    () =>
-      [...health.cellStats]
-        .filter((s) => s.sampleCount > 0)
-        .sort((a, b) => {
-          const scoreA =
-            Math.abs(a.peakDiffMv) * 1.4 +
-            a.midAvgAbsDevMv * 8 +
-            (a.maxHits + a.minHits) * 0.6;
-          const scoreB =
-            Math.abs(b.peakDiffMv) * 1.4 +
-            b.midAvgAbsDevMv * 8 +
-            (b.maxHits + b.minHits) * 0.6;
-          return scoreB - scoreA;
-        })
-        .slice(0, 6),
-    [health.cellStats],
-  );
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const cellBtnRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
+  const [popover, setPopover] = useState<CellPopoverState | null>(null);
 
-  const [selectedCellIdx, setSelectedCellIdx] = useState<number | null>(null);
-  const activeCellIdx = selectedCellIdx ?? topOutliers[0]?.cell ?? 1;
-  const activeCellStat =
-    health.cellStats.find((s) => s.cell === activeCellIdx) ??
-    health.cellStats[0];
+  const openPopoverForCell = (
+    cell: number,
+    btnEl: HTMLButtonElement | null,
+    mode: "hover" | "pin",
+  ) => {
+    const cardEl = cardRef.current;
+    if (!cardEl || !btnEl) return;
+    const cardRect = cardEl.getBoundingClientRect();
+    const btnRect = btnEl.getBoundingClientRect();
+    const width = Math.min(246, Math.max(196, cardRect.width - 16));
+    const cellCenterX = btnRect.left - cardRect.left + btnRect.width / 2;
+    const left = Math.max(
+      8,
+      Math.min(cardRect.width - width - 8, cellCenterX - width / 2),
+    );
+    const caretX = Math.max(14, Math.min(width - 14, cellCenterX - left));
+    const relTop = btnRect.top - cardRect.top;
+    const relBottom = btnRect.bottom - cardRect.top;
+    const placement: "top" | "bottom" = relTop < 118 ? "bottom" : "top";
+    const top = placement === "top" ? relTop - 8 : relBottom + 8;
+    setPopover({ cell, left, top, width, caretX, placement, mode });
+  };
+
+  useEffect(() => {
+    if (!popover) return;
+    const onPointerDown = (ev: PointerEvent) => {
+      const target = ev.target as Node | null;
+      if (!target) return;
+      if (cardRef.current && cardRef.current.contains(target)) {
+        const el = target instanceof Element ? target : null;
+        if (el?.closest(".bms-dev-cell") || el?.closest(".bms-cell-popover")) {
+          return;
+        }
+      }
+      setPopover(null);
+    };
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") setPopover(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [popover]);
+
+  const activeCellStat = popover
+    ? health.cellStats.find((s) => s.cell === popover.cell) ?? null
+    : null;
 
   const [bandFilter, setBandFilter] = useState<"ALL" | "MID" | "KNEE">("ALL");
   const midEventsCount = useMemo(
@@ -744,11 +818,11 @@ export function BmsCellsView({
 
   return (
     <div className="bms-health-wrap">
-      {/* 1段目: 48セル生涯偏差マップ */}
-      <section className="summary-graph-block" aria-label="48-Cell Lifetime Deviation Map">
+      {/* 1段目: セル生涯偏差マップ */}
+      <section className="summary-graph-block" aria-label="Cell Lifetime Deviation Map">
         <div className="summary-subpage-head">
           <span className="summary-subpage-title pv-health-outer-title">
-            <span>48-CELL LIFETIME DEVIATION MAP</span>
+            <span>CELL LIFETIME DEVIATION MAP</span>
             <SiteHelpButton term="CELL_DEVIATION_MAP" activeTerm={activeHelpTerm} />
           </span>
           <span className="ef-outline-badge bms-snap-badge">
@@ -756,7 +830,7 @@ export function BmsCellsView({
           </span>
         </div>
 
-        <div className="sim-summary-card bms-cell-map-card">
+        <div className="sim-summary-card bms-cell-map-card" ref={cardRef}>
           <div className="bms-cell-map-legend" aria-label="Cell tile format">
             <span>MID: LIVE (mV)</span>
             <span className="bms-legend-sep" aria-hidden="true">/</span>
@@ -772,15 +846,46 @@ export function BmsCellsView({
                     .filter((s) => s.cell >= grp.start && s.cell <= grp.end)
                     .map((s) => {
                       const sevCls = getCellSeverityClass(s);
-                      const isSel = s.cell === activeCellIdx;
+                      const isSel = popover?.cell === s.cell;
                       const liveMv = cellsMv.length >= s.cell ? cellsMv[s.cell - 1] : null;
                       return (
                         <button
                           key={s.cell}
+                          ref={(el) => {
+                            if (el) cellBtnRefs.current.set(s.cell, el);
+                            else cellBtnRefs.current.delete(s.cell);
+                          }}
                           type="button"
                           className={`bms-dev-cell ${sevCls}${isSel ? " is-selected" : ""}`}
-                          title={`${formatCellId(s.cell)}: 現在 ${liveMv !== null ? `${liveMv}mV` : "--"} / 最大乖離 ${s.peakDiffMv >= 0 ? "+" : ""}${s.peakDiffMv}mV / MID平均 ${s.midAvgAbsDevMv.toFixed(1)}mV`}
-                          onClick={() => setSelectedCellIdx(s.cell)}
+                          aria-label={`${formatCellId(s.cell)} 詳細`}
+                          aria-expanded={isSel}
+                          onPointerEnter={(e) => {
+                            if (e.pointerType !== "touch") {
+                              if (!popover || popover.mode === "hover" || popover.cell === s.cell) {
+                                openPopoverForCell(s.cell, e.currentTarget, "hover");
+                              }
+                            }
+                          }}
+                          onPointerLeave={(e) => {
+                            if (e.pointerType !== "touch" && popover?.mode === "hover" && popover.cell === s.cell) {
+                              setPopover(null);
+                            }
+                          }}
+                          onFocus={(e) => {
+                            if (!popover || popover.mode === "hover") {
+                              openPopoverForCell(s.cell, e.currentTarget, "hover");
+                            }
+                          }}
+                          onBlur={() => {
+                            if (popover?.mode === "hover") setPopover(null);
+                          }}
+                          onClick={(e) => {
+                            if (popover?.mode === "pin" && popover.cell === s.cell) {
+                              setPopover(null);
+                            } else {
+                              openPopoverForCell(s.cell, e.currentTarget, "pin");
+                            }
+                          }}
                         >
                           <span className="bms-dev-id">{formatCellId(s.cell)}</span>
                           <span className="bms-dev-mv">
@@ -807,60 +912,65 @@ export function BmsCellsView({
             ))}
           </div>
 
-          {activeCellStat ? (
-            <div className="bms-cell-inspector">
-              <div className="bms-inspector-head">
-                <span className="bms-inspector-title">
-                  {formatCellId(activeCellStat.cell)} (MODULE {activeCellStat.module})
-                  {activeLiveMv !== null ? (
-                    <span className="bms-inspector-live">
-                      {" "}
-                      · 現在 {activeLiveMv}mV
-                      {activeLiveDiffMv !== null
-                        ? ` (${activeLiveDiffMv >= 0 ? "+" : ""}${activeLiveDiffMv}mV)`
+          {popover && activeCellStat ? (
+            <div
+              className={`bms-cell-popover is-${popover.placement}`}
+              role="dialog"
+              aria-label="セル詳細情報"
+              style={
+                {
+                  left: `${popover.left}px`,
+                  top: `${popover.top}px`,
+                  width: `${popover.width}px`,
+                  "--caret-x": `${popover.caretX}px`,
+                } as React.CSSProperties
+              }
+            >
+              <div className="bms-popover-rows">
+                {activeLiveDiffMv !== null ? (
+                  <div className="bms-popover-row">
+                    <span>現在 中央値比</span>
+                    <code>
+                      {activeLiveDiffMv >= 0 ? "+" : ""}
+                      {activeLiveDiffMv} mV
+                    </code>
+                  </div>
+                ) : null}
+                {activeCellStat.peakMv !== null ? (
+                  <div className="bms-popover-row">
+                    <span>最大乖離発生時</span>
+                    <code>
+                      {activeCellStat.peakMv}mV
+                      {activeCellStat.peakSoc !== null
+                        ? ` · ${activeCellStat.peakSoc}%`
                         : ""}
-                    </span>
-                  ) : null}
-                </span>
-                <span className="bms-inspector-peak">
-                  最大乖離{" "}
-                  <strong>
-                    {activeCellStat.peakDiffMv >= 0 ? "+" : ""}
-                    {activeCellStat.peakDiffMv} mV
-                  </strong>
-                  {activeCellStat.peakMv !== null
-                    ? ` (${activeCellStat.peakMv}mV${
-                        activeCellStat.peakSoc !== null
-                          ? ` · SOC ${activeCellStat.peakSoc}%`
-                          : ""
-                      }${
-                        activeCellStat.peakTs !== null
-                          ? ` · ${formatEventDateTime(activeCellStat.peakTs)}`
-                          : ""
-                      })`
-                    : ""}
-                </span>
-              </div>
-              <div className="bms-inspector-metrics">
-                <span>
-                  MID平均乖離 <code>{activeCellStat.midAvgAbsDevMv.toFixed(1)} mV</code>
-                </span>
-                <span>
-                  KNEE平均乖離 <code>{activeCellStat.kneeAvgAbsDevMv.toFixed(1)} mV</code>
-                </span>
-                <span>
-                  通算バイアス{" "}
+                      {activeCellStat.peakTs !== null
+                        ? ` · ${formatEventDateTime(activeCellStat.peakTs)}`
+                        : ""}
+                    </code>
+                  </div>
+                ) : null}
+                <div className="bms-popover-row">
+                  <span>MID平均乖離</span>
+                  <code>{activeCellStat.midAvgAbsDevMv.toFixed(1)} mV</code>
+                </div>
+                <div className="bms-popover-row">
+                  <span>KNEE平均乖離</span>
+                  <code>{activeCellStat.kneeAvgAbsDevMv.toFixed(1)} mV</code>
+                </div>
+                <div className="bms-popover-row">
+                  <span>通算バイアス</span>
                   <code>
                     {activeCellStat.biasAvgMv >= 0 ? "+" : ""}
                     {activeCellStat.biasAvgMv.toFixed(1)} mV
                   </code>
-                </span>
-                <span>
-                  最高/最低突出{" "}
+                </div>
+                <div className="bms-popover-row">
+                  <span>最高/最低突出</span>
                   <code>
                     {activeCellStat.maxHits} / {activeCellStat.minHits}回
                   </code>
-                </span>
+                </div>
               </div>
             </div>
           ) : null}
@@ -904,12 +1014,14 @@ export function BmsCellsView({
               <table className="pv-spec-table bms-event-table">
                 <thead>
                   <tr>
-                    <th>日時</th>
-                    <th>帯域</th>
-                    <th>状態</th>
+                    <th>TIME</th>
+                    <th>BAND</th>
+                    <th>
+                      STATE<span className="bms-th-sub"> (SOC/CHG·DISCHG)</span>
+                    </th>
                     <th className="is-num">ΔmV</th>
-                    <th>最大セル</th>
-                    <th>最小セル</th>
+                    <th>MAX CELL</th>
+                    <th>MIN CELL</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -929,21 +1041,25 @@ export function BmsCellsView({
                           </span>
                         </td>
                         <td className="bms-ev-cond">
-                          {ev.soc !== null ? `SOC ${ev.soc}%` : "SOC --"}
+                          {ev.soc !== null ? `${ev.soc}%` : "--%"}
                           {ev.battW !== null
                             ? ` / ${ev.battW > 0 ? `+${Math.round(ev.battW)}` : Math.round(ev.battW)}W`
                             : ""}
                         </td>
                         <td className="is-num bms-ev-delta">
                           <span className={ev.band === "MID" || ev.deltaMv >= 60 ? "is-warn" : ""}>
-                            {ev.deltaMv}mV
+                            {ev.deltaMv}
+                            <span className="bms-ev-mv-unit">mV</span>
                           </span>
                         </td>
                         <td className="bms-ev-cell">
                           <button
                             type="button"
                             className="bms-ev-cell-btn"
-                            onClick={() => setSelectedCellIdx(ev.maxCell)}
+                            onClick={() => {
+                              const btn = cellBtnRefs.current.get(ev.maxCell) ?? null;
+                              openPopoverForCell(ev.maxCell, btn, "pin");
+                            }}
                           >
                             {formatCellId(ev.maxCell)}{" "}
                             <small>
@@ -955,7 +1071,10 @@ export function BmsCellsView({
                           <button
                             type="button"
                             className="bms-ev-cell-btn"
-                            onClick={() => setSelectedCellIdx(ev.minCell)}
+                            onClick={() => {
+                              const btn = cellBtnRefs.current.get(ev.minCell) ?? null;
+                              openPopoverForCell(ev.minCell, btn, "pin");
+                            }}
                           >
                             {formatCellId(ev.minCell)}{" "}
                             <small>
@@ -1009,14 +1128,14 @@ interface BmsGuideItem {
 const BMS_GUIDE_ITEMS: readonly BmsGuideItem[] = [
   {
     id: "cycles",
-    kicker: "CYCLES & CELL BALANCE",
-    jaLabel: "サイクル・平坦域均等度",
+    kicker: "CYCLES & EFFICIENCY",
+    jaLabel: "サイクル・往復効率・稼働ペース",
     summary:
-      "日次充放電量から定格換算の等価サイクル数（総放電kWh ÷ 13.3kWh）とDC往復効率を算出し、セル電圧差ΔmVを平坦域 MID（SOC 20〜85%・|W| ≤ 400W）と端域 KNEE（<20% / >85%）に分けて監視します。",
+      "日次充放電量から定格換算の等価サイクル数（総放電kWh ÷ 13.3kWh）と DC 往復効率、1日あたりの実測稼働ペースを算出します。詳細な電圧差評価は Page 1 グラフ上の MID ΔmV / MAX ΔmV (?) を参照してください。",
     normal:
-      "MID平均 ΔmV ≤ 15 mV（理想 ≤ 5 mV / HEALTHY）、DC往復効率 75〜92%前後。KNEE側だけ一時的に数十mV開いても、中間域へ戻った際にすぐ数mVへ収束すれば正常範囲です。",
+      "DC 往復効率 75〜92% 前後（待機消費や短期間の蓄残差で数%上下します）。冬期は日照制約で回数が少なくても、春夏を含む通年見込（250〜330 回/年）で極端な偏りがなければ正常です。",
     abnormal:
-      "WATCH: MID平均 15〜30 mV 継続、CHECK: >30 mV。平坦域での定常的なズレ拡大は自己放電増大・内部抵抗ばらつき・バランシング追従限界のサインです。同条件でDC効率が急落する場合も要注意。",
+      "同季節・同負荷条件下で DC 往復効率が明確に低下し続ける場合や、充放電電力量と実SOC変化の乖離が拡大する傾向が続く場合は要注意です。",
   },
 ];
 
@@ -1076,32 +1195,7 @@ export function BmsGuideView({
         </div>
 
         <div className="sim-summary-card bms-health-card bms-life-card">
-          <div className="bms-life-kpis">
-            <div className="bms-life-kpi">
-              <span className="bms-life-kpi-k">実測サイクル稼働ペース</span>
-              <span className="bms-life-kpi-v is-use">
-                <ScrambleNum
-                  value={proj.cyclesPerDay !== null ? proj.cyclesPerDay.toFixed(2) : "--"}
-                />
-                <small>
-                  {" "}
-                  回/日 (年約
-                  <ScrambleNum
-                    value={
-                      proj.annualCyclesObserved !== null
-                        ? String(proj.annualCyclesObserved)
-                        : "--"
-                    }
-                  />
-                  回)
-                </small>
-              </span>
-              <span className="bms-life-kpi-sub">
-                稼働 <ScrambleNum value={String(proj.flowActiveDays)} />日実績 · 春夏含む通年見込
-                250〜330回/年
-              </span>
-            </div>
-
+          <div className="bms-life-kpis is-single">
             <div className="bms-life-kpi">
               <span className="bms-life-kpi-k">今後の寿命見通し (参考)</span>
               <span className="bms-life-kpi-v is-sell">{observedHeadline}</span>

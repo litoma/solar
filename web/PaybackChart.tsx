@@ -202,6 +202,21 @@ function formatCompactYen(yen: number): string {
   return `¥${Math.round(yen)}`;
 }
 
+/** Y軸目盛用: ドット含めて最大3文字 (例: ¥1.73M → ¥1.7M, ¥550k, ¥0) */
+export function formatAxisCompactYen(yen: number): string {
+  if (yen >= 10_000_000) {
+    return `¥${Math.round(yen / 1_000_000)}M`;
+  }
+  if (yen >= 1_000_000) {
+    const m = (yen / 1_000_000).toFixed(1).replace(/\.0$/, "");
+    return `¥${m}M`;
+  }
+  if (yen >= 1_000) {
+    return `¥${Math.round(yen / 1_000)}k`;
+  }
+  return `¥${Math.round(yen)}`;
+}
+
 function SplitLegendSwatch({
   actualFill,
   planFill,
@@ -913,7 +928,7 @@ export function PaybackChartView({
             <ResponsiveContainer width="100%" height={244}>
               <ComposedChart
                 data={points}
-                margin={{ top: 14, right: 20, left: -8, bottom: 0 }}
+                margin={{ top: 14, right: 20, left: 2, bottom: 0 }}
               >
                 <defs>
                   <linearGradient id="paybackActualFill" x1="0" y1="0" x2="0" y2="1">
@@ -1087,8 +1102,8 @@ export function PaybackChartView({
                 />
                 <YAxis
                   domain={[0, maxYMan]}
-                  width={52}
-                  tickFormatter={(v: number) => formatCompactYen(v * 10000)}
+                  width={44}
+                  tickFormatter={(v: number) => formatAxisCompactYen(v * 10000)}
                   tick={{
                     fill: CSS_VAR.textMuted,
                     fontSize: 11,
@@ -1105,12 +1120,24 @@ export function PaybackChartView({
                   y={targetMan}
                   stroke={CSS_VAR.solar}
                   strokeWidth={1.8}
-                  label={{
-                    value: `PAYBACK TARGET ${formatCompactYen(targetYen)}`,
-                    position: "insideTopLeft",
-                    fill: CSS_VAR.solar,
-                    fontSize: 11.5,
-                    fontFamily: "JetBrains Mono, monospace",
+                  label={(lblProps: { viewBox?: { x?: number; y?: number } }) => {
+                    const vx = Number(lblProps?.viewBox?.x ?? 0);
+                    const vy = Number(lblProps?.viewBox?.y ?? 0);
+                    if (!Number.isFinite(vx) || !Number.isFinite(vy)) {
+                      return <g />;
+                    }
+                    return (
+                      <text
+                        x={vx + 6}
+                        y={vy - 6}
+                        textAnchor="start"
+                        fill={CSS_VAR.solar}
+                        fontSize={11.5}
+                        fontFamily="JetBrains Mono, monospace"
+                      >
+                        {`PAYBACK TARGET ${formatCompactYen(targetYen)}`}
+                      </text>
+                    );
                   }}
                 />
                 <Area

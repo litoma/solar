@@ -53,6 +53,15 @@ const STATUS_META: Record<
   },
 };
 
+export type HelpSectionKind = "summary" | "pv" | "payback" | "bms";
+
+const HELP_SECTION_CLASS: Record<HelpSectionKind, string> = {
+  summary: "is-sec-summary",
+  pv: "is-sec-pv",
+  payback: "is-sec-payback",
+  bms: "is-sec-bms",
+};
+
 export type SiteHelpTermKey =
   | "CANATARO"
   | "CAP"
@@ -61,7 +70,9 @@ export type SiteHelpTermKey =
   | "EXP"
   | "FIT"
   | "GUARANTEE_FLOOR"
+  | "MAX_DELTA_MV"
   | "MEAS"
+  | "MID_DELTA_MV"
   | "PACK"
   | "PCS"
   | "POA"
@@ -83,6 +94,7 @@ interface HelpTermEntry {
   key: SiteHelpTermKey;
   title: string;
   tabLabel?: string;
+  section: HelpSectionKind;
   segments: HelpSegment[];
 }
 
@@ -94,7 +106,9 @@ const SITE_HELP_TERMS: readonly SiteHelpTermKey[] = [
   "EXP",
   "FIT",
   "GUARANTEE_FLOOR",
+  "MAX_DELTA_MV",
   "MEAS",
+  "MID_DELTA_MV",
   "PACK",
   "PCS",
   "POA",
@@ -107,14 +121,13 @@ const SITE_HELP_TERMS: readonly SiteHelpTermKey[] = [
   "YIELD",
 ];
 
+// TERMS・CHARTS ともに表示ラベル基準のアルファベット順
 const SITE_HELP_CHARTS: readonly SiteHelpTermKey[] = [
-  "WARRANTY_CURVE",
   "CAPACITY_TREND",
   "CELL_DEVIATION_MAP",
   "ANOMALY_LOG",
+  "WARRANTY_CURVE",
 ];
-
-const SITE_HELP_CHART_SET = new Set<SiteHelpTermKey>(SITE_HELP_CHARTS);
 
 const SITE_HELP_ALL_KEYS: readonly SiteHelpTermKey[] = [
   ...SITE_HELP_TERMS,
@@ -135,6 +148,7 @@ function buildSiteHelpCatalog(
     PR: {
       key: "PR",
       title: "PR",
+      section: "pv",
       segments: [
         "温度補正後発電効率比（",
         { code: "POA+TEMP PR" },
@@ -150,6 +164,7 @@ function buildSiteHelpCatalog(
     POA: {
       key: "POA",
       title: "POA",
+      section: "pv",
       segments: [
         "パネル面内日射量（Plane of Array）。屋根勾配と各方位を考慮した入射日射量",
       ],
@@ -157,6 +172,7 @@ function buildSiteHelpCatalog(
     CANATARO: {
       key: "CANATARO",
       title: "CanaTARO",
+      section: "pv",
       segments: [
         "カナディアンソーラー製の発電量シミュレーションツール（Ver2.46.0・東京都練馬区 6.065kW条件で試算）。月別予測発電量や ",
         { code: "SIMULATED PACE", target: "SIMULATED_PACE" },
@@ -166,6 +182,7 @@ function buildSiteHelpCatalog(
     CAP: {
       key: "CAP",
       title: "CAP.",
+      section: "pv",
       segments: [
         "公称最大出力（Rated Capacity）。各系統またはパネルごとの定格容量（kW）",
       ],
@@ -173,6 +190,7 @@ function buildSiteHelpCatalog(
     DC: {
       key: "DC",
       title: "DC",
+      section: "pv",
       segments: [
         "直流電力（Direct Current）。太陽光パネルが発電した直後の電力で、",
         { code: "PCS", target: "PCS" },
@@ -182,6 +200,7 @@ function buildSiteHelpCatalog(
     EFF: {
       key: "EFF",
       title: "EFF.",
+      section: "pv",
       segments: [
         "モジュール変換効率（Module Efficiency）。太陽光エネルギーを電気エネルギーへ変換する効率（%）",
       ],
@@ -189,16 +208,19 @@ function buildSiteHelpCatalog(
     YIELD: {
       key: "YIELD",
       title: "YIELD",
+      section: "pv",
       segments: ["設置容量 1kWp あたりの累計比発電量（kWh/kWp）"],
     },
     MEAS: {
       key: "MEAS",
       title: "MEAS",
+      section: "pv",
       segments: ["対象期間の実測発電量の合計値"],
     },
     EXP: {
       key: "EXP",
       title: "EXP",
+      section: "pv",
       segments: [
         "期待発電量（Expected Energy）。BOS損失や影を除いた、",
         { code: "PR", target: "PR" },
@@ -208,6 +230,7 @@ function buildSiteHelpCatalog(
     FIT: {
       key: "FIT",
       title: "FIT",
+      section: "payback",
       segments: [
         "固定価格買取制度（Feed-in Tariff）。住宅用太陽光（10kW未満）では売電開始から10年間が対象となり、本計画では初期投資回収型（階段式）により第1期（2027〜2030 / 1〜4年目）を ",
         { code: "¥24/kWh" },
@@ -221,6 +244,7 @@ function buildSiteHelpCatalog(
     PCS: {
       key: "PCS",
       title: "PCS",
+      section: "pv",
       segments: [
         "パワーコンディショナ（Power Conditioning System）。パネルの ",
         { code: "DC", target: "DC" },
@@ -231,6 +255,7 @@ function buildSiteHelpCatalog(
       key: "WARRANTY_CURVE",
       title: "30-YEAR OUTPUT WARRANTY CURVE",
       tabLabel: "WARRANTY CURVE",
+      section: "pv",
       segments: [
         "30年出力保証ラインに対する余裕度とメーカー試算比の把握\n状態：",
         statusShort,
@@ -240,11 +265,13 @@ function buildSiteHelpCatalog(
     GUARANTEE_FLOOR: {
       key: "GUARANTEE_FLOOR",
       title: "GUARANTEE FLOOR",
+      section: "pv",
       segments: ["最低保証ライン（2026年 99.0% → 年-0.4% → 2055年度 87.4%）"],
     },
     PV_RETENTION: {
       key: "PV_RETENTION",
       title: "PV RETENTION",
+      section: "pv",
       segments: [
         "年度累計の実測ベース推定出力維持率（保証下限の大幅下回り時は赤点表示）\n1年目（",
         { code: "PR ÷ 0.945" },
@@ -258,6 +285,7 @@ function buildSiteHelpCatalog(
     SIMULATED_PACE: {
       key: "SIMULATED_PACE",
       title: "SIMULATED PACE",
+      section: "pv",
       segments: [
         "同期間のメーカー試算（",
         { code: "CanaTARO", target: "CANATARO" },
@@ -271,6 +299,7 @@ function buildSiteHelpCatalog(
     USE: {
       key: "USE",
       title: "USE",
+      section: "payback",
       segments: [
         "月間消費電力量（Consumption）。投資回収計算では、15日以上の確定実測月がある月は日割り実績値を使用し、未観測月は過去の同月実績から直近重視の指数加重平均 ",
         { code: "wᵢ = 2ⁱ" },
@@ -280,6 +309,7 @@ function buildSiteHelpCatalog(
     PACK: {
       key: "PACK",
       title: "PACK",
+      section: "bms",
       segments: [
         "蓄電池パック全体の直列合計電圧（EP CUBE は 48直列 LFP、一般動作域: 約120〜175V）。\n・整合性：「平均セル電圧 × 48」と一致するか確認（ズレは計測・レジスタ異常）。\n・劣化目安：充電中は上昇・放電中は低下。同 ",
         { code: "SOC", target: "SOC" },
@@ -291,6 +321,7 @@ function buildSiteHelpCatalog(
     SOC: {
       key: "SOC",
       title: "SOC",
+      section: "bms",
       segments: [
         "蓄電池の充電率（State of Charge）。現在の蓄電残量を定格容量に対する割合（%）で示します。\nEP CUBE（LFP）では ",
         { code: "20〜85%" },
@@ -304,6 +335,7 @@ function buildSiteHelpCatalog(
     SOH: {
       key: "SOH",
       title: "SOH",
+      section: "bms",
       segments: [
         "蓄電池の健全度（State of Health）。定格容量 ",
         { code: "13.3 kWh" },
@@ -314,34 +346,69 @@ function buildSiteHelpCatalog(
         " 20〜85%）でのセル電圧バラつきや高誤差イベントの長期推移を併せて検証します。",
       ],
     },
+    MID_DELTA_MV: {
+      key: "MID_DELTA_MV",
+      title: "MID ΔmV",
+      section: "bms",
+      segments: [
+        "LFP 平坦域（",
+        { code: "SOC", target: "SOC" },
+        " 20〜85%・低負荷 |W| ≤ 400W）におけるセル間電位差 ΔmV。端域（KNEE）の一時的な分極誤差を除き、内部抵抗の偏り・自己放電増大・バランシング追従限界を直接捉える指標です。\n・正常（HEALTHY）：平均 ≤ 15 mV（理想 ≤ 5 mV）\n・注意（WATCH）：平均 15〜30 mV が継続\n・要確認（CHECK）：平均 > 30 mV（関連：",
+        { code: "MAX ΔmV", target: "MAX_DELTA_MV" },
+        " / ",
+        { code: "CAPACITY & IMBALANCE TREND", target: "CAPACITY_TREND" },
+        "）。",
+      ],
+    },
+    MAX_DELTA_MV: {
+      key: "MAX_DELTA_MV",
+      title: "MAX ΔmV",
+      section: "bms",
+      segments: [
+        "満充電付近（",
+        { code: "SOC", target: "SOC" },
+        " > 85%）や放電末期（< 20%）などの端域（KNEE）を含むパック全体の最大セル電圧差 ΔmV。\nLFP は端域で電圧変化が急峻になるため一時的に 30〜100 mV 程度開いても、バランス調整後や平坦域へ戻った際に数 mV へ収束すれば正常範囲です。平坦域へ戻っても差が残る場合や ",
+        { code: "HIGH-ΔmV LOG", target: "ANOMALY_LOG" },
+        " で特定セル固定の反復が見られる場合は要注意（関連：",
+        { code: "MID ΔmV", target: "MID_DELTA_MV" },
+        "）。",
+      ],
+    },
     CAPACITY_TREND: {
       key: "CAPACITY_TREND",
       title: "CAPACITY & IMBALANCE TREND",
       tabLabel: "CAPACITY & IMBALANCE TREND",
+      section: "bms",
       segments: [
-        "左軸のBMS実容量（0x5046・0.1kWh刻みの紫段差）と低負荷換算推計（",
+        "BMS 登録実容量（0x5046・0.1kWh 刻みの紫段差）と低負荷換算推計（",
         { code: "SOC", target: "SOC" },
-        " 25〜95%・|W| ≤ 150W時の batt_kwh ÷ SOC・水色破線）に対し、右軸でMID平均ΔmV（緑面）と日別最大ΔmV（黄線）を重ねて追跡します。\n・正常の目安：BMS実容量と換算推計が年1〜2%程度の緩やかな範囲で安定し、緑面（MID平均ΔmV）が低位横ばい（≤15 mV）。満充電日に黄線（最大ΔmV）が瞬間的に跳ねても、翌日のMID帯に引きずらなければ正常です。\n・注意・異常：BMS実容量と換算推計の双方が数週〜数ヶ月にわたり右肩下がりで一致し、同時に緑面（MID ΔmV）が段階的に上昇する状態。温度上昇や充電制限頻度増を伴う場合は劣化加速や弱セル進行が疑われます。",
+        " 25〜95%・|W| ≤ 150W 時の batt_kwh ÷ SOC・水色破線）を左軸に、平坦域の平均乖離（",
+        { code: "MID ΔmV", target: "MID_DELTA_MV" },
+        "・緑面）と日別最大差（",
+        { code: "MAX ΔmV", target: "MAX_DELTA_MV" },
+        "・黄線）を右軸に重ねて、容量とセルバランスの経日トレンドを追跡するグラフです。\n・正常の目安：BMS 実容量と換算推計が年 1〜2% 程度の緩やかな範囲で安定し、緑面（MID ΔmV）が低位横ばい（≤15 mV）。満充電日に黄線（MAX ΔmV）が瞬間的に跳ねても、翌日の MID 帯に引きずらなければ正常です。\n・注意・異常：BMS 実容量と換算推計の双方が数週〜数ヶ月にわたり右肩下がりで一致し、同時に緑面が段階的に上昇する状態（劣化加速や弱セル進行の疑い）。",
       ],
     },
     CELL_DEVIATION_MAP: {
       key: "CELL_DEVIATION_MAP",
-      title: "48-CELL LIFETIME DEVIATION MAP",
-      tabLabel: "48-CELL DEVIATION MAP",
+      title: "CELL LIFETIME DEVIATION MAP",
+      tabLabel: "CELL DEVIATION MAP",
+      section: "bms",
       segments: [
-        "EP CUBE の 48直列セルを実機モジュール（M1: #01–#16 / M2: #17–#32 / M3: #33–#48）ごとに整理し、各枠に 上段=#セル番号 / 中段=現在値(mV) / 下段=[生涯最大乖離±mV] を集約したマップです。\n・正常の目安：満充電付近（",
+        "EP CUBE の直列セルを実機モジュール（M1: #01–#16 / M2: #17–#32 / M3: #33–#48）ごとに整理し、各枠に 上段=#セル番号 / 中段=現在値(mV) / 下段=[生涯最大乖離±mV] を集約したマップです。\n・正常の目安：満充電付近（",
         { code: "SOC", target: "SOC" },
-        " 95〜100%）で一部セル（例: #25）が +30〜90 mV 先に頭打ちになっても、インスペクタの MID平均乖離 が ≤3 mV・通算バイアス小 であれば個体容量差（バランス調整前後の先行）の範囲内です。\n・注意・異常：充電時に最高（maxHits増）、放電時に最低（minHits増）へ符号が反転するセルは内部抵抗上昇（または接続抵抗増）の典型兆候です。また特定セルだけ通算バイアスが大きくマイナス固定し最低突出が集中する場合は弱セル化の懸念があります。",
+        " 95〜100%）で一部セル（例: #25）が +30〜90 mV 先に頭打ちになっても、詳細ポップアップの MID平均乖離 が ≤3 mV・通算バイアス小 であれば個体容量差（バランス調整前後の先行）の範囲内です。\n・注意・異常：充電時に最高（maxHits増）、放電時に最低（minHits増）へ符号が反転するセルは内部抵抗上昇（または接続抵抗増）の典型兆候です。また特定セルだけ通算バイアスが大きくマイナス固定し最低突出が集中する場合は弱セル化の懸念があります。",
       ],
     },
     ANOMALY_LOG: {
       key: "ANOMALY_LOG",
       title: "HIGH-ΔmV ANOMALY LOG",
       tabLabel: "HIGH-ΔmV LOG",
+      section: "bms",
       segments: [
-        "MID帯 ≥ 15 mV または KNEE帯 ≥ 30 mV を検知すると高頻度スナップショット取得を起動し、3時間枠ごとに最大 ΔmV イベントを日時・帯域・",
+        "MID帯 ≥ 15 mV または KNEE帯 ≥ 30 mV を検知すると高頻度スナップショット取得を起動し、3時間枠ごとに最大 ΔmV イベントを時刻・帯域・",
         { code: "SOC", target: "SOC" },
-        "・充放電W・最大/最小セルと共に永久保存する履歴ログです。\n・正常の目安：ログのほとんどが KNEE（SOC > 85% の満充電直前または < 20% 付近）に集中し、発生後に電圧差が収まっている状態。フィルタで MID タブを開いた際に 0件〜ごく散発的なら健全です。\n・注意・異常：MID タブで 15 mV 超（特に 30 mV 超や低負荷時）のイベントが継続発生し、最大セルまたは最小セル欄に毎回同じセル番号が固定出現して ΔmV が拡大傾向にある場合は要点検です。",
+        "/充放電W・最大/最小セルと共に永久保存する履歴ログです。\n・正常の目安：ログのほとんどが KNEE（SOC > 85% の満充電直前または < 20% 付近）に集中し、発生後に電圧差が収まっている状態。フィルタで MID タブを開いた際に 0件〜ごく散発的なら健全です。\n・注意・異常：MID タブで 15 mV 超（特に 30 mV 超や低負荷時）のイベントが継続発生し、MAX CELL または MIN CELL 欄に毎回同じセル番号が固定出現して ΔmV が拡大傾向にある場合は要点検です。",
       ],
     },
   };
@@ -395,11 +462,11 @@ export function SiteHelpButton({
   const catalog = buildSiteHelpCatalog(0);
   const entry = catalog[term];
   const isActive = activeTerm === term;
-  const kindClass = SITE_HELP_CHART_SET.has(term) ? "is-chart" : "is-term";
+  const secClass = HELP_SECTION_CLASS[entry.section];
   return (
     <button
       type="button"
-      className={`pv-health-help-btn ${kindClass} ${isActive ? "is-active" : ""}`}
+      className={`pv-health-help-btn ${secClass} ${isActive ? "is-active" : ""}`}
       aria-label={`${entry.title}の解説を表示`}
       aria-expanded={isActive}
       title={`${entry.title}の用語解説`}
@@ -432,7 +499,7 @@ function SiteHelpModal({
   if (!activeTerm || typeof document === "undefined") return null;
   const catalog = buildSiteHelpCatalog(validDays);
   const entry = catalog[activeTerm];
-  const isActiveChart = SITE_HELP_CHART_SET.has(activeTerm);
+  const secClass = HELP_SECTION_CLASS[entry.section];
 
   return createPortal(
     <div
@@ -446,7 +513,7 @@ function SiteHelpModal({
         <div className="pv-help-modal-head">
           <span
             id="pv-help-modal-title"
-            className={`pv-guide-key ${isActiveChart ? "is-yellow" : "is-green"}`}
+            className={`pv-guide-key ${secClass}`}
           >
             {entry.title}
           </span>
@@ -466,14 +533,12 @@ function SiteHelpModal({
               return <React.Fragment key={idx}>{seg}</React.Fragment>;
             }
             if (seg.target) {
-              const targetKind = SITE_HELP_CHART_SET.has(seg.target)
-                ? "is-chart"
-                : "is-term";
+              const targetSecClass = HELP_SECTION_CLASS[catalog[seg.target].section];
               return (
                 <button
                   key={idx}
                   type="button"
-                  className={`pv-inline-code is-link ${targetKind}`}
+                  className={`pv-inline-code is-link ${targetSecClass}`}
                   onClick={() => setSiteHelpTerm(seg.target!)}
                 >
                   {seg.code}
@@ -495,13 +560,14 @@ function SiteHelpModal({
               {SITE_HELP_TERMS.map((k) => {
                 const item = catalog[k];
                 const isSelected = k === activeTerm;
+                const itemSecClass = HELP_SECTION_CLASS[item.section];
                 return (
                   <button
                     key={k}
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
-                    className={`pv-help-tab is-term ${isSelected ? "is-active" : ""}`}
+                    className={`pv-help-tab ${itemSecClass} ${isSelected ? "is-active" : ""}`}
                     onClick={() => setSiteHelpTerm(k)}
                   >
                     {item.tabLabel ?? item.title}
@@ -517,13 +583,14 @@ function SiteHelpModal({
               {SITE_HELP_CHARTS.map((k) => {
                 const item = catalog[k];
                 const isSelected = k === activeTerm;
+                const itemSecClass = HELP_SECTION_CLASS[item.section];
                 return (
                   <button
                     key={k}
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
-                    className={`pv-help-tab is-chart ${isSelected ? "is-active" : ""}`}
+                    className={`pv-help-tab ${itemSecClass} ${isSelected ? "is-active" : ""}`}
                     onClick={() => setSiteHelpTerm(k)}
                   >
                     {item.tabLabel ?? item.title}
