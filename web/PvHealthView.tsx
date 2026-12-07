@@ -53,7 +53,7 @@ const STATUS_META: Record<
   },
 };
 
-type SiteHelpTermKey =
+export type SiteHelpTermKey =
   | "CANATARO"
   | "CAP"
   | "DC"
@@ -62,15 +62,19 @@ type SiteHelpTermKey =
   | "FIT"
   | "GUARANTEE_FLOOR"
   | "MEAS"
+  | "PACK"
   | "PCS"
   | "POA"
   | "PR"
   | "PV_RETENTION"
   | "SIMULATED_PACE"
+  | "SOC"
   | "SOH"
   | "USE"
+  | "YIELD"
   | "WARRANTY_CURVE"
-  | "YIELD";
+  | "CELL_DEVIATION_MAP"
+  | "ANOMALY_LOG";
 
 type HelpSegment = string | { code: string; target?: SiteHelpTermKey };
 
@@ -81,7 +85,7 @@ interface HelpTermEntry {
   segments: HelpSegment[];
 }
 
-const SITE_HELP_ORDER: readonly SiteHelpTermKey[] = [
+const SITE_HELP_TERMS: readonly SiteHelpTermKey[] = [
   "CANATARO",
   "CAP",
   "DC",
@@ -90,15 +94,27 @@ const SITE_HELP_ORDER: readonly SiteHelpTermKey[] = [
   "FIT",
   "GUARANTEE_FLOOR",
   "MEAS",
+  "PACK",
   "PCS",
   "POA",
   "PR",
   "PV_RETENTION",
   "SIMULATED_PACE",
+  "SOC",
   "SOH",
   "USE",
-  "WARRANTY_CURVE",
   "YIELD",
+];
+
+const SITE_HELP_CHARTS: readonly SiteHelpTermKey[] = [
+  "WARRANTY_CURVE",
+  "CELL_DEVIATION_MAP",
+  "ANOMALY_LOG",
+];
+
+const SITE_HELP_ALL_KEYS: readonly SiteHelpTermKey[] = [
+  ...SITE_HELP_TERMS,
+  ...SITE_HELP_CHARTS,
 ];
 
 function buildSiteHelpCatalog(
@@ -257,6 +273,30 @@ function buildSiteHelpCatalog(
         "（1:2:4…）で算出しています。",
       ],
     },
+    PACK: {
+      key: "PACK",
+      title: "PACK",
+      segments: [
+        "蓄電池パック全体の直列合計電圧（EP CUBE は 48直列 LFP、一般動作域: 約120〜175V）。\n・整合性：「平均セル電圧 × 48」と一致するか確認（ズレは計測・レジスタ異常）。\n・劣化目安：充電中は上昇・放電中は低下。同 ",
+        { code: "SOC", target: "SOC" },
+        "・同電力での電圧が経年低下していれば内部抵抗の上昇。\n・注意：LFP は中間域の電圧が平坦なため PACK 電圧からは ",
+        { code: "SOC", target: "SOC" },
+        " を判断できません（満充電到達電圧や放電末期の落ち込み監視に用います）。",
+      ],
+    },
+    SOC: {
+      key: "SOC",
+      title: "SOC",
+      segments: [
+        "蓄電池の充電率（State of Charge）。現在の蓄電残量を定格容量に対する割合（%）で示します。\nEP CUBE（LFP）では ",
+        { code: "20〜85%" },
+        " が電圧変化の小さい平坦域（MID）、",
+        { code: "<20% / >85%" },
+        " が電位差の出やすい端域（KNEE）となり、通常運用は下限 MIN 10%〜満充電 100% で制御されます（劣化度を示す ",
+        { code: "SOH", target: "SOH" },
+        " とは別指標です）。",
+      ],
+    },
     SOH: {
       key: "SOH",
       title: "SOH",
@@ -266,8 +306,28 @@ function buildSiteHelpCatalog(
         " に対する ",
         { code: "EP CUBE BMS (0x5046)" },
         " の実容量割合に加え、平坦域（",
-        { code: "SOC 20〜85%" },
-        "）でのセル電圧バラつきや高誤差イベントの長期推移を併せて検証します。",
+        { code: "SOC", target: "SOC" },
+        " 20〜85%）でのセル電圧バラつきや高誤差イベントの長期推移を併せて検証します。",
+      ],
+    },
+    CELL_DEVIATION_MAP: {
+      key: "CELL_DEVIATION_MAP",
+      title: "48-CELL LIFETIME DEVIATION MAP",
+      tabLabel: "48-CELL DEVIATION MAP",
+      segments: [
+        "EP CUBE の 48直列セルを実機モジュール（M1: #01–#16 / M2: #17–#32 / M3: #33–#48）ごとに整理し、各枠に 上段=#セル番号 / 中段=現在値(mV) / 下段=[生涯最大乖離±mV] を集約したマップです。\n・正常の目安：満充電付近（",
+        { code: "SOC", target: "SOC" },
+        " 95〜100%）で一部セル（例: #25）が +30〜90 mV 先に頭打ちになっても、インスペクタの MID平均乖離 が ≤3 mV・通算バイアス小 であれば個体容量差（バランス調整前後の先行）の範囲内です。\n・注意・異常：充電時に最高（maxHits増）、放電時に最低（minHits増）へ符号が反転するセルは内部抵抗上昇（または接続抵抗増）の典型兆候です。また特定セルだけ通算バイアスが大きくマイナス固定し最低突出が集中する場合は弱セル化の懸念があります。",
+      ],
+    },
+    ANOMALY_LOG: {
+      key: "ANOMALY_LOG",
+      title: "HIGH-ΔmV ANOMALY LOG",
+      tabLabel: "HIGH-ΔmV LOG",
+      segments: [
+        "MID帯 ≥ 15 mV または KNEE帯 ≥ 30 mV を検知すると高頻度スナップショット取得を起動し、3時間枠ごとに最大 ΔmV イベントを日時・帯域・",
+        { code: "SOC", target: "SOC" },
+        "・充放電W・最大/最小セルと共に永久保存する履歴ログです。\n・正常の目安：ログのほとんどが KNEE（SOC > 85% の満充電直前または < 20% 付近）に集中し、発生後に電圧差が収まっている状態。フィルタで MID タブを開いた際に 0件〜ごく散発的なら健全です。\n・注意・異常：MID タブで 15 mV 超（特に 30 mV 超や低負荷時）のイベントが継続発生し、最大セルまたは最小セル欄に毎回同じセル番号が固定出現して ΔmV が拡大傾向にある場合は要点検です。",
       ],
     },
   };
@@ -293,13 +353,13 @@ function toggleSiteHelpTerm(term: SiteHelpTermKey): void {
 if (typeof window !== "undefined") {
   window.addEventListener("pv-open-help", (ev: Event) => {
     const detail = (ev as CustomEvent<string>).detail as SiteHelpTermKey | undefined;
-    if (detail && SITE_HELP_ORDER.includes(detail)) {
+    if (detail && SITE_HELP_ALL_KEYS.includes(detail)) {
       toggleSiteHelpTerm(detail);
     }
   });
 }
 
-function useActiveSiteHelpTerm(): SiteHelpTermKey | null {
+export function useActiveSiteHelpTerm(): SiteHelpTermKey | null {
   const [term, setTerm] = useState<SiteHelpTermKey | null>(activeSiteHelpTerm);
   useEffect(() => {
     const sync = () => setTerm(activeSiteHelpTerm);
@@ -311,7 +371,7 @@ function useActiveSiteHelpTerm(): SiteHelpTermKey | null {
   return term;
 }
 
-function SiteHelpButton({
+export function SiteHelpButton({
   term,
   activeTerm,
 }: {
@@ -406,23 +466,50 @@ function SiteHelpModal({
           })}
         </p>
 
-        <div className="pv-help-modal-tabs" role="tablist" aria-label="サイト用語集">
-          {SITE_HELP_ORDER.map((k) => {
-            const item = catalog[k];
-            const isSelected = k === activeTerm;
-            return (
-              <button
-                key={k}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                className={`pv-help-tab ${isSelected ? "is-active" : ""}`}
-                onClick={() => setSiteHelpTerm(k)}
-              >
-                {item.tabLabel ?? item.title}
-              </button>
-            );
-          })}
+        <div className="pv-help-modal-groups">
+          <div className="pv-help-modal-group">
+            <span className="pv-help-group-label">用語</span>
+            <div className="pv-help-modal-tabs" role="tablist" aria-label="用語一覧">
+              {SITE_HELP_TERMS.map((k) => {
+                const item = catalog[k];
+                const isSelected = k === activeTerm;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    className={`pv-help-tab ${isSelected ? "is-active" : ""}`}
+                    onClick={() => setSiteHelpTerm(k)}
+                  >
+                    {item.tabLabel ?? item.title}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="pv-help-modal-group">
+            <span className="pv-help-group-label">図表</span>
+            <div className="pv-help-modal-tabs" role="tablist" aria-label="図表一覧">
+              {SITE_HELP_CHARTS.map((k) => {
+                const item = catalog[k];
+                const isSelected = k === activeTerm;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    className={`pv-help-tab ${isSelected ? "is-active" : ""}`}
+                    onClick={() => setSiteHelpTerm(k)}
+                  >
+                    {item.tabLabel ?? item.title}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
     </div>,

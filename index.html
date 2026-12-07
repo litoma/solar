@@ -33,6 +33,25 @@
             <span class="ef-status-dot" id="ef-status-dot"></span>
             <span id="ef-status-text">ONLINE</span>
           </div>
+          <button type="button" class="theme-toggle-btn" id="theme-toggle-btn"
+            aria-label="ライトモードに切り替え" title="ライトモードに切り替え" aria-pressed="false">
+            <svg class="theme-icon theme-icon-sun" width="13" height="13" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <line x1="12" y1="2.5" x2="12" y2="5" />
+              <line x1="12" y1="19" x2="12" y2="21.5" />
+              <line x1="4.9" y1="4.9" x2="6.7" y2="6.7" />
+              <line x1="17.3" y1="17.3" x2="19.1" y2="19.1" />
+              <line x1="2.5" y1="12" x2="5" y2="12" />
+              <line x1="19" y1="12" x2="21.5" y2="12" />
+              <line x1="4.9" y1="19.1" x2="6.7" y2="17.3" />
+              <line x1="17.3" y1="6.7" x2="19.1" y2="4.9" />
+            </svg>
+            <svg class="theme-icon theme-icon-moon" width="13" height="13" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          </button>
           <button type="button" class="top-bar-info-btn" id="top-bar-info-btn" aria-expanded="false"
             aria-controls="top-bar-about" aria-label="このサイトについてを表示">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -68,25 +87,6 @@
               <span class="top-bar-about-sep" aria-hidden="true">|</span>
               <span class="top-bar-about-label">@litoma</span>
             </a>
-            <button type="button" class="theme-toggle-btn" id="theme-toggle-btn"
-              aria-label="ライトモードに切り替え" title="ライトモードに切り替え" aria-pressed="false">
-              <svg class="theme-icon theme-icon-sun" width="13" height="13" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="4" />
-                <line x1="12" y1="2.5" x2="12" y2="5" />
-                <line x1="12" y1="19" x2="12" y2="21.5" />
-                <line x1="4.9" y1="4.9" x2="6.7" y2="6.7" />
-                <line x1="17.3" y1="17.3" x2="19.1" y2="19.1" />
-                <line x1="2.5" y1="12" x2="5" y2="12" />
-                <line x1="19" y1="12" x2="21.5" y2="12" />
-                <line x1="4.9" y1="19.1" x2="6.7" y2="17.3" />
-                <line x1="17.3" y1="6.7" x2="19.1" y2="4.9" />
-              </svg>
-              <svg class="theme-icon theme-icon-moon" width="13" height="13" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-              </svg>
-            </button>
           </div>
         </div>
       </div>
@@ -869,7 +869,7 @@
 
     <div id="payback-dots-root" class="payback-dots-slot"></div>
 
-    <!-- 5. BMS STATUS ウィジェット (1ページ目: PACK → TEMP → CELL / 2ページ目: 劣化検証・誤差履歴) -->
+    <!-- 5. BMS STATUS ウィジェット (1ページ目: SOH/サイクル/劣化トレンド + TEMP / 2ページ目: PACK・CELL統合 + 48セルマップ + 高誤差イベント / 3ページ目: 寿命予測・Page 1指標解説) -->
     <section class="ef-shell ef-shell-battery" aria-label="BMS Status Monitor">
       <header class="ef-header">
         <div class="ef-header-left">
@@ -889,29 +889,12 @@
 
       <div class="ef-canvas ef-canvas-bms">
         <div class="pv-pager bms-pager" id="bms-pager">
-          <!-- 1ページ目: SOH/サイクル/劣化トレンド + PACK / TEMP -->
+          <!-- 1ページ目: SOH/サイクル/劣化トレンド + TEMP -->
           <div class="pv-page bms-overview-page">
             <div id="bms-overview-root"></div>
 
             <div class="bms-sections">
-              <!-- 要素1: PACK (48セル合計電圧・確認観点の要約) -->
-              <article class="bms-box" id="bms-box-pack">
-                <div class="bms-box-head">
-                  <div class="bms-box-title-group">
-                    <span class="bms-box-key">PACK</span>
-                    <span class="bms-box-val" id="bms-pack-val">-- V</span>
-                    <span class="bms-box-sub" id="bms-pack-sub">平均 -- V × 48直列</span>
-                  </div>
-                  <span class="ef-outline-badge bms-eval-badge" id="bms-pack-badge">48S LFP</span>
-                </div>
-                <ul class="bms-check-list">
-                  <li><strong>整合性:</strong> 「平均セル電圧 × 48」と一致するか確認（ズレは計測・レジスタ異常）</li>
-                  <li><strong>劣化目安:</strong> 充電中は上昇・放電中は低下。同SOC・同電力での電圧が経年低下していれば内部抵抗の上昇</li>
-                  <li><strong>上下限と注意:</strong> 満充電の到達電圧や放電末期の落ち込みを監視（一般LFP動作域: 約120〜175V）。中間域は電圧が平坦なためPACKからSOCは判断不可</li>
-                </ul>
-              </article>
-
-              <!-- 要素2: TEMP (2行×8列の16温度センサー表示を内包) -->
+              <!-- TEMP (2行×8列の16温度センサー表示を内包) -->
               <article class="bms-box" id="bms-box-temp">
                 <div class="bms-box-head">
                   <div class="bms-box-title-group">
@@ -929,12 +912,12 @@
             </div>
           </div>
 
-          <!-- 2ページ目: 48セル現在値・生涯偏差マップ + 高誤差イベントログ -->
+          <!-- 2ページ目: PACK & CELL統合 + 48セル現在値・生涯偏差マップ + 高誤差イベントログ -->
           <div class="pv-page bms-health-page">
             <div id="bms-health-root"></div>
           </div>
 
-          <!-- 3ページ目: 劣化指標解説・正常/異常基準・寿命予測 -->
+          <!-- 3ページ目: 寿命予測・Page 1指標解説 -->
           <div class="pv-page bms-guide-page">
             <div id="bms-guide-root"></div>
           </div>

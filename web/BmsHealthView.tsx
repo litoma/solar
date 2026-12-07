@@ -26,6 +26,7 @@ import {
   type BmsHealthStatus,
   type BmsLiveCellSnapshot,
 } from "./bmsHealth";
+import { SiteHelpButton, useActiveSiteHelpTerm } from "./PvHealthView";
 import { ScrambleNum } from "./randomText";
 import { CSS_VAR } from "./theme";
 
@@ -136,6 +137,7 @@ export function BmsOverviewView({
   data: BmsHealthPayload | null;
   ratedCapFallback: number;
 }) {
+  const activeHelpTerm = useActiveSiteHelpTerm();
   const health = data ?? buildEmptyBmsHealthPayload(ratedCapFallback);
   const ratedCap = health.ratedCapKwh || BMS_RATED_CAP_KWH_DEFAULT;
   const sohMeta = STATUS_META[health.sohStatus];
@@ -191,19 +193,7 @@ export function BmsOverviewView({
           <div className="pv-health-top-row">
             <div className="pv-health-card-kicker">
               <span>CAPACITY &amp; SOH</span>
-              <button
-                type="button"
-                className="pv-health-help-btn"
-                aria-label="SOHの解説を表示"
-                title="SOHの用語解説"
-                onClick={() => {
-                  window.dispatchEvent(
-                    new CustomEvent("pv-open-help", { detail: "SOH" }),
-                  );
-                }}
-              >
-                ?
-              </button>
+              <SiteHelpButton term="SOH" activeTerm={activeHelpTerm} />
             </div>
             <span className={`pv-health-mini-pill ${sohMeta.className}`}>
               {sohMeta.label}
@@ -406,7 +396,7 @@ export function BmsOverviewView({
             <ResponsiveContainer width="100%" height={206}>
               <ComposedChart
                 data={trendData}
-                margin={{ top: 10, right: 6, left: -10, bottom: 0 }}
+                margin={{ top: 20, right: 6, left: -10, bottom: 0 }}
               >
                 <defs>
                   <linearGradient id="bmsMidDeltaFill" x1="0" y1="0" x2="0" y2="1">
@@ -443,6 +433,25 @@ export function BmsOverviewView({
                   }}
                   axisLine={false}
                   tickLine={false}
+                  label={(props: {
+                    viewBox?: { x?: number; y?: number; width?: number };
+                  }) => {
+                    const vbX = Number(props.viewBox?.x ?? 0);
+                    const vbY = Number(props.viewBox?.y ?? 20);
+                    const vbW = Number(props.viewBox?.width ?? 44);
+                    return (
+                      <text
+                        x={vbX + vbW - 6}
+                        y={vbY - 8}
+                        textAnchor="end"
+                        fill={CSS_VAR.batterySub}
+                        fontSize={10}
+                        fontFamily="JetBrains Mono, monospace"
+                      >
+                        kWh
+                      </text>
+                    );
+                  }}
                 />
                 <YAxis
                   yAxisId="mv"
@@ -457,6 +466,24 @@ export function BmsOverviewView({
                   }}
                   axisLine={false}
                   tickLine={false}
+                  label={(props: {
+                    viewBox?: { x?: number; y?: number; width?: number };
+                  }) => {
+                    const vbX = Number(props.viewBox?.x ?? 0);
+                    const vbY = Number(props.viewBox?.y ?? 20);
+                    return (
+                      <text
+                        x={vbX + 6}
+                        y={vbY - 8}
+                        textAnchor="start"
+                        fill={CSS_VAR.textMuted}
+                        fontSize={10}
+                        fontFamily="JetBrains Mono, monospace"
+                      >
+                        mV
+                      </text>
+                    );
+                  }}
                 />
                 <Tooltip
                   cursor={{ stroke: CSS_VAR.borderStrong, strokeDasharray: "3 3" }}
@@ -529,9 +556,10 @@ export function BmsCellsView({
   ratedCapFallback: number;
   liveCells?: BmsLiveCellSnapshot | null;
 }) {
+  const activeHelpTerm = useActiveSiteHelpTerm();
   const health = data ?? buildEmptyBmsHealthPayload(ratedCapFallback);
 
-  // 上位乖離セル TOP 6
+  // デフォルト選択セル決定用 (上位乖離セル)
   const topOutliers = useMemo(
     () =>
       [...health.cellStats]
@@ -596,6 +624,15 @@ export function BmsCellsView({
         ? cellsMv.indexOf(Math.min(...cellsMv)) + 1
         : null;
 
+  const livePackV = liveCells?.packV ?? null;
+  const liveCellAvgForPack = liveCells?.cellAvgMv ?? liveAvgMv;
+  const expectedPackV =
+    liveCellAvgForPack !== null ? (liveCellAvgForPack * 48) / 1000 : null;
+  const packDiff =
+    livePackV !== null && expectedPackV !== null
+      ? Math.abs(livePackV - expectedPackV)
+      : null;
+
   const liveMedianMv = useMemo(() => {
     if (cellsMv.length === 0) return null;
     const sorted = [...cellsMv].sort((a, b) => a - b);
@@ -616,80 +653,102 @@ export function BmsCellsView({
 
   return (
     <div className="bms-health-wrap">
-      {/* 1段目: 48セル生涯偏差マップ + リアルタイム各セルmV統合 */}
+      {/* 冒頭: PACK + CELL リアルタイム統合サマリー */}
+      <article className="bms-box bms-pack-cell-card" aria-label="Pack and Cell Live Summary">
+        <div className="bms-box-head">
+          <div className="bms-box-title-group">
+            <span className="bms-box-key bms-box-key-inline">
+              <span>PACK</span>
+              <SiteHelpButton term="PACK" activeTerm={activeHelpTerm} />
+            </span>
+            <span className="bms-box-val">
+              <ScrambleNum value={livePackV !== null ? livePackV.toFixed(1) : "--"} /> V
+            </span>
+            <span className="bms-box-sub">
+              {expectedPackV !== null ? (
+                <>
+                  平均セル × 48 = <ScrambleNum value={expectedPackV.toFixed(1)} /> V
+                </>
+              ) : (
+                "48直列合計"
+              )}
+            </span>
+          </div>
+          <span
+            className="ef-outline-badge bms-eval-badge"
+            data-level={packDiff !== null && packDiff > 1.5 ? "warn" : undefined}
+          >
+            {packDiff === null ? (
+              "48S LFP"
+            ) : packDiff <= 1.5 ? (
+              "整合性OK (48S LFP)"
+            ) : (
+              <>
+                差 <ScrambleNum value={packDiff.toFixed(1)} />V
+              </>
+            )}
+          </span>
+        </div>
+
+        <div className="bms-pack-cell-divider" />
+
+        <div className="bms-box-head">
+          <div className="bms-box-title-group">
+            <span className="bms-box-key">CELL</span>
+            <span className="bms-box-val">
+              <ScrambleNum value={liveMinMv !== null ? String(liveMinMv) : "--"} />〜
+              <ScrambleNum value={liveMaxMv !== null ? String(liveMaxMv) : "--"} /> mV
+            </span>
+            <span className="bms-box-sub">
+              AVG <ScrambleNum value={liveAvgMv !== null ? String(liveAvgMv) : "--"} /> mV /
+              差 Δ <ScrambleNum value={liveDeltaMv !== null ? String(liveDeltaMv) : "--"} /> mV
+              {liveMinCellNo !== null ? (
+                <>
+                  {" "}
+                  / 最低 #<ScrambleNum value={String(liveMinCellNo).padStart(2, "0")} />
+                </>
+              ) : null}
+            </span>
+          </div>
+          <span
+            className="ef-outline-badge bms-eval-badge"
+            data-level={liveDeltaMv !== null && liveDeltaMv > 30 ? "warn" : undefined}
+          >
+            {liveDeltaMv === null ? (
+              "--"
+            ) : (
+              <>
+                {liveDeltaMv <= 15 ? "良好" : liveDeltaMv <= 30 ? "標準" : "差拡大"} (Δ
+                <ScrambleNum value={String(liveDeltaMv)} />
+                mV)
+              </>
+            )}
+          </span>
+        </div>
+
+        <p className="bms-box-reason">
+          48直列合計（PACK）と平均セル×48の整合性、およびセル間のリアルタイム電位差 Δ（中間域 ≤ 15 mV が良好目安）を監視し、偏りや特定最低セルの固定化を検知します
+        </p>
+      </article>
+
+      {/* 1段目: 48セル生涯偏差マップ */}
       <section className="summary-graph-block" aria-label="48-Cell Lifetime Deviation Map">
         <div className="summary-subpage-head">
-          <span className="summary-subpage-title">48-CELL LIFETIME DEVIATION MAP</span>
+          <span className="summary-subpage-title pv-health-outer-title">
+            <span>48-CELL LIFETIME DEVIATION MAP</span>
+            <SiteHelpButton term="CELL_DEVIATION_MAP" activeTerm={activeHelpTerm} />
+          </span>
           <span className="ef-outline-badge bms-snap-badge">
             解析 <ScrambleNum value={health.totalSnapshotsAnalyzed.toLocaleString("ja-JP")} />回
           </span>
         </div>
 
         <div className="sim-summary-card bms-cell-map-card">
-          <div className="bms-live-cell-summary">
-            <div className="bms-box-head">
-              <div className="bms-box-title-group">
-                <span className="bms-box-key">CELL</span>
-                <span className="bms-box-val">
-                  <ScrambleNum value={liveMinMv !== null ? String(liveMinMv) : "--"} />〜
-                  <ScrambleNum value={liveMaxMv !== null ? String(liveMaxMv) : "--"} /> mV
-                </span>
-                <span className="bms-box-sub">
-                  AVG <ScrambleNum value={liveAvgMv !== null ? String(liveAvgMv) : "--"} /> mV /
-                  差 Δ <ScrambleNum value={liveDeltaMv !== null ? String(liveDeltaMv) : "--"} /> mV
-                  {liveMinCellNo !== null ? (
-                    <>
-                      {" "}
-                      / 最低 #<ScrambleNum value={String(liveMinCellNo).padStart(2, "0")} />
-                    </>
-                  ) : null}
-                </span>
-              </div>
-              <span
-                className="ef-outline-badge bms-eval-badge"
-                data-level={liveDeltaMv !== null && liveDeltaMv > 30 ? "warn" : undefined}
-              >
-                {liveDeltaMv === null ? (
-                  "--"
-                ) : (
-                  <>
-                    {liveDeltaMv <= 15 ? "良好" : liveDeltaMv <= 30 ? "標準" : "差拡大"} (Δ
-                    <ScrambleNum value={String(liveDeltaMv)} />
-                    mV)
-                  </>
-                )}
-              </span>
-            </div>
-            <p className="bms-box-reason">
-              最大と最小の差(Δ)が小さいほど均等（中間域で数mV〜15mV以下は良好）。各枠は上段＝セル番号、中段＝現在値(mV)、下段＝生涯最大乖離(±mV)を示し、満充電や放電末期にΔが広がらないか・特定の最低セルが固定化しないかを監視します
-            </p>
+          <div className="bms-cell-map-legend" aria-label="Cell tile format">
+            <span>MID: LIVE (mV)</span>
+            <span className="bms-legend-sep" aria-hidden="true">/</span>
+            <span>BTM: [LIFETIME MAX DEV (±mV)]</span>
           </div>
-
-          {topOutliers.length > 0 ? (
-            <div className="bms-outlier-strip" role="group" aria-label="要注意・上位乖離セル">
-              {topOutliers.map((s) => {
-                const isSelected = s.cell === activeCellIdx;
-                const sevCls = getCellSeverityClass(s);
-                return (
-                  <button
-                    key={s.cell}
-                    type="button"
-                    className={`bms-outlier-chip ${sevCls}${isSelected ? " is-selected" : ""}`}
-                    onClick={() => setSelectedCellIdx(s.cell)}
-                  >
-                    <span className="bms-outlier-id">{formatCellId(s.cell)}</span>
-                    <span className="bms-outlier-mod">M{s.module}</span>
-                    <span className="bms-outlier-peak">
-                      <ScrambleNum
-                        value={`${s.peakDiffMv >= 0 ? "+" : ""}${s.peakDiffMv}`}
-                      />
-                      mV
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
 
           <div className="bms-modules-grid">
             {moduleGroups.map((grp) => (
@@ -712,22 +771,16 @@ export function BmsCellsView({
                         >
                           <span className="bms-dev-id">{formatCellId(s.cell)}</span>
                           <span className="bms-dev-mv">
-                            {liveMv !== null ? (
-                              <>
-                                <ScrambleNum value={String(liveMv)} />
-                                <span className="bms-dev-unit">mV</span>
-                              </>
-                            ) : (
-                              "—"
-                            )}
+                            {liveMv !== null ? <ScrambleNum value={String(liveMv)} /> : "—"}
                           </span>
                           <span className="bms-dev-val">
                             {s.sampleCount > 0 ? (
                               <>
+                                [
                                 <ScrambleNum
                                   value={`${s.peakDiffMv >= 0 ? "+" : ""}${s.peakDiffMv}`}
                                 />
-                                <span className="bms-dev-unit">mV</span>
+                                ]
                               </>
                             ) : (
                               "—"
@@ -804,7 +857,10 @@ export function BmsCellsView({
       {/* 2段目: 高誤差セルイベント記録ログ */}
       <section className="summary-graph-block" aria-label="High Delta Cell Event Log">
         <div className="summary-subpage-head">
-          <span className="summary-subpage-title">HIGH-ΔmV ANOMALY LOG</span>
+          <span className="summary-subpage-title pv-health-outer-title">
+            <span>HIGH-ΔmV ANOMALY LOG</span>
+            <SiteHelpButton term="ANOMALY_LOG" activeTerm={activeHelpTerm} />
+          </span>
           <div className="bms-filter-tabs" role="tablist" aria-label="異常ログ絞り込み">
             {(
               [
@@ -954,33 +1010,11 @@ const BMS_GUIDE_ITEMS: readonly BmsGuideItem[] = [
     kicker: "CAPACITY & IMBALANCE TREND",
     jaLabel: "実容量・乖離の経日推移",
     summary:
-      "右軸のBMS実容量（0x5046・0.1kWh刻みの紫段差）と低負荷換算推計（SOC 25〜95%・|W| ≤ 150W時の batt_kwh ÷ SOC・水色破線）に対し、左軸でMID平均ΔmV（緑面）と日別最大ΔmV（黄線）を重ねて追跡します。",
+      "左軸のBMS実容量（0x5046・0.1kWh刻みの紫段差）と低負荷換算推計（SOC 25〜95%・|W| ≤ 150W時の batt_kwh ÷ SOC・水色破線）に対し、右軸でMID平均ΔmV（緑面）と日別最大ΔmV（黄線）を重ねて追跡します。",
     normal:
       "BMS実容量と換算推計が年1〜2%程度の緩やかな範囲で安定し、緑面（MID平均ΔmV）が低位横ばい（≤15 mV）。満充電日に黄線（最大ΔmV）が瞬間的に跳ねても、翌日のMID帯に引きずらなければ正常です。",
     abnormal:
       "BMS実容量と換算推計の双方が数週〜数ヶ月にわたり右肩下がりで一致し、同時に緑面（MID ΔmV）が段階的に上昇する状態。温度上昇や充電制限頻度増を伴う場合は劣化加速や弱セル進行が疑われます。",
-  },
-  {
-    id: "map",
-    kicker: "48-CELL LIFETIME DEVIATION MAP",
-    jaLabel: "48セル現在値・生涯偏差マップ (M1–M3)",
-    summary:
-      "EP CUBEの48直列セルを実機モジュール（M1: #01–#16 / M2: #17–#32 / M3: #33–#48）ごとに整理し、上段に現在セル範囲・平均・差Δ、各枠に上段=番号 / 中段=現在値(mV) / 下段=生涯最大乖離(±mV)を集約します。",
-    normal:
-      "満充電付近（SOC 95〜100%）で一部セル（例: #25）が+30〜90mV先に頭打ちになっても、インスペクタの MID平均乖離 が ≤3 mV・通算バイアス小 であれば個体容量差（バランス調整前後の先行）の範囲内です。",
-    abnormal:
-      "充電時に最高（maxHits増）、放電時に最低（minHits増）へ符号が反転するセルは内部抵抗上昇（または接続抵抗増）の典型兆候です。また特定セルだけ通算バイアスが大きくマイナス固定し最低突出が集中する場合は弱セル化の懸念があります。",
-  },
-  {
-    id: "events",
-    kicker: "HIGH-ΔmV ANOMALY LOG",
-    jaLabel: "高誤差セルイベント記録",
-    summary:
-      "MID帯 ≥ 15 mV または KNEE帯 ≥ 30 mV を検知すると高頻度スナップショット取得を起動し、3時間枠ごとに最大ΔmVイベントを日時・帯域・SOC・充放電W・上位乖離セルと共に永久保存します。",
-    normal:
-      "ログのほとんどが KNEE（SOC > 85% の満充電直前または < 20% 付近）に集中し、発生後に電圧差が収まっている状態。フィルタで MID タブを開いた際に0件〜ごく散発的なら健全です。",
-    abnormal:
-      "MID タブで 15 mV 超（特に 30 mV 超や低負荷時）のイベントが継続発生し、最大セルまたは最小セル欄に毎回同じセル番号が固定出現して ΔmV が拡大傾向にある場合は要点検です。",
   },
 ];
 
@@ -1132,11 +1166,11 @@ export function BmsGuideView({
         </div>
       </section>
 
-      {/* 2段目: Page 1・2 4要素の解説と正常/異常基準 */}
+      {/* 2段目: Page 1 指標の解説と正常/異常基準 */}
       <section className="summary-graph-block" aria-label="BMS Metrics Guide">
         <div className="summary-subpage-head">
           <span className="summary-subpage-title">EVALUATION GUIDE（見方と正常・異常基準）</span>
-          <span className="ef-outline-badge bms-snap-badge">Page 1・2 対応</span>
+          <span className="ef-outline-badge bms-snap-badge">Page 1 対応</span>
         </div>
 
         <div className="bms-guide-grid">

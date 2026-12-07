@@ -1114,6 +1114,8 @@ function renderDashboard(data: DashboardResponse): void {
   syncBmsSohPill(data.bmsHealth, cfg.batteryCapacityKwh, latest.batt_cap_kwh);
   const liveCellsMv = data.snapshot?.cells_mv ?? [];
   const liveCellSnap: BmsLiveCellSnapshot = {
+    packV: typeof latest.pack_v === "number" ? latest.pack_v : null,
+    cellAvgMv: typeof latest.cell_avg_mv === "number" ? latest.cell_avg_mv : null,
     cellsMv: liveCellsMv,
     minMv: typeof latest.cell_min_mv === "number" ? latest.cell_min_mv : null,
     maxMv: typeof latest.cell_max_mv === "number" ? latest.cell_max_mv : null,
@@ -1345,45 +1347,14 @@ function renderDashboard(data: DashboardResponse): void {
   const mv = document.getElementById("pv-roof-viewer") as SolarModelViewerElement | null;
   applyPv3dMaterials(mv);
 
-  // BMS STATUS (1: PACK → 2: TEMP; CELL統合ビューは BmsCellsView に集約)
-  const packV = latest.pack_v;
-  const cAvg = latest.cell_avg_mv;
+  // BMS STATUS Page 1: TEMP 要素 (PACK/CELL統合ビューは Page 2 の BmsCellsView に集約)
   const tMin = latest.temp_min_c;
   const tMax = latest.temp_max_c;
   const tAvg = latest.temp_avg_c;
 
   const temps = data.snapshot?.temps_c || [];
 
-  // 1. PACK 要素 (平均セル電圧×48との整合性チェック)
-  const avgCellVFromPack =
-    typeof packV === "number" ? (packV / 48).toFixed(3) : "--";
-  const expectedPackFromCells =
-    typeof cAvg === "number" ? (cAvg * 48) / 1000 : null;
-  const packDiff =
-    typeof packV === "number" && expectedPackFromCells !== null
-      ? Math.abs(packV - expectedPackFromCells)
-      : null;
-
-  el("bms-pack-val").innerHTML =
-    typeof packV === "number" ? `${animNumHtml(packV.toFixed(1))} V` : "-- V";
-  el("bms-pack-sub").innerHTML =
-    expectedPackFromCells !== null
-      ? `平均 ${animNumHtml(avgCellVFromPack)} V × 48 = ${animNumHtml(expectedPackFromCells.toFixed(1))} V`
-      : `平均 ${animNumHtml(avgCellVFromPack)} V × 48直列`;
-
-  const packBadge = el("bms-pack-badge");
-  if (packDiff !== null && packDiff <= 1.5) {
-    packBadge.textContent = "整合性OK (48S LFP)";
-    delete packBadge.dataset.level;
-  } else if (packDiff !== null) {
-    packBadge.innerHTML = `差 ${animNumHtml(packDiff.toFixed(1))}V`;
-    packBadge.dataset.level = "warn";
-  } else {
-    packBadge.textContent = "48S LFP";
-    delete packBadge.dataset.level;
-  }
-
-  // 2. TEMP 要素 (+ 2行×8列の16温度センサーグリッド)
+  // TEMP 要素 (+ 2行×8列の16温度センサーグリッド)
   const deltaTemp =
     typeof tMax === "number" && typeof tMin === "number" ? tMax - tMin : null;
   el("bms-temp-val").innerHTML =

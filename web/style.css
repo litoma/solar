@@ -345,12 +345,11 @@ body {
 }
 
 .theme-toggle-btn {
-  margin-left: auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 28px;
-  height: 23px;
+  height: 28px;
   padding: 0;
   border-radius: 999px;
   background-color: var(--bg-card);
@@ -2235,12 +2234,32 @@ button.pv-inline-code:hover {
   white-space: pre-line;
 }
 
+.pv-help-modal-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.pv-help-modal-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pv-help-group-label {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
 .pv-help-modal-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border-subtle);
 }
 
 .pv-help-tab {
@@ -3227,21 +3246,6 @@ button.pv-inline-code:hover {
   line-height: 1.45;
 }
 
-.bms-check-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 12px;
-  color: var(--text-secondary);
-  line-height: 1.45;
-}
-
-.bms-check-list strong {
-  color: var(--color-battery);
-  font-weight: 600;
-}
-
 .bms-eval-badge {
   color: var(--color-battery);
   background-color: color-mix(in srgb, var(--color-battery-bg) 78%, var(--bg-card));
@@ -3292,23 +3296,15 @@ button.pv-inline-code:hover {
   gap: 8px;
 }
 
-.bms-live-cell-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding-bottom: 8px;
-  border-bottom: 1px dashed var(--border-subtle);
-}
-
-.bms-live-cell-summary .bms-box-val {
+.bms-pack-cell-card .bms-box-val {
   font-size: 16.5px;
 }
 
-.bms-live-cell-summary .bms-box-sub {
+.bms-pack-cell-card .bms-box-sub {
   font-size: 11.5px;
 }
 
-.bms-live-cell-summary .bms-box-reason {
+.bms-pack-cell-card .bms-box-reason {
   font-size: 11px;
 }
 
@@ -3438,55 +3434,40 @@ button.pv-inline-code:hover {
   border-color: color-mix(in srgb, var(--color-battery-stroke) 35%, transparent);
 }
 
-.bms-cell-map-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.bms-outlier-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.bms-outlier-chip {
+.bms-box-key-inline {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 8px;
-  border-radius: 8px;
-  border: 1px solid var(--border-default);
-  background-color: var(--bg-surface);
-  color: var(--text-primary);
+}
+
+.bms-pack-cell-card {
+  gap: 8px;
+}
+
+.bms-pack-cell-divider {
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.bms-cell-map-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bms-cell-map-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  cursor: pointer;
-  transition: border-color 0.15s ease, transform 0.15s ease;
-}
-
-.bms-outlier-chip:hover {
-  transform: translateY(-1px);
-  border-color: var(--color-battery);
-}
-
-.bms-outlier-chip.is-selected {
-  outline: 2px solid var(--color-battery);
-  outline-offset: -1px;
-}
-
-.bms-outlier-id {
-  font-weight: 700;
-  color: var(--text-strong);
-}
-
-.bms-outlier-mod {
-  font-size: 9px;
+  font-size: 9.5px;
   color: var(--text-muted);
+  letter-spacing: 0.02em;
 }
 
-.bms-outlier-peak {
-  font-weight: 600;
+.bms-legend-sep {
+  opacity: 0.5;
 }
 
 .bms-modules-grid {
@@ -3523,7 +3504,7 @@ button.pv-inline-code:hover {
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: 6px;
-  padding: 4px 2px;
+  padding: 4px 1px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3531,6 +3512,7 @@ button.pv-inline-code:hover {
   font-family: var(--font-mono);
   cursor: pointer;
   color: var(--text-secondary);
+  min-width: 0;
 }
 
 .bms-dev-cell.is-selected {
@@ -3538,20 +3520,17 @@ button.pv-inline-code:hover {
   outline-offset: -1px;
 }
 
-.bms-dev-cell.is-mild,
-.bms-outlier-chip.is-mild {
+.bms-dev-cell.is-mild {
   border-color: color-mix(in srgb, var(--color-battery-stroke) 45%, transparent);
   background-color: color-mix(in srgb, var(--color-battery) 8%, var(--bg-card));
 }
 
-.bms-dev-cell.is-elevated,
-.bms-outlier-chip.is-elevated {
+.bms-dev-cell.is-elevated {
   border-color: color-mix(in srgb, var(--status-warn) 55%, transparent);
   background-color: color-mix(in srgb, var(--status-warn) 12%, var(--bg-card));
 }
 
-.bms-dev-cell.is-high,
-.bms-outlier-chip.is-high {
+.bms-dev-cell.is-high {
   border-color: color-mix(in srgb, var(--status-danger) 55%, transparent);
   background-color: color-mix(in srgb, var(--status-danger) 14%, var(--bg-card));
 }
@@ -3566,8 +3545,7 @@ button.pv-inline-code:hover {
   display: inline-flex;
   align-items: baseline;
   justify-content: center;
-  gap: 0.5px;
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 600;
   line-height: 1.1;
   color: var(--text-strong);
@@ -3579,8 +3557,7 @@ button.pv-inline-code:hover {
   display: inline-flex;
   align-items: baseline;
   justify-content: center;
-  gap: 0.5px;
-  font-size: 8.8px;
+  font-size: 8.5px;
   font-weight: 600;
   line-height: 1.1;
   color: var(--text-secondary);
@@ -3588,19 +3565,11 @@ button.pv-inline-code:hover {
   white-space: nowrap;
 }
 
-.bms-dev-unit {
-  font-size: 7px;
-  font-weight: 400;
-  opacity: 0.72;
-}
-
-.bms-dev-cell.is-elevated .bms-dev-val,
-.bms-outlier-chip.is-elevated .bms-outlier-peak {
+.bms-dev-cell.is-elevated .bms-dev-val {
   color: var(--status-warn);
 }
 
-.bms-dev-cell.is-high .bms-dev-val,
-.bms-outlier-chip.is-high .bms-outlier-peak {
+.bms-dev-cell.is-high .bms-dev-val {
   color: var(--status-danger);
 }
 
@@ -5699,22 +5668,34 @@ button.pv-inline-code:hover {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
+  .bms-cell-map-card {
+    padding: 9px 10px;
+  }
+
   .bms-modules-grid {
     grid-template-columns: 1fr;
     gap: 6px;
   }
 
+  .bms-module-box {
+    padding: 6px;
+  }
+
   .bms-module-cells {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 4px;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .bms-dev-id {
+    font-size: 7.5px;
   }
 
   .bms-dev-mv {
-    font-size: 10px;
+    font-size: 9px;
   }
 
   .bms-dev-val {
-    font-size: 9.2px;
+    font-size: 8px;
   }
 
   .bms-event-table th,
@@ -5785,6 +5766,18 @@ button.pv-inline-code:hover {
   .ef-batt-bottom,
   .ef-batt-est {
     font-size: 12px;
+  }
+
+  .bms-module-cells {
+    gap: 2px;
+  }
+
+  .bms-dev-mv {
+    font-size: 8.5px;
+  }
+
+  .bms-dev-val {
+    font-size: 7.5px;
   }
 }
 

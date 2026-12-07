@@ -105,6 +105,8 @@ export interface BmsHealthPayload {
 }
 
 export interface BmsLiveCellSnapshot {
+  packV: number | null;
+  cellAvgMv: number | null;
   cellsMv: number[];
   minMv: number | null;
   maxMv: number | null;
