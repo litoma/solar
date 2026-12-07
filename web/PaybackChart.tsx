@@ -202,13 +202,13 @@ function formatCompactYen(yen: number): string {
   return `¥${Math.round(yen)}`;
 }
 
-/** Y軸目盛用: ドット含めて最大3文字 (例: ¥1.73M → ¥1.7M, ¥550k, ¥0) */
+/** 軸目盛・年別マイルストーン用: ドット含めて最大3文字 (例: ¥1.73M → ¥1.7M, ¥550k, ¥0) */
 export function formatAxisCompactYen(yen: number): string {
   if (yen >= 10_000_000) {
     return `¥${Math.round(yen / 1_000_000)}M`;
   }
   if (yen >= 1_000_000) {
-    const m = (yen / 1_000_000).toFixed(1).replace(/\.0$/, "");
+    const m = (Math.round(yen / 100_000) / 10).toFixed(1).replace(/\.0$/, "");
     return `¥${m}M`;
   }
   if (yen >= 1_000) {
@@ -1304,7 +1304,7 @@ export function PaybackChartView({
                 <div key={pt.yearIndex} className={cellCls}>
                   <span className="sim-month-name">{pt.label}</span>
                   <span className="sim-month-val">
-                    <ScrambleNum value={formatCompactYen(pt.projectedCumYen)} />
+                    <ScrambleNum value={formatAxisCompactYen(pt.projectedCumYen)} />
                   </span>
                   <span className="sim-month-pct">
                     <ScrambleNum

@@ -337,7 +337,7 @@ export function BmsOverviewView({
         </div>
       </div>
 
-      {/* 2段目: 日別 容量 & セル乖離トレンド (+ 平坦域/端域サマリー統合) */}
+      {/* 2段目: 日別 容量 & セル乖離トレンド (+ PLATEAU/KNEE サマリー) */}
       <section className="summary-graph-block" aria-label="Capacity and Cell Imbalance Trend">
         <div className="summary-subpage-head">
           <span className="summary-subpage-title pv-health-outer-title">
@@ -350,53 +350,6 @@ export function BmsOverviewView({
         </div>
 
         <div className="sim-chart-box bms-trend-box">
-          <div className="bms-balance-split bms-trend-balance">
-            <div className="bms-balance-box">
-              <span className="bms-balance-k bms-balance-k-inline">
-                <span>平坦域 (SOC 20–85%)</span>
-                <SiteHelpButton term="MID_DELTA_MV" activeTerm={activeHelpTerm} />
-              </span>
-              <span className="bms-balance-v is-mid">
-                <ScrambleNum
-                  value={
-                    health.midPlateauAvgDeltaMv !== null
-                      ? `${health.midPlateauAvgDeltaMv.toFixed(1)}`
-                      : "—"
-                  }
-                />
-                <small> mV avg</small>
-              </span>
-              <span className="bms-balance-note">
-                最大{" "}
-                <ScrambleNum
-                  value={
-                    health.midPlateauMaxDeltaMv !== null
-                      ? `${health.midPlateauMaxDeltaMv} mV`
-                      : "—"
-                  }
-                />
-              </span>
-            </div>
-
-            <div className="bms-balance-box">
-              <span className="bms-balance-k bms-balance-k-inline">
-                <span>端域 (満充電/低SOC)</span>
-                <SiteHelpButton term="MAX_DELTA_MV" activeTerm={activeHelpTerm} />
-              </span>
-              <span className="bms-balance-v is-knee">
-                <ScrambleNum
-                  value={
-                    health.kneeMaxDeltaMv !== null ? `${health.kneeMaxDeltaMv}` : "—"
-                  }
-                />
-                <small> mV max</small>
-              </span>
-              <span className="bms-balance-note">
-                異常記録 <ScrambleNum value={String(health.eventCount)} />件
-              </span>
-            </div>
-          </div>
-
           <div className="summary-chart-legend sim-chart-legend">
             <span className="summary-legend-item">
               <span
@@ -579,6 +532,53 @@ export function BmsOverviewView({
               </ComposedChart>
             </ResponsiveContainer>
           )}
+
+          <div className="bms-balance-split bms-trend-balance">
+            <div className="bms-balance-box">
+              <span className="bms-balance-k bms-balance-k-inline">
+                <span>PLATEAU (SOC 20–85%)</span>
+                <SiteHelpButton term="MID_DELTA_MV" activeTerm={activeHelpTerm} />
+              </span>
+              <span className="bms-balance-v is-mid">
+                <ScrambleNum
+                  value={
+                    health.midPlateauAvgDeltaMv !== null
+                      ? `${health.midPlateauAvgDeltaMv.toFixed(1)}`
+                      : "—"
+                  }
+                />
+                <small> mV avg</small>
+              </span>
+              <span className="bms-balance-note">
+                MAX{" "}
+                <ScrambleNum
+                  value={
+                    health.midPlateauMaxDeltaMv !== null
+                      ? `${health.midPlateauMaxDeltaMv} mV`
+                      : "—"
+                  }
+                />
+              </span>
+            </div>
+
+            <div className="bms-balance-box">
+              <span className="bms-balance-k bms-balance-k-inline">
+                <span>KNEE (FULL / LOW SOC)</span>
+                <SiteHelpButton term="MAX_DELTA_MV" activeTerm={activeHelpTerm} />
+              </span>
+              <span className="bms-balance-v is-knee">
+                <ScrambleNum
+                  value={
+                    health.kneeMaxDeltaMv !== null ? `${health.kneeMaxDeltaMv}` : "—"
+                  }
+                />
+                <small> mV max</small>
+              </span>
+              <span className="bms-balance-note">
+                ANOMALIES <ScrambleNum value={String(health.eventCount)} />
+              </span>
+            </div>
+          </div>
         </div>
       </section>
     </div>
@@ -987,9 +987,9 @@ export function BmsCellsView({
           <div className="bms-filter-tabs" role="tablist" aria-label="異常ログ絞り込み">
             {(
               [
-                { key: "ALL", label: `ALL (${health.events.length})` },
-                { key: "MID", label: `MID (${midEventsCount})` },
-                { key: "KNEE", label: `KNEE (${kneeEventsCount})` },
+                { key: "ALL", label: "ALL", count: health.events.length },
+                { key: "MID", label: "MID", count: midEventsCount },
+                { key: "KNEE", label: "KNEE", count: kneeEventsCount },
               ] as const
             ).map((tab) => (
               <button
@@ -1001,6 +1001,7 @@ export function BmsCellsView({
                 onClick={() => setBandFilter(tab.key)}
               >
                 {tab.label}
+                <span className="bms-filter-count"> ({tab.count})</span>
               </button>
             ))}
           </div>
@@ -1017,7 +1018,7 @@ export function BmsCellsView({
                     <th>TIME</th>
                     <th>BAND</th>
                     <th>
-                      STATE<span className="bms-th-sub"> (SOC/CHG·DISCHG)</span>
+                      STATE<span className="bms-th-sub"> (SOC/±CHG)</span>
                     </th>
                     <th className="is-num">ΔmV</th>
                     <th>MAX CELL</th>

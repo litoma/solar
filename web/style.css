@@ -3364,20 +3364,19 @@ button.pv-inline-code.is-link:hover {
 }
 
 .bms-health-kv-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-top: 2px;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 12px;
+  row-gap: 4px;
+  padding-top: 4px;
   border-top: 1px dashed var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
 }
 
 .bms-health-kv {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
+  display: contents;
 }
 
 .bms-health-kv-k {
@@ -3448,7 +3447,7 @@ button.pv-inline-code.is-link:hover {
 }
 
 .bms-trend-balance {
-  margin-top: 0;
+  margin-top: 2px;
 }
 
 .bms-balance-k-inline {
@@ -5793,7 +5792,8 @@ button.pv-inline-code.is-link:hover {
   }
 
   .bms-ev-diff,
-  .bms-ev-mv-unit {
+  .bms-ev-mv-unit,
+  .bms-filter-count {
     display: none;
   }
 
