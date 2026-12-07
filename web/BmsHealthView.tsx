@@ -351,7 +351,10 @@ export function BmsOverviewView({
       <section className="summary-graph-block" aria-label="Capacity and Cell Imbalance Trend">
         <div className="pv-specs-title-wrap">
           <div className="summary-subpage-head">
-            <span className="summary-subpage-title">CAPACITY &amp; IMBALANCE TREND</span>
+            <span className="summary-subpage-title pv-health-outer-title">
+              <span>CAPACITY &amp; IMBALANCE TREND</span>
+              <SiteHelpButton term="CAPACITY_TREND" activeTerm={activeHelpTerm} />
+            </span>
           </div>
           <div className="sim-note pv-specs-note">
             Tracks registered BMS capacity (0x5046), implied energy capacity, and plateau ΔmV trend.
@@ -547,6 +550,120 @@ export function BmsOverviewView({
   );
 }
 
+export function BmsLivePackCellView({
+  liveCells,
+}: {
+  liveCells?: BmsLiveCellSnapshot | null;
+}) {
+  const activeHelpTerm = useActiveSiteHelpTerm();
+  const cellsMv = liveCells?.cellsMv ?? [];
+  const liveMinMv =
+    liveCells?.minMv ?? (cellsMv.length > 0 ? Math.min(...cellsMv) : null);
+  const liveMaxMv =
+    liveCells?.maxMv ?? (cellsMv.length > 0 ? Math.max(...cellsMv) : null);
+  const liveAvgMv =
+    liveCells?.avgMv ??
+    (cellsMv.length > 0
+      ? Math.round(cellsMv.reduce((a, b) => a + b, 0) / cellsMv.length)
+      : null);
+  const liveDeltaMv =
+    liveMinMv !== null && liveMaxMv !== null ? liveMaxMv - liveMinMv : null;
+  const liveMinCellNo =
+    liveCells && liveCells.minCellIdx >= 0
+      ? liveCells.minCellIdx + 1
+      : cellsMv.length > 0
+        ? cellsMv.indexOf(Math.min(...cellsMv)) + 1
+        : null;
+
+  const livePackV = liveCells?.packV ?? null;
+  const liveCellAvgForPack = liveCells?.cellAvgMv ?? liveAvgMv;
+  const expectedPackV =
+    liveCellAvgForPack !== null ? (liveCellAvgForPack * 48) / 1000 : null;
+  const packDiff =
+    livePackV !== null && expectedPackV !== null
+      ? Math.abs(livePackV - expectedPackV)
+      : null;
+
+  return (
+    <article className="bms-box bms-pack-cell-card" aria-label="Pack and Cell Live Summary">
+      <div className="bms-box-head">
+        <div className="bms-box-title-group">
+          <span className="bms-box-key bms-box-key-inline">
+            <span>PACK</span>
+            <SiteHelpButton term="PACK" activeTerm={activeHelpTerm} />
+          </span>
+          <span className="bms-box-val">
+            <ScrambleNum value={livePackV !== null ? livePackV.toFixed(1) : "--"} /> V
+          </span>
+          <span className="bms-box-sub">
+            {expectedPackV !== null ? (
+              <>
+                平均セル × 48 = <ScrambleNum value={expectedPackV.toFixed(1)} /> V
+              </>
+            ) : (
+              "48直列合計"
+            )}
+          </span>
+        </div>
+        <span
+          className="ef-outline-badge bms-eval-badge"
+          data-level={packDiff !== null && packDiff > 1.5 ? "warn" : undefined}
+        >
+          {packDiff === null ? (
+            "48S LFP"
+          ) : packDiff <= 1.5 ? (
+            "整合性OK (48S LFP)"
+          ) : (
+            <>
+              差 <ScrambleNum value={packDiff.toFixed(1)} />V
+            </>
+          )}
+        </span>
+      </div>
+
+      <div className="bms-pack-cell-divider" />
+
+      <div className="bms-box-head">
+        <div className="bms-box-title-group">
+          <span className="bms-box-key">CELL</span>
+          <span className="bms-box-val">
+            <ScrambleNum value={liveMinMv !== null ? String(liveMinMv) : "--"} />〜
+            <ScrambleNum value={liveMaxMv !== null ? String(liveMaxMv) : "--"} /> mV
+          </span>
+          <span className="bms-box-sub">
+            AVG <ScrambleNum value={liveAvgMv !== null ? String(liveAvgMv) : "--"} /> mV /
+            差 Δ <ScrambleNum value={liveDeltaMv !== null ? String(liveDeltaMv) : "--"} /> mV
+            {liveMinCellNo !== null ? (
+              <>
+                {" "}
+                / 最低 #<ScrambleNum value={String(liveMinCellNo).padStart(2, "0")} />
+              </>
+            ) : null}
+          </span>
+        </div>
+        <span
+          className="ef-outline-badge bms-eval-badge"
+          data-level={liveDeltaMv !== null && liveDeltaMv > 30 ? "warn" : undefined}
+        >
+          {liveDeltaMv === null ? (
+            "--"
+          ) : (
+            <>
+              {liveDeltaMv <= 15 ? "良好" : liveDeltaMv <= 30 ? "標準" : "差拡大"} (Δ
+              <ScrambleNum value={String(liveDeltaMv)} />
+              mV)
+            </>
+          )}
+        </span>
+      </div>
+
+      <p className="bms-box-reason">
+        48直列合計（PACK）と平均セル×48の整合性、およびセル間のリアルタイム電位差 Δ（中間域 ≤ 15 mV が良好目安）を監視し、偏りや特定最低セルの固定化を検知します
+      </p>
+    </article>
+  );
+}
+
 export function BmsCellsView({
   data,
   ratedCapFallback,
@@ -606,32 +723,6 @@ export function BmsCellsView({
   ];
 
   const cellsMv = liveCells?.cellsMv ?? [];
-  const liveMinMv =
-    liveCells?.minMv ?? (cellsMv.length > 0 ? Math.min(...cellsMv) : null);
-  const liveMaxMv =
-    liveCells?.maxMv ?? (cellsMv.length > 0 ? Math.max(...cellsMv) : null);
-  const liveAvgMv =
-    liveCells?.avgMv ??
-    (cellsMv.length > 0
-      ? Math.round(cellsMv.reduce((a, b) => a + b, 0) / cellsMv.length)
-      : null);
-  const liveDeltaMv =
-    liveMinMv !== null && liveMaxMv !== null ? liveMaxMv - liveMinMv : null;
-  const liveMinCellNo =
-    liveCells && liveCells.minCellIdx >= 0
-      ? liveCells.minCellIdx + 1
-      : cellsMv.length > 0
-        ? cellsMv.indexOf(Math.min(...cellsMv)) + 1
-        : null;
-
-  const livePackV = liveCells?.packV ?? null;
-  const liveCellAvgForPack = liveCells?.cellAvgMv ?? liveAvgMv;
-  const expectedPackV =
-    liveCellAvgForPack !== null ? (liveCellAvgForPack * 48) / 1000 : null;
-  const packDiff =
-    livePackV !== null && expectedPackV !== null
-      ? Math.abs(livePackV - expectedPackV)
-      : null;
 
   const liveMedianMv = useMemo(() => {
     if (cellsMv.length === 0) return null;
@@ -653,84 +744,6 @@ export function BmsCellsView({
 
   return (
     <div className="bms-health-wrap">
-      {/* 冒頭: PACK + CELL リアルタイム統合サマリー */}
-      <article className="bms-box bms-pack-cell-card" aria-label="Pack and Cell Live Summary">
-        <div className="bms-box-head">
-          <div className="bms-box-title-group">
-            <span className="bms-box-key bms-box-key-inline">
-              <span>PACK</span>
-              <SiteHelpButton term="PACK" activeTerm={activeHelpTerm} />
-            </span>
-            <span className="bms-box-val">
-              <ScrambleNum value={livePackV !== null ? livePackV.toFixed(1) : "--"} /> V
-            </span>
-            <span className="bms-box-sub">
-              {expectedPackV !== null ? (
-                <>
-                  平均セル × 48 = <ScrambleNum value={expectedPackV.toFixed(1)} /> V
-                </>
-              ) : (
-                "48直列合計"
-              )}
-            </span>
-          </div>
-          <span
-            className="ef-outline-badge bms-eval-badge"
-            data-level={packDiff !== null && packDiff > 1.5 ? "warn" : undefined}
-          >
-            {packDiff === null ? (
-              "48S LFP"
-            ) : packDiff <= 1.5 ? (
-              "整合性OK (48S LFP)"
-            ) : (
-              <>
-                差 <ScrambleNum value={packDiff.toFixed(1)} />V
-              </>
-            )}
-          </span>
-        </div>
-
-        <div className="bms-pack-cell-divider" />
-
-        <div className="bms-box-head">
-          <div className="bms-box-title-group">
-            <span className="bms-box-key">CELL</span>
-            <span className="bms-box-val">
-              <ScrambleNum value={liveMinMv !== null ? String(liveMinMv) : "--"} />〜
-              <ScrambleNum value={liveMaxMv !== null ? String(liveMaxMv) : "--"} /> mV
-            </span>
-            <span className="bms-box-sub">
-              AVG <ScrambleNum value={liveAvgMv !== null ? String(liveAvgMv) : "--"} /> mV /
-              差 Δ <ScrambleNum value={liveDeltaMv !== null ? String(liveDeltaMv) : "--"} /> mV
-              {liveMinCellNo !== null ? (
-                <>
-                  {" "}
-                  / 最低 #<ScrambleNum value={String(liveMinCellNo).padStart(2, "0")} />
-                </>
-              ) : null}
-            </span>
-          </div>
-          <span
-            className="ef-outline-badge bms-eval-badge"
-            data-level={liveDeltaMv !== null && liveDeltaMv > 30 ? "warn" : undefined}
-          >
-            {liveDeltaMv === null ? (
-              "--"
-            ) : (
-              <>
-                {liveDeltaMv <= 15 ? "良好" : liveDeltaMv <= 30 ? "標準" : "差拡大"} (Δ
-                <ScrambleNum value={String(liveDeltaMv)} />
-                mV)
-              </>
-            )}
-          </span>
-        </div>
-
-        <p className="bms-box-reason">
-          48直列合計（PACK）と平均セル×48の整合性、およびセル間のリアルタイム電位差 Δ（中間域 ≤ 15 mV が良好目安）を監視し、偏りや特定最低セルの固定化を検知します
-        </p>
-      </article>
-
       {/* 1段目: 48セル生涯偏差マップ */}
       <section className="summary-graph-block" aria-label="48-Cell Lifetime Deviation Map">
         <div className="summary-subpage-head">
@@ -934,7 +947,7 @@ export function BmsCellsView({
                           >
                             {formatCellId(ev.maxCell)}{" "}
                             <small>
-                              {ev.maxMv} (+{maxDiff})
+                              {ev.maxMv} <span className="bms-ev-diff">(+{maxDiff})</span>
                             </small>
                           </button>
                         </td>
@@ -946,7 +959,7 @@ export function BmsCellsView({
                           >
                             {formatCellId(ev.minCell)}{" "}
                             <small>
-                              {ev.minMv} ({minDiff})
+                              {ev.minMv} <span className="bms-ev-diff">({minDiff})</span>
                             </small>
                           </button>
                         </td>
@@ -1005,17 +1018,6 @@ const BMS_GUIDE_ITEMS: readonly BmsGuideItem[] = [
     abnormal:
       "WATCH: MID平均 15〜30 mV 継続、CHECK: >30 mV。平坦域での定常的なズレ拡大は自己放電増大・内部抵抗ばらつき・バランシング追従限界のサインです。同条件でDC効率が急落する場合も要注意。",
   },
-  {
-    id: "trend",
-    kicker: "CAPACITY & IMBALANCE TREND",
-    jaLabel: "実容量・乖離の経日推移",
-    summary:
-      "左軸のBMS実容量（0x5046・0.1kWh刻みの紫段差）と低負荷換算推計（SOC 25〜95%・|W| ≤ 150W時の batt_kwh ÷ SOC・水色破線）に対し、右軸でMID平均ΔmV（緑面）と日別最大ΔmV（黄線）を重ねて追跡します。",
-    normal:
-      "BMS実容量と換算推計が年1〜2%程度の緩やかな範囲で安定し、緑面（MID平均ΔmV）が低位横ばい（≤15 mV）。満充電日に黄線（最大ΔmV）が瞬間的に跳ねても、翌日のMID帯に引きずらなければ正常です。",
-    abnormal:
-      "BMS実容量と換算推計の双方が数週〜数ヶ月にわたり右肩下がりで一致し、同時に緑面（MID ΔmV）が段階的に上昇する状態。温度上昇や充電制限頻度増を伴う場合は劣化加速や弱セル進行が疑われます。",
-  },
 ];
 
 export function BmsGuideView({
@@ -1026,7 +1028,6 @@ export function BmsGuideView({
   ratedCapFallback: number;
 }) {
   const health = data ?? buildEmptyBmsHealthPayload(ratedCapFallback);
-  const ratedCap = health.ratedCapKwh || BMS_RATED_CAP_KWH_DEFAULT;
   const proj = useMemo(() => computeBmsLifespanProjection(health), [health]);
 
   const cycleYearsText =
@@ -1076,36 +1077,6 @@ export function BmsGuideView({
 
         <div className="sim-summary-card bms-health-card bms-life-card">
           <div className="bms-life-kpis">
-            <div className="bms-life-kpi">
-              <span className="bms-life-kpi-k">実測 SOH / 容量変化</span>
-              <span className="bms-life-kpi-v is-batt">
-                <ScrambleNum
-                  value={health.sohPct !== null ? `${health.sohPct.toFixed(1)}%` : "--%"}
-                />
-                <small>
-                  {" "}
-                  (<ScrambleNum
-                    value={
-                      health.latestCapKwh !== null ? health.latestCapKwh.toFixed(1) : "--"
-                    }
-                  />{" "}
-                  / {ratedCap.toFixed(1)} kWh)
-                </small>
-              </span>
-              <span className="bms-life-kpi-sub">
-                {proj.firstBmsDate ?? "--"}〜（<ScrambleNum value={String(proj.bmsSpanDays)} />
-                日間 · Δ
-                <ScrambleNum
-                  value={
-                    proj.capDeltaKwh !== null
-                      ? `${proj.capDeltaKwh >= 0 ? "+" : ""}${proj.capDeltaKwh.toFixed(1)}`
-                      : "--"
-                  }
-                />{" "}
-                kWh）
-              </span>
-            </div>
-
             <div className="bms-life-kpi">
               <span className="bms-life-kpi-k">実測サイクル稼働ペース</span>
               <span className="bms-life-kpi-v is-use">
@@ -1232,5 +1203,9 @@ export function mountOrUpdateBmsHealthView(
   mountBmsRoot(
     "bms-guide-root",
     <BmsGuideView data={data} ratedCapFallback={ratedCapFallback} />,
+  );
+  mountBmsRoot(
+    "bms-live-pack-cell-root",
+    <BmsLivePackCellView liveCells={liveCells} />,
   );
 }

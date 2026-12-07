@@ -1347,7 +1347,7 @@ function renderDashboard(data: DashboardResponse): void {
   const mv = document.getElementById("pv-roof-viewer") as SolarModelViewerElement | null;
   applyPv3dMaterials(mv);
 
-  // BMS STATUS Page 1: TEMP 要素 (PACK/CELL統合ビューは Page 2 の BmsCellsView に集約)
+  // BMS STATUS Page 4: TEMP 要素 (+ PACK/CELL統合ビュー)
   const tMin = latest.temp_min_c;
   const tMax = latest.temp_max_c;
   const tAvg = latest.temp_avg_c;
@@ -1382,7 +1382,7 @@ function renderDashboard(data: DashboardResponse): void {
     tempsGrid.innerHTML = temps
       .map((tc, idx) => {
         const num = String(idx + 1).padStart(2, "0");
-        return `<div class="cell-chip"><span class="cell-id">#${num}</span><span class="cell-mv">${animNumHtml(String(tc))}°C</span></div>`;
+        return `<div class="cell-chip"><span class="cell-id">#${num}</span><span class="cell-mv">${animNumHtml(String(tc))}<span class="cell-unit">°C</span></span></div>`;
       })
       .join("");
   } else {

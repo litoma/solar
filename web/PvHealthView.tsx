@@ -73,6 +73,7 @@ export type SiteHelpTermKey =
   | "USE"
   | "YIELD"
   | "WARRANTY_CURVE"
+  | "CAPACITY_TREND"
   | "CELL_DEVIATION_MAP"
   | "ANOMALY_LOG";
 
@@ -108,9 +109,12 @@ const SITE_HELP_TERMS: readonly SiteHelpTermKey[] = [
 
 const SITE_HELP_CHARTS: readonly SiteHelpTermKey[] = [
   "WARRANTY_CURVE",
+  "CAPACITY_TREND",
   "CELL_DEVIATION_MAP",
   "ANOMALY_LOG",
 ];
+
+const SITE_HELP_CHART_SET = new Set<SiteHelpTermKey>(SITE_HELP_CHARTS);
 
 const SITE_HELP_ALL_KEYS: readonly SiteHelpTermKey[] = [
   ...SITE_HELP_TERMS,
@@ -310,6 +314,16 @@ function buildSiteHelpCatalog(
         " 20〜85%）でのセル電圧バラつきや高誤差イベントの長期推移を併せて検証します。",
       ],
     },
+    CAPACITY_TREND: {
+      key: "CAPACITY_TREND",
+      title: "CAPACITY & IMBALANCE TREND",
+      tabLabel: "CAPACITY & IMBALANCE TREND",
+      segments: [
+        "左軸のBMS実容量（0x5046・0.1kWh刻みの紫段差）と低負荷換算推計（",
+        { code: "SOC", target: "SOC" },
+        " 25〜95%・|W| ≤ 150W時の batt_kwh ÷ SOC・水色破線）に対し、右軸でMID平均ΔmV（緑面）と日別最大ΔmV（黄線）を重ねて追跡します。\n・正常の目安：BMS実容量と換算推計が年1〜2%程度の緩やかな範囲で安定し、緑面（MID平均ΔmV）が低位横ばい（≤15 mV）。満充電日に黄線（最大ΔmV）が瞬間的に跳ねても、翌日のMID帯に引きずらなければ正常です。\n・注意・異常：BMS実容量と換算推計の双方が数週〜数ヶ月にわたり右肩下がりで一致し、同時に緑面（MID ΔmV）が段階的に上昇する状態。温度上昇や充電制限頻度増を伴う場合は劣化加速や弱セル進行が疑われます。",
+      ],
+    },
     CELL_DEVIATION_MAP: {
       key: "CELL_DEVIATION_MAP",
       title: "48-CELL LIFETIME DEVIATION MAP",
@@ -381,10 +395,11 @@ export function SiteHelpButton({
   const catalog = buildSiteHelpCatalog(0);
   const entry = catalog[term];
   const isActive = activeTerm === term;
+  const kindClass = SITE_HELP_CHART_SET.has(term) ? "is-chart" : "is-term";
   return (
     <button
       type="button"
-      className={`pv-health-help-btn ${isActive ? "is-active" : ""}`}
+      className={`pv-health-help-btn ${kindClass} ${isActive ? "is-active" : ""}`}
       aria-label={`${entry.title}の解説を表示`}
       aria-expanded={isActive}
       title={`${entry.title}の用語解説`}
@@ -417,6 +432,7 @@ function SiteHelpModal({
   if (!activeTerm || typeof document === "undefined") return null;
   const catalog = buildSiteHelpCatalog(validDays);
   const entry = catalog[activeTerm];
+  const isActiveChart = SITE_HELP_CHART_SET.has(activeTerm);
 
   return createPortal(
     <div
@@ -428,7 +444,10 @@ function SiteHelpModal({
     >
       <div className="pv-help-modal" onClick={(e) => e.stopPropagation()}>
         <div className="pv-help-modal-head">
-          <span id="pv-help-modal-title" className="pv-guide-key is-yellow">
+          <span
+            id="pv-help-modal-title"
+            className={`pv-guide-key ${isActiveChart ? "is-yellow" : "is-green"}`}
+          >
             {entry.title}
           </span>
           <button
@@ -447,11 +466,14 @@ function SiteHelpModal({
               return <React.Fragment key={idx}>{seg}</React.Fragment>;
             }
             if (seg.target) {
+              const targetKind = SITE_HELP_CHART_SET.has(seg.target)
+                ? "is-chart"
+                : "is-term";
               return (
                 <button
                   key={idx}
                   type="button"
-                  className="pv-inline-code is-link"
+                  className={`pv-inline-code is-link ${targetKind}`}
                   onClick={() => setSiteHelpTerm(seg.target!)}
                 >
                   {seg.code}
@@ -468,8 +490,8 @@ function SiteHelpModal({
 
         <div className="pv-help-modal-groups">
           <div className="pv-help-modal-group">
-            <span className="pv-help-group-label">用語</span>
-            <div className="pv-help-modal-tabs" role="tablist" aria-label="用語一覧">
+            <span className="pv-help-group-label is-term">TERMS</span>
+            <div className="pv-help-modal-tabs" role="tablist" aria-label="TERMS">
               {SITE_HELP_TERMS.map((k) => {
                 const item = catalog[k];
                 const isSelected = k === activeTerm;
@@ -479,7 +501,7 @@ function SiteHelpModal({
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
-                    className={`pv-help-tab ${isSelected ? "is-active" : ""}`}
+                    className={`pv-help-tab is-term ${isSelected ? "is-active" : ""}`}
                     onClick={() => setSiteHelpTerm(k)}
                   >
                     {item.tabLabel ?? item.title}
@@ -490,8 +512,8 @@ function SiteHelpModal({
           </div>
 
           <div className="pv-help-modal-group">
-            <span className="pv-help-group-label">図表</span>
-            <div className="pv-help-modal-tabs" role="tablist" aria-label="図表一覧">
+            <span className="pv-help-group-label is-chart">CHARTS</span>
+            <div className="pv-help-modal-tabs" role="tablist" aria-label="CHARTS">
               {SITE_HELP_CHARTS.map((k) => {
                 const item = catalog[k];
                 const isSelected = k === activeTerm;
@@ -501,7 +523,7 @@ function SiteHelpModal({
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
-                    className={`pv-help-tab ${isSelected ? "is-active" : ""}`}
+                    className={`pv-help-tab is-chart ${isSelected ? "is-active" : ""}`}
                     onClick={() => setSiteHelpTerm(k)}
                   >
                     {item.tabLabel ?? item.title}

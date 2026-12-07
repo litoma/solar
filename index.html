@@ -869,7 +869,7 @@
 
     <div id="payback-dots-root" class="payback-dots-slot"></div>
 
-    <!-- 5. BMS STATUS ウィジェット (1ページ目: SOH/サイクル/劣化トレンド + TEMP / 2ページ目: PACK・CELL統合 + 48セルマップ + 高誤差イベント / 3ページ目: 寿命予測・Page 1指標解説) -->
+    <!-- 5. BMS STATUS ウィジェット (1ページ目: SOH/サイクル/劣化トレンド / 2ページ目: 48セルマップ+高誤差イベント / 3ページ目: 寿命予測+指標解説 / 4ページ目: TEMP+PACK+CELL) -->
     <section class="ef-shell ef-shell-battery" aria-label="BMS Status Monitor">
       <header class="ef-header">
         <div class="ef-header-left">
@@ -889,10 +889,23 @@
 
       <div class="ef-canvas ef-canvas-bms">
         <div class="pv-pager bms-pager" id="bms-pager">
-          <!-- 1ページ目: SOH/サイクル/劣化トレンド + TEMP -->
+          <!-- 1ページ目: SOH/サイクル/劣化トレンド -->
           <div class="pv-page bms-overview-page">
             <div id="bms-overview-root"></div>
+          </div>
 
+          <!-- 2ページ目: 48セル現在値・生涯偏差マップ + 高誤差イベントログ -->
+          <div class="pv-page bms-health-page">
+            <div id="bms-health-root"></div>
+          </div>
+
+          <!-- 3ページ目: 寿命予測・Page 1指標解説 -->
+          <div class="pv-page bms-guide-page">
+            <div id="bms-guide-root"></div>
+          </div>
+
+          <!-- 4ページ目: TEMP / PACK / CELL -->
+          <div class="pv-page bms-live-page">
             <div class="bms-sections">
               <!-- TEMP (2行×8列の16温度センサー表示を内包) -->
               <article class="bms-box" id="bms-box-temp">
@@ -909,17 +922,10 @@
                 </p>
                 <div class="temps-grid" id="temps-grid"></div>
               </article>
+
+              <!-- PACK + CELL 統合サマリー -->
+              <div id="bms-live-pack-cell-root"></div>
             </div>
-          </div>
-
-          <!-- 2ページ目: PACK & CELL統合 + 48セル現在値・生涯偏差マップ + 高誤差イベントログ -->
-          <div class="pv-page bms-health-page">
-            <div id="bms-health-root"></div>
-          </div>
-
-          <!-- 3ページ目: 寿命予測・Page 1指標解説 -->
-          <div class="pv-page bms-guide-page">
-            <div id="bms-guide-root"></div>
           </div>
         </div>
       </div>
@@ -932,6 +938,8 @@
         data-page="1"></button>
       <button type="button" role="tab" aria-selected="false" aria-label="ページ 3" class="pv-dot"
         data-page="2"></button>
+      <button type="button" role="tab" aria-selected="false" aria-label="ページ 4" class="pv-dot"
+        data-page="3"></button>
     </div>
 
     <footer class="site-footer" aria-label="Site Footer">

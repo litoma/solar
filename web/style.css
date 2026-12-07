@@ -1449,6 +1449,14 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   gap: 14px;
 }
 
+.bms-live-page {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
 .bms-dots .pv-dot.is-active {
   background-color: var(--color-battery);
 }
@@ -1595,6 +1603,12 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   color: var(--color-solar);
   border-color: color-mix(in srgb, var(--color-solar) 35%, transparent);
   background-color: color-mix(in srgb, var(--color-solar) 10%, transparent);
+}
+
+.pv-guide-key.is-green {
+  color: var(--color-use);
+  border-color: color-mix(in srgb, var(--color-use) 35%, transparent);
+  background-color: color-mix(in srgb, var(--color-use) 10%, transparent);
 }
 
 .pv-guide-val {
@@ -2113,6 +2127,13 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 
 .pv-health-help-btn:hover,
 .pv-health-help-btn.is-active {
+  color: var(--color-use);
+  border-color: color-mix(in srgb, var(--color-use) 55%, transparent);
+  background-color: color-mix(in srgb, var(--color-use) 12%, transparent);
+}
+
+.pv-health-help-btn.is-chart:hover,
+.pv-health-help-btn.is-chart.is-active {
   color: var(--color-solar);
   border-color: color-mix(in srgb, var(--color-solar) 55%, transparent);
   background-color: color-mix(in srgb, var(--color-solar) 12%, transparent);
@@ -2152,7 +2173,14 @@ button.pv-inline-code {
   transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 
+button.pv-inline-code.is-term:hover,
 button.pv-inline-code:hover {
+  color: var(--color-use);
+  border-color: color-mix(in srgb, var(--color-use) 45%, transparent);
+  background-color: color-mix(in srgb, var(--color-use) 12%, transparent);
+}
+
+button.pv-inline-code.is-chart:hover {
   color: var(--color-solar);
   border-color: color-mix(in srgb, var(--color-solar) 45%, transparent);
   background-color: color-mix(in srgb, var(--color-solar) 12%, transparent);
@@ -2251,9 +2279,17 @@ button.pv-inline-code:hover {
 .pv-help-group-label {
   font-family: var(--font-mono);
   font-size: 9.5px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.06em;
   color: var(--text-muted);
+}
+
+.pv-help-group-label.is-term {
+  color: var(--color-use);
+}
+
+.pv-help-group-label.is-chart {
+  color: var(--color-solar);
 }
 
 .pv-help-modal-tabs {
@@ -2275,15 +2311,38 @@ button.pv-inline-code:hover {
   transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.pv-help-tab:hover {
-  color: var(--text-primary);
-  border-color: var(--border-default);
+.pv-help-tab.is-term {
+  color: var(--color-use-sub);
+  border-color: color-mix(in srgb, var(--color-use) 24%, var(--border-subtle));
 }
 
-.pv-help-tab.is-active {
+.pv-help-tab.is-term:hover {
+  color: var(--color-use);
+  border-color: color-mix(in srgb, var(--color-use) 42%, transparent);
+  background-color: color-mix(in srgb, var(--color-use) 6%, var(--bg-card));
+}
+
+.pv-help-tab.is-term.is-active {
+  color: var(--color-use);
+  border-color: color-mix(in srgb, var(--color-use) 52%, transparent);
+  background-color: color-mix(in srgb, var(--color-use) 14%, transparent);
+}
+
+.pv-help-tab.is-chart {
+  color: var(--color-solar-sub);
+  border-color: color-mix(in srgb, var(--color-solar) 24%, var(--border-subtle));
+}
+
+.pv-help-tab.is-chart:hover {
   color: var(--color-solar);
   border-color: color-mix(in srgb, var(--color-solar) 42%, transparent);
-  background-color: color-mix(in srgb, var(--color-solar) 10%, transparent);
+  background-color: color-mix(in srgb, var(--color-solar) 6%, var(--bg-card));
+}
+
+.pv-help-tab.is-chart.is-active {
+  color: var(--color-solar);
+  border-color: color-mix(in srgb, var(--color-solar) 52%, transparent);
+  background-color: color-mix(in srgb, var(--color-solar) 14%, transparent);
 }
 
 .pv-health-basis-eq {
@@ -3721,7 +3780,7 @@ button.pv-inline-code:hover {
 
 .bms-life-kpis {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -3824,7 +3883,7 @@ button.pv-inline-code:hover {
 
 .bms-guide-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 10px;
 }
 
@@ -3937,10 +3996,21 @@ button.pv-inline-code:hover {
 }
 
 .cell-mv {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
   font-size: 10.5px;
   font-weight: 500;
   color: var(--text-strong);
   line-height: 1.15;
+  white-space: nowrap;
+}
+
+.cell-unit {
+  font-size: 7.5px;
+  font-weight: 400;
+  color: var(--text-muted);
+  margin-left: 0.5px;
 }
 
 /* ==========================================================================
@@ -5665,7 +5735,30 @@ button.pv-inline-code:hover {
   }
 
   .temps-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .cell-chip {
+    min-height: 36px;
+    padding: 3px 1px;
+    gap: 1px;
+  }
+
+  .cell-id {
+    font-size: 8px;
+  }
+
+  .cell-mv {
+    font-size: 9.5px;
+  }
+
+  .cell-unit {
+    font-size: 6.8px;
+  }
+
+  .bms-ev-diff {
+    display: none;
   }
 
   .bms-cell-map-card {
@@ -5778,6 +5871,18 @@ button.pv-inline-code:hover {
 
   .bms-dev-val {
     font-size: 7.5px;
+  }
+
+  .temps-grid {
+    gap: 2px;
+  }
+
+  .cell-mv {
+    font-size: 8.8px;
+  }
+
+  .cell-unit {
+    font-size: 6.2px;
   }
 }
 
