@@ -1347,48 +1347,6 @@ function renderDashboard(data: DashboardResponse): void {
   }
   const mv = document.getElementById("pv-roof-viewer") as SolarModelViewerElement | null;
   applyPv3dMaterials(mv);
-
-  // BMS STATUS Page 4: TEMP 要素 (+ PACK/CELL統合ビュー)
-  const tMin = latest.temp_min_c;
-  const tMax = latest.temp_max_c;
-  const tAvg = latest.temp_avg_c;
-
-  const temps = data.snapshot?.temps_c || [];
-
-  // TEMP 要素 (+ 2行×8列の16温度センサーグリッド)
-  const deltaTemp =
-    typeof tMax === "number" && typeof tMin === "number" ? tMax - tMin : null;
-  el("bms-temp-val").innerHTML =
-    `${typeof tMin === "number" ? animNumHtml(String(tMin)) : "--"}〜${typeof tMax === "number" ? animNumHtml(String(tMax)) : "--"} °C`;
-  el("bms-temp-sub").innerHTML =
-    `AVG ${typeof tAvg === "number" ? animNumHtml(tAvg.toFixed(1)) : "--"} °C / 差 Δ ${deltaTemp !== null ? animNumHtml(String(deltaTemp)) : "--"} °C`;
-
-  const tempBadge = el("bms-temp-badge");
-  if (typeof tMin !== "number" || typeof tMax !== "number") {
-    tempBadge.textContent = "--";
-    delete tempBadge.dataset.level;
-  } else if (tMax >= 40 || (deltaTemp !== null && deltaTemp >= 5)) {
-    tempBadge.textContent = "高温/差注意";
-    tempBadge.dataset.level = "warn";
-  } else if (tMin <= 5) {
-    tempBadge.textContent = "低温(充電制限域)";
-    delete tempBadge.dataset.level;
-  } else {
-    tempBadge.textContent = "均一・正常";
-    delete tempBadge.dataset.level;
-  }
-
-  const tempsGrid = el("temps-grid");
-  if (temps.length > 0) {
-    tempsGrid.innerHTML = temps
-      .map((tc, idx) => {
-        const num = String(idx + 1).padStart(2, "0");
-        return `<div class="cell-chip"><span class="cell-id">#${num}</span><span class="cell-mv">${animNumHtml(String(tc))}<span class="cell-unit">°C</span></span></div>`;
-      })
-      .join("");
-  } else {
-    tempsGrid.innerHTML = `<div class="cell-chip"><span class="cell-id">--</span><span class="cell-mv">未取得</span></div>`;
-  }
   } finally {
     commitScrambleWave();
   }

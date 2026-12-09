@@ -1449,14 +1449,6 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
   gap: 14px;
 }
 
-.bms-live-page {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  padding-top: 2px;
-  padding-bottom: 2px;
-}
-
 .bms-dots .pv-dot.is-active {
   background-color: var(--color-battery);
 }
@@ -3240,135 +3232,10 @@ button.pv-inline-code.is-link:hover {
 }
 
 /* ==========================================================================
-   BMS STATUS セクション: PACK → TEMP → CELL の3要素
+   BMS STATUS 劣化指標・セル誤差履歴 (Page 1〜3)
    ========================================================================== */
-.bms-sections {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.bms-box {
-  background-color: var(--bg-elevated);
-  border: 1px solid var(--border-default);
-  border-radius: 16px;
-  padding: 12px 16px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.bms-box-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.bms-box-title-group {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.bms-box-key {
-  font-family: var(--font-mono);
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-battery);
-  letter-spacing: 0.05em;
-  min-width: 44px;
-}
-
-.bms-box-val {
-  font-family: var(--font-mono);
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--text-strong);
-}
-
-.bms-box-sub {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
-.bms-box-reason {
-  font-size: 12px;
-  color: var(--text-secondary);
-  line-height: 1.45;
-}
-
-.bms-eval-badge {
-  color: var(--color-battery);
-  background-color: color-mix(in srgb, var(--color-battery-bg) 78%, var(--bg-card));
-  border: 1px solid color-mix(in srgb, var(--color-battery-stroke) 55%, transparent);
-}
-
-.bms-eval-badge[data-level="warn"] {
-  color: var(--color-buy);
-  border-color: color-mix(in srgb, var(--color-buy) 65%, transparent);
-}
-
-/* TEMP 要素内の 2行×8列 (16センサー) グリッド */
-.temps-grid {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 5px;
-  margin-top: 6px;
-}
-
-.cell-chip {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  border-radius: 7px;
-  padding: 4px 2px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-height: 40px;
-  font-family: var(--font-mono);
-  white-space: nowrap;
-}
-
-.bms-temp-chart-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
-  padding: 8px 10px 6px;
-  margin-top: 2px;
-}
-
-.bms-temp-chart-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  font-family: var(--font-mono);
-}
-
-.bms-temp-chart-title {
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--color-battery);
-  letter-spacing: 0.04em;
-}
-
-.bms-temp-chart-sub {
-  font-size: 9.5px;
-  color: var(--text-muted);
-}
-
 .bms-temp-empty {
-  padding: 18px 8px;
+  padding: 20px 8px;
 }
 
 .bms-temp-tooltip {
@@ -3442,9 +3309,6 @@ button.pv-inline-code.is-link:hover {
   font-variant-numeric: tabular-nums;
 }
 
-/* ==========================================================================
-   BMS STATUS 劣化指標・セル誤差履歴 (Page 1 上段 & Page 2 統合セルマップ)
-   ========================================================================== */
 .bms-health-wrap {
   display: flex;
   flex-direction: column;
@@ -3456,18 +3320,6 @@ button.pv-inline-code.is-link:hover {
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-.bms-pack-cell-card .bms-box-val {
-  font-size: 16.5px;
-}
-
-.bms-pack-cell-card .bms-box-sub {
-  font-size: 11.5px;
-}
-
-.bms-pack-cell-card .bms-box-reason {
-  font-size: 11px;
 }
 
 .bms-health-kv-grid {
@@ -3618,20 +3470,6 @@ button.pv-inline-code.is-link:hover {
   border-color: color-mix(in srgb, var(--color-battery-stroke) 35%, transparent);
 }
 
-.bms-box-key-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.bms-pack-cell-card {
-  gap: 8px;
-}
-
-.bms-pack-cell-divider {
-  border-top: 1px dashed var(--border-subtle);
-}
-
 .bms-cell-map-card {
   position: relative;
   display: flex;
@@ -3710,8 +3548,7 @@ button.pv-inline-code.is-link:hover {
 }
 
 .bms-plot-pt:hover circle:nth-child(3) {
-  stroke: var(--text-strong);
-  stroke-width: 1.8px;
+  filter: brightness(1.18);
 }
 
 .bms-legend-sep {
@@ -3887,12 +3724,6 @@ button.pv-inline-code.is-link:hover {
   border-bottom: 1px dashed var(--border-subtle);
   color: var(--color-battery);
   font-weight: 700;
-}
-
-.bms-th-sub {
-  font-size: 8.5px;
-  font-weight: 500;
-  opacity: 0.78;
 }
 
 .bms-filter-tabs {
@@ -4205,30 +4036,6 @@ button.pv-inline-code.is-link:hover {
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-muted);
-}
-
-.cell-id {
-  font-size: 9.5px;
-  color: var(--text-muted);
-  line-height: 1.1;
-}
-
-.cell-mv {
-  display: inline-flex;
-  align-items: baseline;
-  justify-content: center;
-  font-size: 10.5px;
-  font-weight: 500;
-  color: var(--text-strong);
-  line-height: 1.15;
-  white-space: nowrap;
-}
-
-.cell-unit {
-  font-size: 7.5px;
-  font-weight: 400;
-  color: var(--text-muted);
-  margin-left: 0.5px;
 }
 
 /* ==========================================================================
@@ -5952,47 +5759,10 @@ button.pv-inline-code.is-link:hover {
     font-size: 9.5px;
   }
 
-  .temps-grid {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-    gap: 3px;
-  }
-
-  .cell-chip {
-    min-height: 36px;
-    padding: 3px 1px;
-    gap: 1px;
-  }
-
-  .cell-id {
-    font-size: 8px;
-  }
-
-  .cell-mv {
-    font-size: 9.5px;
-  }
-
-  .cell-unit {
-    font-size: 6.8px;
-  }
-
   .bms-ev-diff,
   .bms-ev-mv-unit,
   .bms-filter-count {
     display: none;
-  }
-
-  .bms-popover-plot-head {
-  padding-bottom: 3px;
-  margin-bottom: 2px;
-  border-bottom: 1px dashed var(--border-subtle);
-  color: var(--color-battery);
-  font-weight: 700;
-}
-
-.bms-th-sub {
-    display: block;
-    font-size: 7.8px;
-    line-height: 1.15;
   }
 
   .bms-event-scroll {
@@ -6051,10 +5821,6 @@ button.pv-inline-code.is-link:hover {
 
   .bms-cell-map-topbar {
     gap: 6px;
-  }
-
-  .bms-temp-chart-wrap {
-    padding: 7px 8px 5px;
   }
 
   .bms-soh-pill-btn {
@@ -6131,18 +5897,6 @@ button.pv-inline-code.is-link:hover {
 
   .bms-dev-val {
     font-size: 7.5px;
-  }
-
-  .temps-grid {
-    gap: 2px;
-  }
-
-  .cell-mv {
-    font-size: 8.8px;
-  }
-
-  .cell-unit {
-    font-size: 6.2px;
   }
 }
 

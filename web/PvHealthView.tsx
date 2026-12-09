@@ -73,7 +73,6 @@ export type SiteHelpTermKey =
   | "MAX_DELTA_MV"
   | "MEAS"
   | "MID_DELTA_MV"
-  | "PACK"
   | "PCS"
   | "POA"
   | "PR"
@@ -109,7 +108,6 @@ const SITE_HELP_TERMS: readonly SiteHelpTermKey[] = [
   "MAX_DELTA_MV",
   "MEAS",
   "MID_DELTA_MV",
-  "PACK",
   "PCS",
   "POA",
   "PR",
@@ -304,18 +302,6 @@ function buildSiteHelpCatalog(
         "月間消費電力量（Consumption）。投資回収計算では、15日以上の確定実測月がある月は日割り実績値を使用し、未観測月は過去の同月実績から直近重視の指数加重平均 ",
         { code: "wᵢ = 2ⁱ" },
         "（1:2:4…）で算出しています。",
-      ],
-    },
-    PACK: {
-      key: "PACK",
-      title: "PACK",
-      section: "bms",
-      segments: [
-        "蓄電池パック全体の直列合計電圧（EP CUBE は 48直列 LFP、一般動作域: 約120〜175V）。\n・整合性：「平均セル電圧 × 48」と一致するか確認（ズレは計測・レジスタ異常）。\n・劣化目安：充電中は上昇・放電中は低下。同 ",
-        { code: "SOC", target: "SOC" },
-        "・同電力での電圧が経年低下していれば内部抵抗の上昇。\n・注意：LFP は中間域の電圧が平坦なため PACK 電圧からは ",
-        { code: "SOC", target: "SOC" },
-        " を判断できません（満充電到達電圧や放電末期の落ち込み監視に用います）。",
       ],
     },
     SOC: {
