@@ -1359,16 +1359,14 @@ export function BmsCellsView({
                   />
                   {crossLayout.yTicks.map((t) => (
                     <g key={`y-${t.val}`}>
-                      {t.val !== crossLayout.centerLiveMv ? (
-                        <line
-                          x1={crossLayout.padL}
-                          x2={crossLayout.padL + crossLayout.innerW}
-                          y1={t.y}
-                          y2={t.y}
-                          stroke={CSS_VAR.borderSubtle}
-                          strokeDasharray="2 3"
-                        />
-                      ) : null}
+                      <line
+                        x1={crossLayout.padL}
+                        x2={crossLayout.padL + crossLayout.innerW}
+                        y1={t.y}
+                        y2={t.y}
+                        stroke={CSS_VAR.borderSubtle}
+                        strokeDasharray="2 3"
+                      />
                       <text
                         x={crossLayout.padL - 5}
                         y={t.y + 3.5}
@@ -1412,15 +1410,7 @@ export function BmsCellsView({
                     </g>
                   ))}
 
-                  {/* 十字基準線: X = 0 (±mV) / Y = 平均LIVE (mV) */}
-                  <line
-                    x1={crossLayout.padL}
-                    x2={crossLayout.padL + crossLayout.innerW}
-                    y1={crossLayout.centerY}
-                    y2={crossLayout.centerY}
-                    stroke={CSS_VAR.borderStrong}
-                    strokeWidth={1.35}
-                  />
+                  {/* 縦基準線: X = 0 (±mV) */}
                   <line
                     x1={crossLayout.centerX}
                     x2={crossLayout.centerX}
