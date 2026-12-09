@@ -1121,6 +1121,7 @@ function renderDashboard(data: DashboardResponse): void {
     maxMv: typeof latest.cell_max_mv === "number" ? latest.cell_max_mv : null,
     avgMv: typeof latest.cell_avg_mv === "number" ? latest.cell_avg_mv : null,
     minCellIdx: liveCellsMv.length > 0 ? liveCellsMv.indexOf(Math.min(...liveCellsMv)) : -1,
+    tempsC: data.snapshot?.temps_c ?? [],
   };
   mountOrUpdateBmsHealthView(
     data.bmsHealth ?? null,

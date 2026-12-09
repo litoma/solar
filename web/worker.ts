@@ -30,6 +30,7 @@ import {
   type BmsCellLifetimeStat,
   type BmsDailyHealthPoint,
   type BmsHealthPayload,
+  type BmsTempHistoryPoint,
 } from "./bmsHealth";
 
 export interface SellPriceTier {
@@ -2279,6 +2280,7 @@ async function handleDashboardCached(
 }
 
 async function queryDashboardRows(env: Env) {
+  const tempSinceTs = Math.floor(Date.now() / 1000) - 86400;
   const stmts = [
     env.DB.prepare("SELECT * FROM minute_samples ORDER BY ts DESC LIMIT 1"),
     env.DB.prepare("SELECT * FROM bms_snapshots ORDER BY ts DESC LIMIT 1"),
@@ -2301,6 +2303,9 @@ async function queryDashboardRows(env: Env) {
       "SELECT bucket_key, ts, jst_date, band, delta_mv, soc, batt_w, temp_avg_c, max_cell, max_mv, min_cell, min_mv, median_mv, outliers_json FROM bms_cell_events ORDER BY delta_mv DESC, ts DESC LIMIT 5",
     ),
     env.DB.prepare("SELECT COUNT(*) AS cnt FROM bms_cell_events"),
+    env.DB.prepare(
+      "SELECT ts, temps_json FROM bms_snapshots WHERE ts >= ? AND temps_json IS NOT NULL ORDER BY ts ASC",
+    ).bind(tempSinceTs),
   ];
   try {
     return await env.DB.batch<Record<string, unknown>>(stmts);
@@ -2332,6 +2337,7 @@ async function buildDashboard(
     bmsRecentEventsResult,
     bmsPeakEventsResult,
     bmsEventCountResult,
+    bmsTempHistoryResult,
   ] = await queryDashboardRows(env);
   const latest =
     (latestResult.results?.[0] as Record<string, number | null> | undefined) ??
@@ -3076,6 +3082,17 @@ async function buildDashboard(
   const eventCountRow = (bmsEventCountResult?.results?.[0] ?? null) as
     | { cnt?: number }
     | null;
+  const tempHistory: BmsTempHistoryPoint[] = (
+    (bmsTempHistoryResult?.results || []) as Array<{
+      ts: number;
+      temps_json: string | null;
+    }>
+  )
+    .map((r) => ({
+      ts: r.ts,
+      temps: safeJsonArray(r.temps_json),
+    }))
+    .filter((p) => p.temps.length > 0);
   const bmsHealth: BmsHealthPayload = {
     ratedCapKwh,
     latestCapKwh,
@@ -3096,6 +3113,7 @@ async function buildDashboard(
     dailyHistory: bmsDailyHistory,
     cellStats,
     events,
+    tempHistory,
   };
 
   const body = {

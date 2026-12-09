@@ -3335,6 +3335,113 @@ button.pv-inline-code.is-link:hover {
   white-space: nowrap;
 }
 
+.bms-temp-chart-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 8px 10px 6px;
+  margin-top: 2px;
+}
+
+.bms-temp-chart-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-family: var(--font-mono);
+}
+
+.bms-temp-chart-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--color-battery);
+  letter-spacing: 0.04em;
+}
+
+.bms-temp-chart-sub {
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
+
+.bms-temp-empty {
+  padding: 18px 8px;
+}
+
+.bms-temp-tooltip {
+  min-width: 204px;
+  max-width: 236px;
+  padding: 7px 9px;
+}
+
+.bms-temp-tt-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--text-secondary);
+  margin-bottom: 5px;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed var(--border-subtle);
+}
+
+.bms-temp-tt-cold {
+  color: var(--color-sell);
+  font-weight: 600;
+}
+
+.bms-temp-tt-warm {
+  color: var(--color-solar);
+  font-weight: 600;
+}
+
+.bms-temp-tt-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px 6px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+
+.bms-temp-tt-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-secondary);
+}
+
+.bms-temp-tt-cell.is-warm {
+  color: var(--color-solar);
+  font-weight: 700;
+}
+
+.bms-temp-tt-cell.is-cool {
+  color: var(--color-sell);
+  font-weight: 700;
+}
+
+.bms-temp-tt-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.bms-temp-tt-id {
+  color: var(--text-muted);
+  font-size: 8.5px;
+}
+
+.bms-temp-tt-val {
+  font-variant-numeric: tabular-nums;
+}
+
 /* ==========================================================================
    BMS STATUS 劣化指標・セル誤差履歴 (Page 1 上段 & Page 2 統合セルマップ)
    ========================================================================== */
@@ -3532,16 +3639,79 @@ button.pv-inline-code.is-link:hover {
   gap: 8px;
 }
 
+.bms-cell-map-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .bms-cell-map-legend {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   flex-wrap: wrap;
   gap: 5px;
   font-family: var(--font-mono);
   font-size: 9.5px;
   color: var(--text-muted);
   letter-spacing: 0.02em;
+}
+
+.bms-plot-legend {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.bms-plot-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9.5px;
+  color: var(--text-secondary);
+}
+
+.bms-plot-leg-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.bms-plot-leg-dot.is-m1 {
+  background-color: var(--color-sell);
+}
+
+.bms-plot-leg-dot.is-m2 {
+  background-color: var(--color-battery);
+}
+
+.bms-plot-leg-dot.is-m3 {
+  background-color: var(--color-use);
+}
+
+.bms-cross-plot-wrap {
+  width: 100%;
+  min-height: 220px;
+}
+
+.bms-cross-svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.bms-plot-pt {
+  cursor: pointer;
+  outline: none;
+}
+
+.bms-plot-pt:hover circle:nth-child(3) {
+  stroke: var(--text-strong);
+  stroke-width: 1.8px;
 }
 
 .bms-legend-sep {
@@ -3711,6 +3881,14 @@ button.pv-inline-code.is-link:hover {
   white-space: nowrap;
 }
 
+.bms-popover-plot-head {
+  padding-bottom: 3px;
+  margin-bottom: 2px;
+  border-bottom: 1px dashed var(--border-subtle);
+  color: var(--color-battery);
+  font-weight: 700;
+}
+
 .bms-th-sub {
   font-size: 8.5px;
   font-weight: 500;
@@ -3778,6 +3956,12 @@ button.pv-inline-code.is-link:hover {
   color: var(--color-battery);
   background-color: color-mix(in srgb, var(--color-battery) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--color-battery-stroke) 35%, transparent);
+}
+
+.bms-ev-soc,
+.bms-ev-chg {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
 }
 
 .bms-ev-delta .is-warn {
@@ -5797,7 +5981,15 @@ button.pv-inline-code.is-link:hover {
     display: none;
   }
 
-  .bms-th-sub {
+  .bms-popover-plot-head {
+  padding-bottom: 3px;
+  margin-bottom: 2px;
+  border-bottom: 1px dashed var(--border-subtle);
+  color: var(--color-battery);
+  font-weight: 700;
+}
+
+.bms-th-sub {
     display: block;
     font-size: 7.8px;
     line-height: 1.15;
@@ -5839,8 +6031,30 @@ button.pv-inline-code.is-link:hover {
 
   .bms-event-table th,
   .bms-event-table td {
-    padding: 5px 6px;
-    font-size: 9.5px;
+    padding: 5px 4px;
+    font-size: 9px;
+  }
+
+  .bms-event-table th:first-child,
+  .bms-event-table td:first-child {
+    padding-left: 6px;
+  }
+
+  .bms-event-table th:last-child,
+  .bms-event-table td:last-child {
+    padding-right: 6px;
+  }
+
+  .bms-ev-cell-btn {
+    font-size: 9px;
+  }
+
+  .bms-cell-map-topbar {
+    gap: 6px;
+  }
+
+  .bms-temp-chart-wrap {
+    padding: 7px 8px 5px;
   }
 
   .bms-soh-pill-btn {

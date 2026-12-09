@@ -82,6 +82,11 @@ export interface BmsCellAnomalyEvent {
   outliers: BmsCellEventOutlier[];
 }
 
+export interface BmsTempHistoryPoint {
+  ts: number;
+  temps: number[];
+}
+
 export interface BmsHealthPayload {
   ratedCapKwh: number;
   latestCapKwh: number | null;
@@ -102,6 +107,7 @@ export interface BmsHealthPayload {
   dailyHistory: BmsDailyHealthPoint[];
   cellStats: BmsCellLifetimeStat[];
   events: BmsCellAnomalyEvent[];
+  tempHistory?: BmsTempHistoryPoint[];
 }
 
 export interface BmsLiveCellSnapshot {
@@ -112,6 +118,7 @@ export interface BmsLiveCellSnapshot {
   maxMv: number | null;
   avgMv: number | null;
   minCellIdx: number;
+  tempsC?: number[];
 }
 
 export interface AnalyzedBmsSnapshot {
@@ -416,5 +423,6 @@ export function buildEmptyBmsHealthPayload(
       peakTs: null,
     })),
     events: [],
+    tempHistory: [],
   };
 }

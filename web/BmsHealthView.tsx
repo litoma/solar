@@ -2,9 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
   Area,
-  CartesianGrid,
   ComposedChart,
+  CartesianGrid,
   Line,
+  LineChart,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -12,6 +13,7 @@ import {
   YAxis,
 } from "recharts";
 import {
+  BMS_CELL_COUNT,
   BMS_MIN_CAP_DROP_KWH_FOR_SLOPE,
   BMS_MIN_OBSERVED_DAYS_FOR_SLOPE,
   BMS_RATED_CAP_KWH_DEFAULT,
@@ -25,6 +27,7 @@ import {
   type BmsHealthPayload,
   type BmsHealthStatus,
   type BmsLiveCellSnapshot,
+  type BmsTempHistoryPoint,
 } from "./bmsHealth";
 import { SiteHelpButton, useActiveSiteHelpTerm } from "./PvHealthView";
 import { ScrambleNum } from "./randomText";
@@ -52,6 +55,227 @@ function formatEventDateTime(ts: number): string {
 
 function formatCellId(cell: number): string {
   return `#${String(cell).padStart(2, "0")}`;
+}
+
+function formatClockJst(ts: number): string {
+  const d = new Date((ts + 32400) * 1000);
+  const hh = String(d.getUTCHours()).padStart(2, "0");
+  const mi = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${hh}:${mi}`;
+}
+
+const TEMP_SENSOR_COUNT = 16;
+
+function getTempSensorStroke(idx: number): string {
+  // T01〜T16 を紫(battery)〜青(sell)〜青緑(use)の落ち着いた同系グラデーションで表現
+  if (idx < 8) {
+    const pct = Math.round(88 - idx * 9);
+    return `color-mix(in srgb, ${CSS_VAR.battery} ${pct}%, ${CSS_VAR.sell})`;
+  }
+  const pct = Math.round(92 - (idx - 8) * 6);
+  return `color-mix(in srgb, ${CSS_VAR.sell} ${pct}%, ${CSS_VAR.use})`;
+}
+
+interface TempChartDatum {
+  ts: number;
+  temps: number[];
+  minT: number;
+  maxT: number;
+  minSensors: string;
+  maxSensors: string;
+  [key: `t${number}`]: number | undefined;
+}
+
+function BmsTempTooltip({
+  active,
+  payload,
+}: {
+  active?: boolean;
+  payload?: Array<{ payload?: TempChartDatum }>;
+}) {
+  if (!active || !payload?.length || !payload[0]?.payload) return null;
+  const pt = payload[0].payload;
+  const diff = pt.maxT - pt.minT;
+  return (
+    <div className="sim-tooltip bms-temp-tooltip">
+      <div className="sim-tooltip-title">{formatEventDateTime(pt.ts)}</div>
+      <div className="bms-temp-tt-summary">
+        <span className="bms-temp-tt-cold">
+          MIN {pt.minT}°C ({pt.minSensors})
+        </span>
+        <span className="bms-temp-tt-warm">
+          MAX {pt.maxT}°C ({pt.maxSensors})
+        </span>
+        <span>Δ {diff}°C</span>
+      </div>
+      <div className="bms-temp-tt-grid">
+        {pt.temps.slice(0, TEMP_SENSOR_COUNT).map((val, idx) => {
+          const isHot = diff > 0 && val === pt.maxT;
+          const isCold = diff > 0 && val === pt.minT;
+          return (
+            <div
+              key={idx}
+              className={`bms-temp-tt-cell${isHot ? " is-warm" : isCold ? " is-cool" : ""}`}
+            >
+              <span
+                className="bms-temp-tt-dot"
+                style={{ backgroundColor: getTempSensorStroke(idx) }}
+                aria-hidden="true"
+              />
+              <span className="bms-temp-tt-id">T{String(idx + 1).padStart(2, "0")}</span>
+              <span className="bms-temp-tt-val">{val}°</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function BmsTempChartView({
+  data,
+  liveCells,
+}: {
+  data: BmsHealthPayload | null;
+  liveCells?: BmsLiveCellSnapshot | null;
+}) {
+  const rawHistory: BmsTempHistoryPoint[] = data?.tempHistory ?? [];
+
+  const { chartData, minTempY, maxTempY, sensorCount } = useMemo(() => {
+    const src: BmsTempHistoryPoint[] =
+      rawHistory.length > 0
+        ? rawHistory
+        : liveCells?.tempsC && liveCells.tempsC.length > 0
+          ? [{ ts: Math.floor(Date.now() / 1000), temps: liveCells.tempsC }]
+          : [];
+
+    let lo = Infinity;
+    let hi = -Infinity;
+    let count = 0;
+
+    const rows: TempChartDatum[] = src.map((pt) => {
+      const temps = pt.temps.slice(0, TEMP_SENSOR_COUNT);
+      if (temps.length > count) count = temps.length;
+      let minT = temps[0] ?? 0;
+      let maxT = temps[0] ?? 0;
+      for (const v of temps) {
+        if (v < minT) minT = v;
+        if (v > maxT) maxT = v;
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+      const minIds: string[] = [];
+      const maxIds: string[] = [];
+      temps.forEach((v, idx) => {
+        const tag = `T${String(idx + 1).padStart(2, "0")}`;
+        if (v === minT) minIds.push(tag);
+        if (v === maxT) maxIds.push(tag);
+      });
+      const formatIds = (ids: string[]) =>
+        ids.length <= 2 ? ids.join("·") : `${ids[0]}ほか${ids.length}`;
+
+      const row: TempChartDatum = {
+        ts: pt.ts,
+        temps,
+        minT,
+        maxT,
+        minSensors: formatIds(minIds),
+        maxSensors: formatIds(maxIds),
+      };
+      temps.forEach((v, idx) => {
+        row[`t${idx + 1}`] = v;
+      });
+      return row;
+    });
+
+    const minY = Number.isFinite(lo) ? Math.floor(lo - 1) : 10;
+    const maxY = Number.isFinite(hi) ? Math.max(minY + 4, Math.ceil(hi + 1)) : 25;
+    return {
+      chartData: rows,
+      minTempY: minY,
+      maxTempY: maxY,
+      sensorCount: Math.max(count, TEMP_SENSOR_COUNT),
+    };
+  }, [rawHistory, liveCells?.tempsC]);
+
+  return (
+    <div className="bms-temp-chart-wrap" aria-label="24-Hour Temperature Trend">
+      <div className="bms-temp-chart-head">
+        <span className="bms-temp-chart-title">24H TREND (T01–T16)</span>
+        <span className="bms-temp-chart-sub">
+          {chartData.length >= 2
+            ? `${chartData.length} pts (hover/tap for T01–T16)`
+            : "収集中（10分間隔で蓄積）"}
+        </span>
+      </div>
+
+      {chartData.length < 2 ? (
+        <div className="bms-empty-note bms-temp-empty">
+          過去24時間の温度スナップショットを収集中です…
+        </div>
+      ) : (
+        <ResponsiveContainer width="100%" height={184}>
+          <LineChart
+            data={chartData}
+            margin={{ top: 10, right: 8, left: -14, bottom: 0 }}
+          >
+            <CartesianGrid
+              stroke={CSS_VAR.borderSubtle}
+              strokeDasharray="3 3"
+              vertical={false}
+            />
+            <XAxis
+              dataKey="ts"
+              type="number"
+              scale="time"
+              domain={["dataMin", "dataMax"]}
+              tickFormatter={(ts: number) => formatClockJst(ts)}
+              minTickGap={34}
+              tick={{
+                fill: CSS_VAR.textMuted,
+                fontSize: 10,
+                fontFamily: "JetBrains Mono, monospace",
+              }}
+              axisLine={{ stroke: CSS_VAR.borderDefault }}
+              tickLine={false}
+            />
+            <YAxis
+              domain={[minTempY, maxTempY]}
+              allowDecimals={false}
+              width={40}
+              tickFormatter={(v: number) => `${v}°`}
+              tick={{
+                fill: CSS_VAR.textMuted,
+                fontSize: 10,
+                fontFamily: "JetBrains Mono, monospace",
+              }}
+              axisLine={false}
+              tickLine={false}
+            />
+            <Tooltip
+              cursor={{ stroke: CSS_VAR.borderStrong, strokeDasharray: "3 3" }}
+              content={<BmsTempTooltip />}
+            />
+            {Array.from({ length: sensorCount }, (_, idx) => (
+              <Line
+                key={idx}
+                type="monotone"
+                dataKey={`t${idx + 1}`}
+                name={`T${String(idx + 1).padStart(2, "0")}`}
+                stroke={getTempSensorStroke(idx)}
+                strokeWidth={1.35}
+                strokeOpacity={0.76}
+                dot={false}
+                activeDot={{ r: 2.5, strokeWidth: 0 }}
+                connectNulls={true}
+                isAnimationActive={false}
+              />
+            ))}
+          </LineChart>
+        </ResponsiveContainer>
+      )}
+    </div>
+  );
 }
 
 function getCellSeverityClass(stat: BmsCellLifetimeStat): string {
@@ -707,28 +931,266 @@ interface CellPopoverState {
   caretX: number;
   placement: "top" | "bottom";
   mode: "hover" | "pin";
+  fromPlot: boolean;
+}
+
+interface CrossPlotDot {
+  stat: BmsCellLifetimeStat;
+  liveMv: number;
+  cx: number;
+  cy: number;
+  exactX: number;
+  exactY: number;
+  isJittered: boolean;
+  labelPos: { x: number; y: number; anchor: "start" | "middle" | "end" } | null;
+}
+
+interface CrossPlotLayout {
+  padL: number;
+  padR: number;
+  padT: number;
+  padB: number;
+  innerW: number;
+  innerH: number;
+  avgLiveMv: number;
+  centerX: number;
+  centerY: number;
+  xTicks: Array<{ val: number; x: number }>;
+  yTicks: Array<{ val: number; y: number }>;
+  dots: CrossPlotDot[];
+}
+
+function getModuleCssColor(moduleNo: number): string {
+  if (moduleNo === 1) return CSS_VAR.sell;
+  if (moduleNo === 2) return CSS_VAR.battery;
+  return CSS_VAR.use;
+}
+
+function rectsOverlap(
+  a: { x1: number; y1: number; x2: number; y2: number },
+  b: { x1: number; y1: number; x2: number; y2: number },
+): boolean {
+  return a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+}
+
+function computeCrossPlotLayout(params: {
+  cellStats: BmsCellLifetimeStat[];
+  cellsMv: number[];
+  plotWidth: number;
+  plotHeight: number;
+  activeCell: number | null;
+}): CrossPlotLayout | null {
+  const { cellStats, cellsMv, plotWidth, plotHeight, activeCell } = params;
+  if (cellsMv.length !== BMS_CELL_COUNT || cellStats.length !== BMS_CELL_COUNT) {
+    return null;
+  }
+
+  const padL = 42;
+  const padR = 14;
+  const padT = 22;
+  const padB = 34;
+  const innerW = Math.max(120, plotWidth - padL - padR);
+  const innerH = Math.max(120, plotHeight - padT - padB);
+
+  const avgLiveMv = cellsMv.reduce((a, b) => a + b, 0) / cellsMv.length;
+  let minLive = cellsMv[0];
+  let maxLive = cellsMv[0];
+  for (const v of cellsMv) {
+    if (v < minLive) minLive = v;
+    if (v > maxLive) maxLive = v;
+  }
+  const halfSpanX = Math.max(
+    3,
+    Math.ceil(Math.max(avgLiveMv - minLive, maxLive - avgLiveMv)) + 1,
+  );
+  const xMin = avgLiveMv - halfSpanX;
+  const xMax = avgLiveMv + halfSpanX;
+
+  let maxAbsY = 30;
+  for (const s of cellStats) {
+    const absY = Math.abs(s.peakDiffMv);
+    if (absY > maxAbsY) maxAbsY = absY;
+  }
+  const yBound =
+    maxAbsY <= 50 ? 50 : maxAbsY <= 100 ? 100 : Math.ceil(maxAbsY / 20) * 20;
+  const yMin = -yBound;
+  const yMax = yBound;
+
+  const xToPx = (val: number) => padL + ((val - xMin) / (xMax - xMin)) * innerW;
+  const yToPx = (val: number) => padT + ((yMax - val) / (yMax - yMin)) * innerH;
+  const centerX = xToPx(avgLiveMv);
+  const centerY = yToPx(0);
+
+  const stepX = Math.max(1, Math.ceil((2 * halfSpanX) / (plotWidth < 430 ? 4 : 6)));
+  const xTicks: Array<{ val: number; x: number }> = [];
+  for (let v = Math.ceil(xMin); v <= Math.floor(xMax); v += stepX) {
+    const px = xToPx(v);
+    if (Math.abs(px - centerX) >= 24) {
+      xTicks.push({ val: v, x: px });
+    }
+  }
+
+  const yHalf = Math.round(yBound / 2);
+  const yTicks = [-yBound, -yHalf, 0, yHalf, yBound].map((val) => ({
+    val,
+    y: yToPx(val),
+  }));
+
+  const grouped = new Map<string, Array<{ stat: BmsCellLifetimeStat; liveMv: number }>>();
+  for (const stat of cellStats) {
+    const liveMv = cellsMv[stat.cell - 1];
+    const key = `${liveMv}:${stat.peakDiffMv}`;
+    const list = grouped.get(key) ?? [];
+    list.push({ stat, liveMv });
+    grouped.set(key, list);
+  }
+
+  const rawDots: CrossPlotDot[] = [];
+  for (const group of grouped.values()) {
+    group.sort((a, b) => a.stat.cell - b.stat.cell);
+    group.forEach(({ stat, liveMv }, idx) => {
+      const exactX = xToPx(liveMv);
+      const exactY = yToPx(stat.peakDiffMv);
+      let cx = exactX;
+      let cy = exactY;
+      const isJittered = group.length > 1;
+      if (isJittered) {
+        const angle = idx * 2.39996;
+        const radius = Math.min(8.5, 4.2 + idx * 1.15);
+        cx = Math.max(padL + 6, Math.min(padL + innerW - 6, exactX + Math.cos(angle) * radius));
+        cy = Math.max(padT + 6, Math.min(padT + innerH - 6, exactY + Math.sin(angle) * radius));
+      }
+      rawDots.push({
+        stat,
+        liveMv,
+        cx,
+        cy,
+        exactX,
+        exactY,
+        isJittered,
+        labelPos: null,
+      });
+    });
+  }
+
+  // 外れ値と選択セルを優先して重ならない位置に 01〜48 ラベルを配置
+  const order = [...rawDots].sort((a, b) => {
+    const aSel = a.stat.cell === activeCell ? 1 : 0;
+    const bSel = b.stat.cell === activeCell ? 1 : 0;
+    if (aSel !== bSel) return bSel - aSel;
+    const diffPeak = Math.abs(b.stat.peakDiffMv) - Math.abs(a.stat.peakDiffMv);
+    if (diffPeak !== 0) return diffPeak;
+    const diffX = Math.abs(b.liveMv - avgLiveMv) - Math.abs(a.liveMv - avgLiveMv);
+    if (diffX !== 0) return diffX;
+    return a.stat.cell - b.stat.cell;
+  });
+
+  const placedLabels: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
+  const labelW = 14;
+  const labelH = 10;
+  const candidates = [
+    { dx: 7, dy: 3, anchor: "start" as const },
+    { dx: -7, dy: 3, anchor: "end" as const },
+    { dx: 0, dy: -7, anchor: "middle" as const },
+    { dx: 0, dy: 13, anchor: "middle" as const },
+    { dx: 6, dy: -6, anchor: "start" as const },
+    { dx: -6, dy: -6, anchor: "end" as const },
+    { dx: 6, dy: 12, anchor: "start" as const },
+    { dx: -6, dy: 12, anchor: "end" as const },
+  ];
+
+  for (const dot of order) {
+    for (const c of candidates) {
+      const tx = dot.cx + c.dx;
+      const ty = dot.cy + c.dy;
+      const x1 =
+        c.anchor === "start" ? tx : c.anchor === "end" ? tx - labelW : tx - labelW / 2;
+      const x2 = x1 + labelW;
+      const y1 = ty - labelH + 2;
+      const y2 = y1 + labelH;
+      if (x1 < padL + 2 || x2 > padL + innerW - 2 || y1 < padT + 2 || y2 > padT + innerH - 2) {
+        continue;
+      }
+      const box = { x1, y1, x2, y2 };
+      if (placedLabels.some((r) => rectsOverlap(r, box))) continue;
+      if (
+        rawDots.some(
+          (other) =>
+            other.stat.cell !== dot.stat.cell &&
+            rectsOverlap(box, {
+              x1: other.cx - 4.5,
+              y1: other.cy - 4.5,
+              x2: other.cx + 4.5,
+              y2: other.cy + 4.5,
+            }),
+        )
+      ) {
+        continue;
+      }
+      dot.labelPos = { x: tx, y: ty, anchor: c.anchor };
+      placedLabels.push(box);
+      break;
+    }
+  }
+
+  rawDots.sort((a, b) => a.stat.cell - b.stat.cell);
+  return {
+    padL,
+    padR,
+    padT,
+    padB,
+    innerW,
+    innerH,
+    avgLiveMv,
+    centerX,
+    centerY,
+    xTicks,
+    yTicks,
+    dots: rawDots,
+  };
 }
 
 export function BmsCellsView({
   data,
   ratedCapFallback,
   liveCells,
+  defaultViewMode = "grid",
 }: {
   data: BmsHealthPayload | null;
   ratedCapFallback: number;
   liveCells?: BmsLiveCellSnapshot | null;
+  defaultViewMode?: "grid" | "plot";
 }) {
   const activeHelpTerm = useActiveSiteHelpTerm();
   const health = data ?? buildEmptyBmsHealthPayload(ratedCapFallback);
 
   const cardRef = useRef<HTMLDivElement | null>(null);
-  const cellBtnRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
+  const plotWrapRef = useRef<HTMLDivElement | null>(null);
+  const cellBtnRefs = useRef<Map<number, Element>>(new Map());
+  const [viewMode, setViewMode] = useState<"grid" | "plot">(defaultViewMode);
+  const [plotWidth, setPlotWidth] = useState<number>(640);
   const [popover, setPopover] = useState<CellPopoverState | null>(null);
+
+  useEffect(() => {
+    if (viewMode !== "plot") return;
+    const el = plotWrapRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = Math.floor(el.getBoundingClientRect().width);
+      if (w > 120) setPlotWidth(w);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [viewMode]);
 
   const openPopoverForCell = (
     cell: number,
-    btnEl: HTMLButtonElement | null,
+    btnEl: Element | null,
     mode: "hover" | "pin",
+    fromPlot = viewMode === "plot",
   ) => {
     const cardEl = cardRef.current;
     if (!cardEl || !btnEl) return;
@@ -743,9 +1205,9 @@ export function BmsCellsView({
     const caretX = Math.max(14, Math.min(width - 14, cellCenterX - left));
     const relTop = btnRect.top - cardRect.top;
     const relBottom = btnRect.bottom - cardRect.top;
-    const placement: "top" | "bottom" = relTop < 118 ? "bottom" : "top";
+    const placement: "top" | "bottom" = relTop < 126 ? "bottom" : "top";
     const top = placement === "top" ? relTop - 8 : relBottom + 8;
-    setPopover({ cell, left, top, width, caretX, placement, mode });
+    setPopover({ cell, left, top, width, caretX, placement, mode, fromPlot });
   };
 
   useEffect(() => {
@@ -755,7 +1217,11 @@ export function BmsCellsView({
       if (!target) return;
       if (cardRef.current && cardRef.current.contains(target)) {
         const el = target instanceof Element ? target : null;
-        if (el?.closest(".bms-dev-cell") || el?.closest(".bms-cell-popover")) {
+        if (
+          el?.closest(".bms-dev-cell") ||
+          el?.closest(".bms-plot-pt") ||
+          el?.closest(".bms-cell-popover")
+        ) {
           return;
         }
       }
@@ -816,9 +1282,24 @@ export function BmsCellsView({
       ? Math.round(activeLiveMv - liveMedianMv)
       : null;
 
+  const plotHeight = plotWidth < 430 ? 250 : 284;
+  const crossLayout = useMemo(
+    () =>
+      viewMode === "plot"
+        ? computeCrossPlotLayout({
+            cellStats: health.cellStats,
+            cellsMv,
+            plotWidth,
+            plotHeight,
+            activeCell: popover?.cell ?? null,
+          })
+        : null,
+    [viewMode, health.cellStats, cellsMv, plotWidth, plotHeight, popover?.cell],
+  );
+
   return (
     <div className="bms-health-wrap">
-      {/* 1段目: セル生涯偏差マップ */}
+      {/* 1段目: セル生涯偏差マップ (3モジュール一覧 / 十字散布図 タブ切替) */}
       <section className="summary-graph-block" aria-label="Cell Lifetime Deviation Map">
         <div className="summary-subpage-head">
           <span className="summary-subpage-title pv-health-outer-title">
@@ -831,86 +1312,354 @@ export function BmsCellsView({
         </div>
 
         <div className="sim-summary-card bms-cell-map-card" ref={cardRef}>
-          <div className="bms-cell-map-legend" aria-label="Cell tile format">
-            <span>MID: LIVE (mV)</span>
-            <span className="bms-legend-sep" aria-hidden="true">/</span>
-            <span>BTM: [LIFETIME MAX DEV (±mV)]</span>
+          <div className="bms-cell-map-topbar">
+            <div className="bms-cell-map-legend" aria-label="Cell map legend">
+              {viewMode === "grid" ? (
+                <>
+                  <span>MID: LIVE (mV)</span>
+                  <span className="bms-legend-sep" aria-hidden="true">/</span>
+                  <span>BTM: [LIFETIME MAX DEV (±mV)]</span>
+                </>
+              ) : (
+                <div className="bms-plot-legend">
+                  <span className="bms-plot-leg-item">
+                    <i className="bms-plot-leg-dot is-m1" aria-hidden="true" />
+                    M1 (#01–16)
+                  </span>
+                  <span className="bms-plot-leg-item">
+                    <i className="bms-plot-leg-dot is-m2" aria-hidden="true" />
+                    M2 (#17–32)
+                  </span>
+                  <span className="bms-plot-leg-item">
+                    <i className="bms-plot-leg-dot is-m3" aria-hidden="true" />
+                    M3 (#33–48)
+                  </span>
+                </div>
+              )}
+            </div>
+            <div className="bms-filter-tabs" role="tablist" aria-label="セルマップ表示切替">
+              {(
+                [
+                  { key: "grid", label: "GRID" },
+                  { key: "plot", label: "PLOT" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === tab.key}
+                  className={`bms-filter-tab${viewMode === tab.key ? " is-active" : ""}`}
+                  onClick={() => {
+                    setPopover(null);
+                    setViewMode(tab.key);
+                  }}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="bms-modules-grid">
-            {moduleGroups.map((grp) => (
-              <div key={grp.module} className="bms-module-box">
-                <div className="bms-module-label">{grp.label}</div>
-                <div className="bms-module-cells">
-                  {health.cellStats
-                    .filter((s) => s.cell >= grp.start && s.cell <= grp.end)
-                    .map((s) => {
-                      const sevCls = getCellSeverityClass(s);
-                      const isSel = popover?.cell === s.cell;
-                      const liveMv = cellsMv.length >= s.cell ? cellsMv[s.cell - 1] : null;
-                      return (
-                        <button
-                          key={s.cell}
-                          ref={(el) => {
-                            if (el) cellBtnRefs.current.set(s.cell, el);
-                            else cellBtnRefs.current.delete(s.cell);
-                          }}
-                          type="button"
-                          className={`bms-dev-cell ${sevCls}${isSel ? " is-selected" : ""}`}
-                          aria-label={`${formatCellId(s.cell)} 詳細`}
-                          aria-expanded={isSel}
-                          onPointerEnter={(e) => {
-                            if (e.pointerType !== "touch") {
-                              if (!popover || popover.mode === "hover" || popover.cell === s.cell) {
-                                openPopoverForCell(s.cell, e.currentTarget, "hover");
+          {viewMode === "grid" ? (
+            <div className="bms-modules-grid">
+              {moduleGroups.map((grp) => (
+                <div key={grp.module} className="bms-module-box">
+                  <div className="bms-module-label">{grp.label}</div>
+                  <div className="bms-module-cells">
+                    {health.cellStats
+                      .filter((s) => s.cell >= grp.start && s.cell <= grp.end)
+                      .map((s) => {
+                        const sevCls = getCellSeverityClass(s);
+                        const isSel = popover?.cell === s.cell;
+                        const liveMv = cellsMv.length >= s.cell ? cellsMv[s.cell - 1] : null;
+                        return (
+                          <button
+                            key={s.cell}
+                            ref={(el) => {
+                              if (el) cellBtnRefs.current.set(s.cell, el);
+                              else cellBtnRefs.current.delete(s.cell);
+                            }}
+                            type="button"
+                            className={`bms-dev-cell ${sevCls}${isSel ? " is-selected" : ""}`}
+                            aria-label={`${formatCellId(s.cell)} 詳細`}
+                            aria-expanded={isSel}
+                            onPointerEnter={(e) => {
+                              if (e.pointerType !== "touch") {
+                                if (!popover || popover.mode === "hover" || popover.cell === s.cell) {
+                                  openPopoverForCell(s.cell, e.currentTarget, "hover", false);
+                                }
                               }
-                            }
-                          }}
-                          onPointerLeave={(e) => {
-                            if (e.pointerType !== "touch" && popover?.mode === "hover" && popover.cell === s.cell) {
-                              setPopover(null);
-                            }
-                          }}
-                          onFocus={(e) => {
-                            if (!popover || popover.mode === "hover") {
-                              openPopoverForCell(s.cell, e.currentTarget, "hover");
-                            }
-                          }}
-                          onBlur={() => {
-                            if (popover?.mode === "hover") setPopover(null);
-                          }}
-                          onClick={(e) => {
-                            if (popover?.mode === "pin" && popover.cell === s.cell) {
-                              setPopover(null);
-                            } else {
-                              openPopoverForCell(s.cell, e.currentTarget, "pin");
-                            }
-                          }}
-                        >
-                          <span className="bms-dev-id">{formatCellId(s.cell)}</span>
-                          <span className="bms-dev-mv">
-                            {liveMv !== null ? <ScrambleNum value={String(liveMv)} /> : "—"}
-                          </span>
-                          <span className="bms-dev-val">
-                            {s.sampleCount > 0 ? (
-                              <>
-                                [
-                                <ScrambleNum
-                                  value={`${s.peakDiffMv >= 0 ? "+" : ""}${s.peakDiffMv}`}
-                                />
-                                ]
-                              </>
-                            ) : (
-                              "—"
-                            )}
-                          </span>
-                        </button>
-                      );
-                    })}
+                            }}
+                            onPointerLeave={(e) => {
+                              if (e.pointerType !== "touch" && popover?.mode === "hover" && popover.cell === s.cell) {
+                                setPopover(null);
+                              }
+                            }}
+                            onFocus={(e) => {
+                              if (!popover || popover.mode === "hover") {
+                                openPopoverForCell(s.cell, e.currentTarget, "hover", false);
+                              }
+                            }}
+                            onBlur={() => {
+                              if (popover?.mode === "hover") setPopover(null);
+                            }}
+                            onClick={(e) => {
+                              if (popover?.mode === "pin" && popover.cell === s.cell) {
+                                setPopover(null);
+                              } else {
+                                openPopoverForCell(s.cell, e.currentTarget, "pin", false);
+                              }
+                            }}
+                          >
+                            <span className="bms-dev-id">{formatCellId(s.cell)}</span>
+                            <span className="bms-dev-mv">
+                              {liveMv !== null ? <ScrambleNum value={String(liveMv)} /> : "—"}
+                            </span>
+                            <span className="bms-dev-val">
+                              {s.sampleCount > 0 ? (
+                                <>
+                                  [
+                                  <ScrambleNum
+                                    value={`${s.peakDiffMv >= 0 ? "+" : ""}${s.peakDiffMv}`}
+                                  />
+                                  ]
+                                </>
+                              ) : (
+                                "—"
+                              )}
+                            </span>
+                          </button>
+                        );
+                      })}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="bms-cross-plot-wrap" ref={plotWrapRef}>
+              {!crossLayout ? (
+                <div className="bms-empty-note">リアルタイム セル電圧データを待機中です…</div>
+              ) : (
+                <svg
+                  className="bms-cross-svg"
+                  width="100%"
+                  height={plotHeight}
+                  viewBox={`0 0 ${plotWidth} ${plotHeight}`}
+                  role="img"
+                  aria-label="LIVE cell voltage vs lifetime max deviation cross scatter plot"
+                >
+                  {/* 外枠・補助グリッド */}
+                  <rect
+                    x={crossLayout.padL}
+                    y={crossLayout.padT}
+                    width={crossLayout.innerW}
+                    height={crossLayout.innerH}
+                    fill={CSS_VAR.bgSurface}
+                    stroke={CSS_VAR.borderSubtle}
+                    rx={6}
+                  />
+                  {crossLayout.yTicks.map((t) => (
+                    <g key={`y-${t.val}`}>
+                      {t.val !== 0 ? (
+                        <line
+                          x1={crossLayout.padL}
+                          x2={crossLayout.padL + crossLayout.innerW}
+                          y1={t.y}
+                          y2={t.y}
+                          stroke={CSS_VAR.borderSubtle}
+                          strokeDasharray="2 3"
+                        />
+                      ) : null}
+                      <text
+                        x={crossLayout.padL - 5}
+                        y={t.y + 3.5}
+                        textAnchor="end"
+                        fill={t.val === 0 ? CSS_VAR.textPrimary : CSS_VAR.textMuted}
+                        fontWeight={t.val === 0 ? 700 : 400}
+                        fontSize={9.5}
+                        fontFamily="JetBrains Mono, monospace"
+                      >
+                        {t.val > 0 ? `+${t.val}` : t.val}
+                      </text>
+                    </g>
+                  ))}
+                  {crossLayout.xTicks.map((t) => (
+                    <g key={`x-${t.val}`}>
+                      <line
+                        x1={t.x}
+                        x2={t.x}
+                        y1={crossLayout.padT}
+                        y2={crossLayout.padT + crossLayout.innerH}
+                        stroke={CSS_VAR.borderSubtle}
+                        strokeDasharray="2 3"
+                      />
+                      <text
+                        x={t.x}
+                        y={crossLayout.padT + crossLayout.innerH + 12}
+                        textAnchor="middle"
+                        fill={CSS_VAR.textMuted}
+                        fontSize={9.5}
+                        fontFamily="JetBrains Mono, monospace"
+                      >
+                        {t.val}
+                      </text>
+                    </g>
+                  ))}
+
+                  {/* 十字基準線: X = 平均LIVE (mV) / Y = 0 (±mV) */}
+                  <line
+                    x1={crossLayout.padL}
+                    x2={crossLayout.padL + crossLayout.innerW}
+                    y1={crossLayout.centerY}
+                    y2={crossLayout.centerY}
+                    stroke={CSS_VAR.borderStrong}
+                    strokeWidth={1.35}
+                  />
+                  <line
+                    x1={crossLayout.centerX}
+                    x2={crossLayout.centerX}
+                    y1={crossLayout.padT}
+                    y2={crossLayout.padT + crossLayout.innerH}
+                    stroke={CSS_VAR.borderStrong}
+                    strokeWidth={1.35}
+                  />
+
+                  {/* 軸タイトル・交点ラベル */}
+                  <text
+                    x={crossLayout.padL - 4}
+                    y={crossLayout.padT - 7}
+                    textAnchor="start"
+                    fill={CSS_VAR.textMuted}
+                    fontSize={9}
+                    fontFamily="JetBrains Mono, monospace"
+                  >
+                    LIFETIME MAX DEV (±mV)
+                  </text>
+                  <text
+                    x={crossLayout.centerX}
+                    y={crossLayout.padT - 7}
+                    textAnchor="middle"
+                    fill={CSS_VAR.battery}
+                    fontWeight={600}
+                    fontSize={9.5}
+                    fontFamily="JetBrains Mono, monospace"
+                  >
+                    AVG {crossLayout.avgLiveMv.toFixed(1)} mV
+                  </text>
+                  <text
+                    x={crossLayout.padL + crossLayout.innerW / 2}
+                    y={plotHeight - 4}
+                    textAnchor="middle"
+                    fill={CSS_VAR.textMuted}
+                    fontSize={9}
+                    fontFamily="JetBrains Mono, monospace"
+                  >
+                    LIVE (mV)
+                  </text>
+
+                  {/* 48セル散布点 + 重ならない番号ラベル */}
+                  {crossLayout.dots.map((dot) => {
+                    const s = dot.stat;
+                    const sevCls = getCellSeverityClass(s);
+                    const modColor = getModuleCssColor(s.module);
+                    const isSel = popover?.cell === s.cell;
+                    const strokeColor =
+                      isSel
+                        ? CSS_VAR.textStrong
+                        : sevCls === "is-high"
+                          ? CSS_VAR.statusDanger
+                          : sevCls === "is-elevated"
+                            ? CSS_VAR.statusWarn
+                            : CSS_VAR.bgCard;
+                    const strokeW = isSel ? 2 : sevCls === "is-high" || sevCls === "is-elevated" ? 1.5 : 1;
+                    const numStr = String(s.cell).padStart(2, "0");
+                    return (
+                      <g
+                        key={s.cell}
+                        ref={(el) => {
+                          if (el) cellBtnRefs.current.set(s.cell, el);
+                          else cellBtnRefs.current.delete(s.cell);
+                        }}
+                        className={`bms-plot-pt${isSel ? " is-selected" : ""}`}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`${formatCellId(s.cell)} LIVE ${dot.liveMv}mV DEV ${s.peakDiffMv >= 0 ? "+" : ""}${s.peakDiffMv}mV`}
+                        onPointerEnter={(e) => {
+                          if (e.pointerType !== "touch") {
+                            if (!popover || popover.mode === "hover" || popover.cell === s.cell) {
+                              openPopoverForCell(s.cell, e.currentTarget, "hover", true);
+                            }
+                          }
+                        }}
+                        onPointerLeave={(e) => {
+                          if (e.pointerType !== "touch" && popover?.mode === "hover" && popover.cell === s.cell) {
+                            setPopover(null);
+                          }
+                        }}
+                        onFocus={(e) => {
+                          if (!popover || popover.mode === "hover") {
+                            openPopoverForCell(s.cell, e.currentTarget, "hover", true);
+                          }
+                        }}
+                        onBlur={() => {
+                          if (popover?.mode === "hover") setPopover(null);
+                        }}
+                        onClick={(e) => {
+                          if (popover?.mode === "pin" && popover.cell === s.cell) {
+                            setPopover(null);
+                          } else {
+                            openPopoverForCell(s.cell, e.currentTarget, "pin", true);
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            openPopoverForCell(s.cell, e.currentTarget, "pin", true);
+                          }
+                        }}
+                      >
+                        <title>
+                          {`${formatCellId(s.cell)} (M${s.module}) LIVE ${dot.liveMv}mV / MAX DEV ${s.peakDiffMv >= 0 ? "+" : ""}${s.peakDiffMv}mV`}
+                        </title>
+                        <circle cx={dot.cx} cy={dot.cy} r={8} fill="transparent" />
+                        <circle
+                          cx={dot.cx}
+                          cy={dot.cy}
+                          r={isSel ? 5.5 : plotWidth < 430 ? 3.8 : 4.4}
+                          fill={modColor}
+                          stroke={strokeColor}
+                          strokeWidth={strokeW}
+                        />
+                        {dot.labelPos ? (
+                          <text
+                            x={dot.labelPos.x}
+                            y={dot.labelPos.y}
+                            textAnchor={dot.labelPos.anchor}
+                            fill={
+                              isSel
+                                ? CSS_VAR.textStrong
+                                : sevCls === "is-high"
+                                  ? CSS_VAR.statusDanger
+                                  : sevCls === "is-elevated"
+                                    ? CSS_VAR.statusWarn
+                                    : CSS_VAR.textSecondary
+                            }
+                            fontWeight={isSel || sevCls === "is-high" ? 700 : 500}
+                            fontSize={8.5}
+                            fontFamily="JetBrains Mono, monospace"
+                            pointerEvents="none"
+                          >
+                            {numStr}
+                          </text>
+                        ) : null}
+                      </g>
+                    );
+                  })}
+                </svg>
+              )}
+            </div>
+          )}
 
           {popover && activeCellStat ? (
             <div
@@ -927,6 +1676,18 @@ export function BmsCellsView({
               }
             >
               <div className="bms-popover-rows">
+                {popover.fromPlot ? (
+                  <div className="bms-popover-row bms-popover-plot-head">
+                    <span>
+                      {formatCellId(activeCellStat.cell)} · M{activeCellStat.module}
+                    </span>
+                    <code>
+                      {activeLiveMv !== null ? `${activeLiveMv}mV` : "--"} ·{" "}
+                      {activeCellStat.peakDiffMv >= 0 ? "+" : ""}
+                      {activeCellStat.peakDiffMv}mV
+                    </code>
+                  </div>
+                ) : null}
                 {activeLiveDiffMv !== null ? (
                   <div className="bms-popover-row">
                     <span>現在 中央値比</span>
@@ -1017,9 +1778,8 @@ export function BmsCellsView({
                   <tr>
                     <th>TIME</th>
                     <th>BAND</th>
-                    <th>
-                      STATE<span className="bms-th-sub"> (SOC/±CHG)</span>
-                    </th>
+                    <th className="is-num">SOC</th>
+                    <th className="is-num">±CHG</th>
                     <th className="is-num">ΔmV</th>
                     <th>MAX CELL</th>
                     <th>MIN CELL</th>
@@ -1041,11 +1801,13 @@ export function BmsCellsView({
                             {ev.band}
                           </span>
                         </td>
-                        <td className="bms-ev-cond">
-                          {ev.soc !== null ? `${ev.soc}%` : "--%"}
+                        <td className="is-num bms-ev-soc">
+                          {ev.soc !== null ? `${ev.soc}%` : "--"}
+                        </td>
+                        <td className="is-num bms-ev-chg">
                           {ev.battW !== null
-                            ? ` / ${ev.battW > 0 ? `+${Math.round(ev.battW)}` : Math.round(ev.battW)}W`
-                            : ""}
+                            ? `${ev.battW > 0 ? `+${Math.round(ev.battW)}` : Math.round(ev.battW)}W`
+                            : "--"}
                         </td>
                         <td className="is-num bms-ev-delta">
                           <span className={ev.band === "MID" || ev.deltaMv >= 60 ? "is-warn" : ""}>
@@ -1298,6 +2060,10 @@ export function mountOrUpdateBmsHealthView(
   mountBmsRoot(
     "bms-guide-root",
     <BmsGuideView data={data} ratedCapFallback={ratedCapFallback} />,
+  );
+  mountBmsRoot(
+    "bms-temp-chart-root",
+    <BmsTempChartView data={data} liveCells={liveCells} />,
   );
   mountBmsRoot(
     "bms-live-pack-cell-root",
