@@ -843,6 +843,7 @@ interface CrossPlotLayout {
   innerW: number;
   innerH: number;
   avgLiveMv: number;
+  centerLiveMv: number;
   centerX: number;
   centerY: number;
   xTicks: Array<{ val: number; x: number }>;
@@ -883,18 +884,21 @@ function computeCrossPlotLayout(params: {
   const innerH = Math.max(120, plotHeight - padT - padB);
 
   const avgLiveMv = cellsMv.reduce((a, b) => a + b, 0) / cellsMv.length;
+  const centerLiveMv = Math.round(avgLiveMv);
   let minLive = cellsMv[0];
   let maxLive = cellsMv[0];
   for (const v of cellsMv) {
     if (v < minLive) minLive = v;
     if (v > maxLive) maxLive = v;
   }
-  const halfSpanY = Math.max(
-    3,
-    Math.ceil(Math.max(avgLiveMv - minLive, maxLive - avgLiveMv)) + 1,
-  );
-  const yMin = avgLiveMv - halfSpanY;
-  const yMax = avgLiveMv + halfSpanY;
+  const spanLive = maxLive - minLive;
+  const stepY =
+    spanLive <= 6
+      ? 1
+      : Math.max(2, Math.ceil((spanLive + 4) / (plotHeight < 260 ? 5 : 6)));
+  const padY = spanLive <= 6 ? 1 : Math.max(2, Math.ceil(spanLive * 0.12));
+  const yMin = Math.min(centerLiveMv - stepY, minLive - padY);
+  const yMax = Math.max(centerLiveMv + stepY, maxLive + padY);
 
   let maxAbsX = 30;
   for (const s of cellStats) {
@@ -909,7 +913,7 @@ function computeCrossPlotLayout(params: {
   const xToPx = (val: number) => padL + ((val - xMin) / (xMax - xMin)) * innerW;
   const yToPx = (val: number) => padT + ((yMax - val) / (yMax - yMin)) * innerH;
   const centerX = xToPx(0);
-  const centerY = yToPx(avgLiveMv);
+  const centerY = yToPx(centerLiveMv);
 
   const xHalf = Math.round(xBound / 2);
   const xTicks = [-xBound, -xHalf, 0, xHalf, xBound].map((val) => ({
@@ -917,14 +921,17 @@ function computeCrossPlotLayout(params: {
     x: xToPx(val),
   }));
 
-  const stepY = Math.max(1, Math.ceil((2 * halfSpanY) / (plotHeight < 260 ? 4 : 6)));
-  const yTicks: Array<{ val: number; y: number }> = [];
-  for (let v = Math.ceil(yMin); v <= Math.floor(yMax); v += stepY) {
-    const py = yToPx(v);
-    if (Math.abs(py - centerY) >= 12) {
-      yTicks.push({ val: v, y: py });
-    }
+  const tickValsY: number[] = [centerLiveMv];
+  for (let v = centerLiveMv - stepY; v >= yMin; v -= stepY) {
+    tickValsY.unshift(v);
   }
+  for (let v = centerLiveMv + stepY; v <= yMax; v += stepY) {
+    tickValsY.push(v);
+  }
+  const yTicks = tickValsY.map((val) => ({
+    val,
+    y: yToPx(val),
+  }));
 
   const grouped = new Map<string, Array<{ stat: BmsCellLifetimeStat; liveMv: number }>>();
   for (const stat of cellStats) {
@@ -1032,6 +1039,7 @@ function computeCrossPlotLayout(params: {
     innerW,
     innerH,
     avgLiveMv,
+    centerLiveMv,
     centerX,
     centerY,
     xTicks,
@@ -1351,19 +1359,26 @@ export function BmsCellsView({
                   />
                   {crossLayout.yTicks.map((t) => (
                     <g key={`y-${t.val}`}>
-                      <line
-                        x1={crossLayout.padL}
-                        x2={crossLayout.padL + crossLayout.innerW}
-                        y1={t.y}
-                        y2={t.y}
-                        stroke={CSS_VAR.borderSubtle}
-                        strokeDasharray="2 3"
-                      />
+                      {t.val !== crossLayout.centerLiveMv ? (
+                        <line
+                          x1={crossLayout.padL}
+                          x2={crossLayout.padL + crossLayout.innerW}
+                          y1={t.y}
+                          y2={t.y}
+                          stroke={CSS_VAR.borderSubtle}
+                          strokeDasharray="2 3"
+                        />
+                      ) : null}
                       <text
                         x={crossLayout.padL - 5}
                         y={t.y + 3.5}
                         textAnchor="end"
-                        fill={CSS_VAR.textMuted}
+                        fill={
+                          t.val === crossLayout.centerLiveMv
+                            ? CSS_VAR.textPrimary
+                            : CSS_VAR.textMuted
+                        }
+                        fontWeight={t.val === crossLayout.centerLiveMv ? 700 : 400}
                         fontSize={9.5}
                         fontFamily="JetBrains Mono, monospace"
                       >
@@ -1415,7 +1430,7 @@ export function BmsCellsView({
                     strokeWidth={1.35}
                   />
 
-                  {/* 軸タイトル・交点ラベル */}
+                  {/* 軸タイトル */}
                   <text
                     x={crossLayout.padL - 4}
                     y={crossLayout.padT - 7}
@@ -1425,17 +1440,6 @@ export function BmsCellsView({
                     fontFamily="JetBrains Mono, monospace"
                   >
                     LIVE (mV)
-                  </text>
-                  <text
-                    x={crossLayout.padL + crossLayout.innerW - 4}
-                    y={crossLayout.centerY - 5}
-                    textAnchor="end"
-                    fill={CSS_VAR.battery}
-                    fontWeight={600}
-                    fontSize={9.5}
-                    fontFamily="JetBrains Mono, monospace"
-                  >
-                    AVG {crossLayout.avgLiveMv.toFixed(1)} mV
                   </text>
                   <text
                     x={crossLayout.padL + crossLayout.innerW / 2}
