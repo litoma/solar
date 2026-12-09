@@ -14,8 +14,6 @@ import {
 } from "recharts";
 import {
   BMS_CELL_COUNT,
-  BMS_MIN_CAP_DROP_KWH_FOR_SLOPE,
-  BMS_MIN_OBSERVED_DAYS_FOR_SLOPE,
   BMS_RATED_CAP_KWH_DEFAULT,
   buildEmptyBmsHealthPayload,
   computeBmsLifespanProjection,
@@ -501,6 +499,28 @@ export function BmsOverviewView({
                   }
                 />
                 <small> kWh (batt_kwh ÷ SOC)</small>
+              </span>
+            </div>
+            <div className="bms-health-kv">
+              <span className="bms-health-kv-k bms-health-kv-k-inline">
+                <span>EST. LIFESPAN</span>
+                <SiteHelpButton term="EST_LIFESPAN" activeTerm={activeHelpTerm} />
+              </span>
+              <span className="bms-health-kv-v">
+                {proj.hasReliableObservedSlope &&
+                proj.projectedYearsTo80Pct !== null &&
+                proj.projectedYearsTo70Pct !== null ? (
+                  <>
+                    <ScrambleNum value={`~${proj.projectedYearsTo80Pct.toFixed(1)}`} /> yrs
+                    <small>
+                      {" "}
+                      to SOH 80% ({proj.projectedYear80 ?? "--"}) · ~
+                      {proj.projectedYearsTo70Pct.toFixed(1)} yrs @ 70%
+                    </small>
+                  </>
+                ) : (
+                  <small>~10–15+ yrs (typ. SOH 80%)</small>
+                )}
               </span>
             </div>
           </div>
@@ -1176,9 +1196,28 @@ export function BmsCellsView({
             <span>CELL LIFETIME DEVIATION MAP</span>
             <SiteHelpButton term="CELL_DEVIATION_MAP" activeTerm={activeHelpTerm} />
           </span>
-          <span className="ef-outline-badge bms-snap-badge">
-            解析 <ScrambleNum value={health.totalSnapshotsAnalyzed.toLocaleString("ja-JP")} />回
-          </span>
+          <div className="bms-filter-tabs" role="tablist" aria-label="セルマップ表示切替">
+            {(
+              [
+                { key: "grid", label: "GRID" },
+                { key: "plot", label: "PLOT" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={viewMode === tab.key}
+                className={`bms-filter-tab${viewMode === tab.key ? " is-active" : ""}`}
+                onClick={() => {
+                  setPopover(null);
+                  setViewMode(tab.key);
+                }}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="sim-summary-card bms-cell-map-card" ref={cardRef}>
@@ -1186,9 +1225,9 @@ export function BmsCellsView({
             <div className="bms-cell-map-legend" aria-label="Cell map legend">
               {viewMode === "grid" ? (
                 <>
-                  <span>MID: LIVE (mV)</span>
+                  <span>LIVE (mV)</span>
                   <span className="bms-legend-sep" aria-hidden="true">/</span>
-                  <span>BTM: [LIFETIME MAX DEV (±mV)]</span>
+                  <span>[LIFETIME MAX DEV (±mV)]</span>
                 </>
               ) : (
                 <div className="bms-plot-legend">
@@ -1207,28 +1246,9 @@ export function BmsCellsView({
                 </div>
               )}
             </div>
-            <div className="bms-filter-tabs" role="tablist" aria-label="セルマップ表示切替">
-              {(
-                [
-                  { key: "grid", label: "GRID" },
-                  { key: "plot", label: "PLOT" },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={viewMode === tab.key}
-                  className={`bms-filter-tab${viewMode === tab.key ? " is-active" : ""}`}
-                  onClick={() => {
-                    setPopover(null);
-                    setViewMode(tab.key);
-                  }}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+            <span className="ef-outline-badge bms-snap-badge">
+              SAMPLES <ScrambleNum value={health.totalSnapshotsAnalyzed.toLocaleString("en-US")} />
+            </span>
           </div>
 
           {viewMode === "grid" ? (
@@ -1755,80 +1775,8 @@ export function BmsGuideView({
   ratedCapFallback: number;
   liveCells?: BmsLiveCellSnapshot | null;
 }) {
-  const health = data ?? buildEmptyBmsHealthPayload(ratedCapFallback);
-  const proj = useMemo(() => computeBmsLifespanProjection(health), [health]);
-
-  const cycleYearsText =
-    proj.cycleOnlyYearsMin !== null && proj.cycleOnlyYearsMax !== null
-      ? proj.cycleOnlyYearsMin > 25
-        ? `>${Math.min(40, Math.round(proj.cycleOnlyYearsMin))}年 (カレンダー優先)`
-        : `約 ${proj.cycleOnlyYearsMin.toFixed(0)}〜${proj.cycleOnlyYearsMax.toFixed(0)} 年`
-      : "計測中";
-
-  const observedHeadline =
-    proj.hasReliableObservedSlope &&
-    proj.projectedYearsTo80Pct !== null &&
-    proj.projectedYearsTo70Pct !== null
-      ? `SOH80%まで 約${proj.projectedYearsTo80Pct.toFixed(1)}年 (${proj.projectedYear80 ?? "--"}年頃)`
-      : "通年標準稼働目安 約10〜15年+";
-
-  const observedSub =
-    proj.hasReliableObservedSlope &&
-    proj.observedAnnualFadePct !== null &&
-    proj.projectedYearsTo70Pct !== null
-      ? `実測低下 年−${proj.observedAnnualFadePct.toFixed(2)}% / SOH70%目安 約${proj.projectedYearsTo70Pct.toFixed(1)}年 (${proj.projectedYear70 ?? "--"}年頃)`
-      : `SOH80%目安 約10〜15年・SOH70%実用 約15年〜（現ペース ${cycleYearsText}）`;
-
   return (
     <div className="bms-health-wrap bms-guide-wrap">
-      {/* 1段目: 今後の蓄電池 寿命予測 */}
-      <section className="summary-graph-block" aria-label="Battery Lifespan Projection">
-        <div className="summary-subpage-head">
-          <span className="summary-subpage-title">BATTERY LIFESPAN PROJECTION</span>
-          <span
-            className={`pv-health-mini-pill ${
-              proj.hasReliableObservedSlope ? "is-healthy" : "is-collecting"
-            }`}
-          >
-            {proj.hasReliableObservedSlope ? (
-              <>
-                実測外挿 有効 (<ScrambleNum value={String(proj.bmsSpanDays)} />日)
-              </>
-            ) : (
-              <>
-                実測外挿 待機中 (<ScrambleNum value={String(proj.bmsSpanDays)} />/
-                {BMS_MIN_OBSERVED_DAYS_FOR_SLOPE}日)
-              </>
-            )}
-          </span>
-        </div>
-
-        <div className="sim-summary-card bms-health-card bms-life-card">
-          <div className="bms-life-kpis is-single">
-            <div className="bms-life-kpi">
-              <span className="bms-life-kpi-k">今後の寿命見通し (参考)</span>
-              <span className="bms-life-kpi-v is-sell">{observedHeadline}</span>
-              <span className="bms-life-kpi-sub">{observedSub}</span>
-            </div>
-          </div>
-
-          <div className="bms-life-notes">
-            <div className="bms-life-note-row">
-              <span className="bms-life-note-tag is-info">長期傾向の算出条件</span>
-              <p className="bms-life-note-body">
-                BMS 実容量レジスタ（0x5046）は <strong>0.1 kWh（約0.75% SOH）刻み</strong>{" "}
-                で更新されるため、初期の 1 ステップ変化（例: 13.3 → 13.2 kWh）を数週間分で直線外挿すると過大予測になります。
-                <strong>
-                  {BMS_MIN_OBSERVED_DAYS_FOR_SLOPE}日以上かつ {BMS_MIN_CAP_DROP_KWH_FOR_SLOPE} kWh 以上
-                </strong>
-                の減少が観測された段階で上段が実測傾き外挿へ自動切替します。
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 2段目: 24時間温度推移グラフ (T01〜T16) */}
       <BmsTempChartView data={data} liveCells={liveCells} />
     </div>
   );

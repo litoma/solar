@@ -68,6 +68,7 @@ export type SiteHelpTermKey =
   | "DC"
   | "EFF"
   | "EQ_CYCLES"
+  | "EST_LIFESPAN"
   | "EXP"
   | "FIT"
   | "GUARANTEE_FLOOR"
@@ -104,6 +105,7 @@ const SITE_HELP_TERMS: readonly SiteHelpTermKey[] = [
   "DC",
   "EFF",
   "EQ_CYCLES",
+  "EST_LIFESPAN",
   "EXP",
   "FIT",
   "GUARANTEE_FLOOR",
@@ -215,6 +217,18 @@ function buildSiteHelpCatalog(
         " 往復効率（総放電 ÷ 総充電）が 75〜92% 前後で安定（待機消費や短期間の蓄残差で数%上下します）。冬期は日照制約で回数が少なくても、春夏を含む通年見込（250〜330 cycles/yr）で極端な偏りがなければ正常です。\n・要確認：同季節・同負荷条件下で DC 往復効率が明確に低下し続ける場合や、充放電電力量と実 ",
         { code: "SOC", target: "SOC" },
         " 変化の乖離拡大が続く場合。",
+      ],
+    },
+    EST_LIFESPAN: {
+      key: "EST_LIFESPAN",
+      title: "EST. LIFESPAN",
+      section: "bms",
+      segments: [
+        "蓄電池の寿命見通し（",
+        { code: "SOH", target: "SOH" },
+        " 80% 到達目安）。通常は通年標準稼働目安（~10–15+ yrs）を表示し、十分な長期低下傾向が観測された段階で実測傾き外挿へ自動切替します。\n・初期目安の根拠：LFP（リン酸鉄リチウム）の一般的なサイクル寿命（約 4,000〜6,000 回・年 250〜330 cycles/yr 運用）とカレンダー経年（年 1〜2% 前後）から、10〜15年で SOH 80% 前後・実用下限 70% まで 15年以上を見込みます。\n・実測外挿の切替条件：BMS 実容量レジスタ（",
+        { code: "0x5046" },
+        "）は 0.1 kWh（約 0.75% SOH）刻みで更新されるため、初期の 1 ステップ変化（例: 13.3 → 13.2 kWh）を数週間分で直線外挿すると過大予測になります。これを防ぐため、180日以上かつ 0.3 kWh 以上の減少が観測された段階で実測傾き外挿へ切り替えます。",
       ],
     },
     YIELD: {
