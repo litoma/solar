@@ -227,12 +227,24 @@ body {
 }
 
 .top-bar-title {
+  display: inline-block;
   font-family: var(--font-mono);
   font-size: 22px;
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: 0.06em;
-  color: var(--text-primary);
+  word-spacing: -0.32em;
+  background: linear-gradient(
+    90deg,
+    var(--color-buy) 0%,
+    var(--color-solar) 25%,
+    var(--color-use) 50%,
+    var(--color-sell) 75%,
+    var(--color-battery) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .top-bar-actions {
@@ -3379,6 +3391,12 @@ button.pv-inline-code.is-link:hover {
   color: var(--text-muted);
 }
 
+.bms-cycle-unit-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
 .bms-cycle-eff {
   margin-left: auto;
   font-size: 10.5px;
@@ -3928,100 +3946,6 @@ button.pv-inline-code.is-link:hover {
 .bms-life-note-body strong {
   color: var(--text-strong);
   font-weight: 600;
-}
-
-.bms-guide-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
-}
-
-.bms-guide-card {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.bms-guide-card-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-  flex-wrap: wrap;
-  border-bottom: 1px solid var(--border-subtle);
-  padding-bottom: 5px;
-}
-
-.bms-guide-kicker {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--color-battery);
-  letter-spacing: 0.03em;
-}
-
-.bms-guide-ja {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  color: var(--text-muted);
-}
-
-.bms-guide-summary {
-  font-size: 11px;
-  line-height: 1.5;
-  color: var(--text-secondary);
-}
-
-.bms-guide-criteria {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin-top: auto;
-}
-
-.bms-guide-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: 7px;
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  padding: 6px 8px;
-}
-
-.bms-guide-row.is-ok {
-  border-color: color-mix(in srgb, var(--status-ok) 32%, var(--border-subtle));
-}
-
-.bms-guide-row.is-warn {
-  border-color: color-mix(in srgb, var(--status-warn) 34%, var(--border-subtle));
-}
-
-.bms-guide-badge {
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 700;
-  padding: 1.5px 6px;
-  border-radius: 999px;
-  white-space: nowrap;
-  margin-top: 1px;
-}
-
-.bms-guide-badge.is-ok {
-  color: var(--status-ok);
-  background-color: color-mix(in srgb, var(--status-ok) 14%, transparent);
-}
-
-.bms-guide-badge.is-warn {
-  color: var(--status-warn);
-  background-color: color-mix(in srgb, var(--status-warn) 14%, transparent);
-}
-
-.bms-guide-text {
-  font-size: 10.5px;
-  line-height: 1.48;
-  color: var(--text-primary);
 }
 
 .bms-ev-cell-btn small {
@@ -5828,20 +5752,17 @@ button.pv-inline-code.is-link:hover {
     padding: 3px 9px;
   }
 
-  .bms-life-kpis,
-  .bms-guide-grid {
+  .bms-life-kpis {
     grid-template-columns: 1fr;
     gap: 8px;
   }
 
-  .bms-life-note-row,
-  .bms-guide-row {
+  .bms-life-note-row {
     grid-template-columns: 1fr;
     gap: 4px;
   }
 
-  .bms-life-note-tag,
-  .bms-guide-badge {
+  .bms-life-note-tag {
     justify-self: start;
   }
 }

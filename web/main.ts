@@ -1042,7 +1042,7 @@ function renderDashboard(data: DashboardResponse): void {
       nowSec,
       tzMin,
     );
-    el("ef-time").innerHTML = `${animNumHtml(timeText)} UPDATE`;
+    el("ef-time").textContent = `${timeText} UPDATE`;
     mountOrUpdateSummaryCharts(
       {
         solarToday: 0,
@@ -1095,7 +1095,7 @@ function renderDashboard(data: DashboardResponse): void {
     ts,
     tzMin,
   );
-  el("ef-time").innerHTML = `${animNumHtml(timeText)} UPDATE`;
+  el("ef-time").textContent = `${timeText} UPDATE`;
   const byYear = extractMonthlyActualByYear(data, year);
   const pvByYear = extractPvMonthlyByYear(data, year);
   latestSimYearMap = byYear;

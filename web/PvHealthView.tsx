@@ -67,6 +67,7 @@ export type SiteHelpTermKey =
   | "CAP"
   | "DC"
   | "EFF"
+  | "EQ_CYCLES"
   | "EXP"
   | "FIT"
   | "GUARANTEE_FLOOR"
@@ -102,6 +103,7 @@ const SITE_HELP_TERMS: readonly SiteHelpTermKey[] = [
   "CAP",
   "DC",
   "EFF",
+  "EQ_CYCLES",
   "EXP",
   "FIT",
   "GUARANTEE_FLOOR",
@@ -201,6 +203,18 @@ function buildSiteHelpCatalog(
       section: "pv",
       segments: [
         "モジュール変換効率（Module Efficiency）。太陽光エネルギーを電気エネルギーへ変換する効率（%）",
+      ],
+    },
+    EQ_CYCLES: {
+      key: "EQ_CYCLES",
+      title: "eq. cycles",
+      section: "bms",
+      segments: [
+        "定格容量（13.3 kWh）換算の累計等価サイクル数（総放電kWh ÷ 定格容量）。満充電→全放電を 1 回として蓄電池の稼働総量を測ります（LFP 一般目安: 約 4,000〜6,000 回）。\n・正常の目安：併記の ",
+        { code: "DC" },
+        " 往復効率（総放電 ÷ 総充電）が 75〜92% 前後で安定（待機消費や短期間の蓄残差で数%上下します）。冬期は日照制約で回数が少なくても、春夏を含む通年見込（250〜330 cycles/yr）で極端な偏りがなければ正常です。\n・要確認：同季節・同負荷条件下で DC 往復効率が明確に低下し続ける場合や、充放電電力量と実 ",
+        { code: "SOC", target: "SOC" },
+        " 変化の乖離拡大が続く場合。",
       ],
     },
     YIELD: {

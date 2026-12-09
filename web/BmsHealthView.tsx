@@ -17,8 +17,6 @@ import {
   BMS_MIN_CAP_DROP_KWH_FOR_SLOPE,
   BMS_MIN_OBSERVED_DAYS_FOR_SLOPE,
   BMS_RATED_CAP_KWH_DEFAULT,
-  LFP_TYPICAL_CYCLE_LIFE_MAX,
-  LFP_TYPICAL_CYCLE_LIFE_MIN,
   buildEmptyBmsHealthPayload,
   computeBmsLifespanProjection,
   type BmsCellAnomalyEvent,
@@ -520,7 +518,10 @@ export function BmsOverviewView({
             <span className="bms-cycle-num">
               <ScrambleNum value={health.equivalentCycles.toFixed(1)} />
             </span>
-            <span className="bms-cycle-unit">eq. cycles</span>
+            <span className="bms-cycle-unit bms-cycle-unit-inline">
+              <span>eq. cycles</span>
+              <SiteHelpButton term="EQ_CYCLES" activeTerm={activeHelpTerm} />
+            </span>
             {health.roundTripEffPct !== null ? (
               <span className="bms-cycle-eff">
                 DC効率 <ScrambleNum value={`${health.roundTripEffPct.toFixed(1)}%`} />
@@ -535,29 +536,9 @@ export function BmsOverviewView({
 
           <div className="bms-health-kv-grid">
             <div className="bms-health-kv">
-              <span className="bms-health-kv-k">実測サイクル稼働ペース</span>
-              <span className="bms-health-kv-v is-use">
-                <ScrambleNum
-                  value={proj.cyclesPerDay !== null ? proj.cyclesPerDay.toFixed(2) : "--"}
-                />
-                <small>
-                  {" "}
-                  回/日 (年約
-                  <ScrambleNum
-                    value={
-                      proj.annualCyclesObserved !== null
-                        ? String(proj.annualCyclesObserved)
-                        : "--"
-                    }
-                  />
-                  回)
-                </small>
-              </span>
-            </div>
-            <div className="bms-health-kv">
-              <span className="bms-health-kv-k">季節・通年見込</span>
+              <span className="bms-health-kv-k">SEASONAL · ANNUAL EST.</span>
               <span className="bms-health-kv-v">
-                <small>通年見込 250〜330回/年</small>
+                <small>250–330 cycles/yr</small>
               </span>
             </div>
           </div>
@@ -1765,29 +1746,6 @@ export function BmsHealthView({
   );
 }
 
-interface BmsGuideItem {
-  id: string;
-  kicker: string;
-  jaLabel: string;
-  summary: string;
-  normal: string;
-  abnormal: string;
-}
-
-const BMS_GUIDE_ITEMS: readonly BmsGuideItem[] = [
-  {
-    id: "cycles",
-    kicker: "CYCLES & EFFICIENCY",
-    jaLabel: "サイクル・往復効率・稼働ペース",
-    summary:
-      "日次充放電量から定格換算の等価サイクル数（総放電kWh ÷ 13.3kWh）と DC 往復効率、1日あたりの実測稼働ペースを算出します。詳細な電圧差評価は Page 1 グラフ上の MID ΔmV / MAX ΔmV (?) を参照してください。",
-    normal:
-      "DC 往復効率 75〜92% 前後（待機消費や短期間の蓄残差で数%上下します）。冬期は日照制約で回数が少なくても、春夏を含む通年見込（250〜330 回/年）で極端な偏りがなければ正常です。",
-    abnormal:
-      "同季節・同負荷条件下で DC 往復効率が明確に低下し続ける場合や、充放電電力量と実SOC変化の乖離が拡大する傾向が続く場合は要注意です。",
-  },
-];
-
 export function BmsGuideView({
   data,
   ratedCapFallback,
@@ -1866,54 +1824,12 @@ export function BmsGuideView({
                 の減少が観測された段階で上段が実測傾き外挿へ自動切替します。
               </p>
             </div>
-            <div className="bms-life-note-row">
-              <span className="bms-life-note-tag is-batt">LFP 寿命評価の考え方</span>
-              <p className="bms-life-note-body">
-                一般的な住宅用 LFP（リン酸鉄リチウム）蓄電池の劣化は{" "}
-                <strong>サイクル消耗（約 {LFP_TYPICAL_CYCLE_LIFE_MIN.toLocaleString("ja-JP")}〜{LFP_TYPICAL_CYCLE_LIFE_MAX.toLocaleString("ja-JP")} 回目安）</strong>{" "}
-                と <strong>カレンダー経年（年 1〜2% 前後の緩やかな低下）</strong>{" "}
-                の合算で進みます。年 300 回前後の標準運用なら <strong>10〜15年で SOH 80%前後</strong>{" "}
-                、実用下限の 70% までは <strong>15年以上</strong> が一般的目安です。数値だけでなく
-                Page 1 の <strong>換算推計 (水色線) の傾き</strong> と{" "}
-                <strong>平坦域 MID ΔmV の上昇有無</strong> を併用すると、実劣化の予兆をより正確に判定できます。
-              </p>
-            </div>
           </div>
         </div>
       </section>
 
       {/* 2段目: 24時間温度推移グラフ (T01〜T16) */}
       <BmsTempChartView data={data} liveCells={liveCells} />
-
-      {/* 3段目: Page 1 指標の解説と正常/異常基準 */}
-      <section className="summary-graph-block" aria-label="BMS Metrics Guide">
-        <div className="summary-subpage-head">
-          <span className="summary-subpage-title">EVALUATION GUIDE（見方と正常・異常基準）</span>
-          <span className="ef-outline-badge bms-snap-badge">Page 1 対応</span>
-        </div>
-
-        <div className="bms-guide-grid">
-          {BMS_GUIDE_ITEMS.map((item) => (
-            <article key={item.id} className="sim-summary-card bms-guide-card">
-              <div className="bms-guide-card-head">
-                <span className="bms-guide-kicker">{item.kicker}</span>
-                <span className="bms-guide-ja">{item.jaLabel}</span>
-              </div>
-              <p className="bms-guide-summary">{item.summary}</p>
-              <div className="bms-guide-criteria">
-                <div className="bms-guide-row is-ok">
-                  <span className="bms-guide-badge is-ok">正常の目安</span>
-                  <span className="bms-guide-text">{item.normal}</span>
-                </div>
-                <div className="bms-guide-row is-warn">
-                  <span className="bms-guide-badge is-warn">注意・異常</span>
-                  <span className="bms-guide-text">{item.abnormal}</span>
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }
