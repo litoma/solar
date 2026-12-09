@@ -243,14 +243,39 @@ body {
   background: linear-gradient(
     90deg,
     var(--color-buy) 0%,
-    var(--color-solar) 25%,
-    var(--color-use) 50%,
-    var(--color-sell) 75%,
-    var(--color-battery) 100%
+    var(--color-solar) 10%,
+    var(--color-use) 20%,
+    var(--color-sell) 30%,
+    var(--color-battery) 40%,
+    var(--color-buy) 50%,
+    var(--color-solar) 60%,
+    var(--color-use) 70%,
+    var(--color-sell) 80%,
+    var(--color-battery) 90%,
+    var(--color-buy) 100%
   );
+  background-size: 200% 100%;
+  background-position: 100% 50%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  animation: top-bar-view-wave 6s linear infinite;
+}
+
+@keyframes top-bar-view-wave {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top-bar-title-view {
+    animation: none;
+    background-position: 0% 50%;
+  }
 }
 
 .top-bar-actions {
