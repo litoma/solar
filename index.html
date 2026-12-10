@@ -869,7 +869,7 @@
 
     <div id="payback-dots-root" class="payback-dots-slot"></div>
 
-    <!-- 5. BMS STATUS ウィジェット (1ページ目: SOH/サイクル/劣化トレンド / 2ページ目: 48セルマップ+高誤差イベント / 3ページ目: 寿命予測・温度推移・指標解説) -->
+    <!-- 5. BMS STATUS ウィジェット (1ページ目: SOH/サイクル/劣化トレンド / 2ページ目: 48セルマップ+高誤差イベント+24時間温度推移) -->
     <section class="ef-shell ef-shell-battery" aria-label="BMS Status Monitor">
       <header class="ef-header">
         <div class="ef-header-left">
@@ -894,14 +894,9 @@
             <div id="bms-overview-root"></div>
           </div>
 
-          <!-- 2ページ目: 48セル現在値・生涯偏差マップ + 高誤差イベントログ -->
+          <!-- 2ページ目: 48セル現在値・生涯偏差マップ + 高誤差イベントログ + 24時間温度推移 -->
           <div class="pv-page bms-health-page">
             <div id="bms-health-root"></div>
-          </div>
-
-          <!-- 3ページ目: 寿命予測・24時間温度推移・指標解説 -->
-          <div class="pv-page bms-guide-page">
-            <div id="bms-guide-root"></div>
           </div>
         </div>
       </div>
@@ -912,8 +907,6 @@
         data-page="0"></button>
       <button type="button" role="tab" aria-selected="false" aria-label="ページ 2" class="pv-dot"
         data-page="1"></button>
-      <button type="button" role="tab" aria-selected="false" aria-label="ページ 3" class="pv-dot"
-        data-page="2"></button>
     </div>
 
     <footer class="site-footer" aria-label="Site Footer">

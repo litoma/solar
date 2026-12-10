@@ -85,6 +85,7 @@ export interface BmsCellAnomalyEvent {
 export interface BmsTempHistoryPoint {
   ts: number;
   temps: number[];
+  outdoorTempC?: number | null;
 }
 
 export interface BmsHealthPayload {
@@ -119,6 +120,7 @@ export interface BmsLiveCellSnapshot {
   avgMv: number | null;
   minCellIdx: number;
   tempsC?: number[];
+  outdoorTempC?: number | null;
 }
 
 export interface AnalyzedBmsSnapshot {

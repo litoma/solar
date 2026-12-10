@@ -75,6 +75,7 @@ function getTempSensorStroke(idx: number): string {
 interface TempChartDatum {
   ts: number;
   temps: number[];
+  outdoorTempC: number | null;
   minT: number;
   maxT: number;
   minSensors: string;
@@ -103,6 +104,11 @@ function BmsTempTooltip({
           MAX {pt.maxT}°C ({pt.maxSensors})
         </span>
         <span>Δ {diff}°C</span>
+        {pt.outdoorTempC !== null ? (
+          <span className="bms-temp-tt-outdoor">
+            OUT {pt.outdoorTempC.toFixed(1)}°C
+          </span>
+        ) : null}
       </div>
       <div className="bms-temp-tt-grid">
         {pt.temps.slice(0, TEMP_SENSOR_COUNT).map((val, idx) => {
@@ -135,6 +141,7 @@ export function BmsTempChartView({
   data: BmsHealthPayload | null;
   liveCells?: BmsLiveCellSnapshot | null;
 }) {
+  const activeHelpTerm = useActiveSiteHelpTerm();
   const rawHistory: BmsTempHistoryPoint[] = data?.tempHistory ?? [];
 
   const { chartData, minTempY, maxTempY, sensorCount } = useMemo(() => {
@@ -142,14 +149,20 @@ export function BmsTempChartView({
       rawHistory.length > 0
         ? rawHistory
         : liveCells?.tempsC && liveCells.tempsC.length > 0
-          ? [{ ts: Math.floor(Date.now() / 1000), temps: liveCells.tempsC }]
+          ? [
+              {
+                ts: Math.floor(Date.now() / 1000),
+                temps: liveCells.tempsC,
+                outdoorTempC: liveCells.outdoorTempC ?? null,
+              },
+            ]
           : [];
 
     let lo = Infinity;
     let hi = -Infinity;
     let count = 0;
 
-    const rows: TempChartDatum[] = src.map((pt) => {
+    const rows: TempChartDatum[] = src.map((pt, idx) => {
       const temps = pt.temps.slice(0, TEMP_SENSOR_COUNT);
       if (temps.length > count) count = temps.length;
       let minT = temps[0] ?? 0;
@@ -160,10 +173,24 @@ export function BmsTempChartView({
         if (v < lo) lo = v;
         if (v > hi) hi = v;
       }
+      const isLast = idx === src.length - 1;
+      const outdoorTempC =
+        typeof pt.outdoorTempC === "number" && Number.isFinite(pt.outdoorTempC)
+          ? pt.outdoorTempC
+          : isLast &&
+              typeof liveCells?.outdoorTempC === "number" &&
+              Number.isFinite(liveCells.outdoorTempC)
+            ? liveCells.outdoorTempC
+            : null;
+      if (outdoorTempC !== null) {
+        if (outdoorTempC < lo) lo = outdoorTempC;
+        if (outdoorTempC > hi) hi = outdoorTempC;
+      }
+
       const minIds: string[] = [];
       const maxIds: string[] = [];
-      temps.forEach((v, idx) => {
-        const tag = `T${String(idx + 1).padStart(2, "0")}`;
+      temps.forEach((v, sIdx) => {
+        const tag = `T${String(sIdx + 1).padStart(2, "0")}`;
         if (v === minT) minIds.push(tag);
         if (v === maxT) maxIds.push(tag);
       });
@@ -173,13 +200,14 @@ export function BmsTempChartView({
       const row: TempChartDatum = {
         ts: pt.ts,
         temps,
+        outdoorTempC,
         minT,
         maxT,
         minSensors: formatIds(minIds),
         maxSensors: formatIds(maxIds),
       };
-      temps.forEach((v, idx) => {
-        row[`t${idx + 1}`] = v;
+      temps.forEach((v, sIdx) => {
+        row[`t${sIdx + 1}`] = v;
       });
       return row;
     });
@@ -192,21 +220,45 @@ export function BmsTempChartView({
       maxTempY: maxY,
       sensorCount: Math.max(count, TEMP_SENSOR_COUNT),
     };
-  }, [rawHistory, liveCells?.tempsC]);
+  }, [rawHistory, liveCells?.tempsC, liveCells?.outdoorTempC]);
 
   const latestRow = chartData.length > 0 ? chartData[chartData.length - 1] : null;
   const tempBadgeText = latestRow
-    ? `T01–T${String(sensorCount).padStart(2, "0")} · ${latestRow.minT}〜${latestRow.maxT}°C`
+    ? `${latestRow.minT}〜${latestRow.maxT}°C${
+        latestRow.outdoorTempC !== null
+          ? ` · OUT ${latestRow.outdoorTempC.toFixed(1)}°C`
+          : ""
+      }`
     : "T01–T16";
 
   return (
     <section className="summary-graph-block" aria-label="24-Hour Temperature Trend">
       <div className="summary-subpage-head">
-        <span className="summary-subpage-title">24H TEMPERATURE TREND</span>
+        <span className="summary-subpage-title pv-health-outer-title">
+          <span>24H TEMPERATURE TREND</span>
+          <SiteHelpButton term="TEMPERATURE_TREND" activeTerm={activeHelpTerm} />
+        </span>
         <span className="ef-outline-badge bms-snap-badge">{tempBadgeText}</span>
       </div>
 
       <div className="sim-chart-box bms-temp-box">
+        <div className="summary-chart-legend sim-chart-legend">
+          <span className="summary-legend-item">
+            <span
+              className="summary-legend-line"
+              style={{ backgroundColor: CSS_VAR.sell }}
+            />
+            <span style={{ color: CSS_VAR.sell }}>T01–T{String(sensorCount).padStart(2, "0")}</span>
+          </span>
+          <span className="summary-legend-item">
+            <span
+              className="summary-legend-line is-dashed"
+              style={{ color: CSS_VAR.solar }}
+            />
+            <span style={{ color: CSS_VAR.solar }}>OUTDOOR</span>
+          </span>
+        </div>
+
         {chartData.length < 2 ? (
           <div className="bms-empty-note bms-temp-empty">
             過去24時間の温度スナップショットを収集中です…
@@ -269,6 +321,18 @@ export function BmsTempChartView({
                   isAnimationActive={false}
                 />
               ))}
+              <Line
+                type="monotone"
+                dataKey="outdoorTempC"
+                name="OUTDOOR"
+                stroke={CSS_VAR.solar}
+                strokeWidth={1.8}
+                strokeDasharray="4 3"
+                dot={false}
+                activeDot={{ r: 3, fill: CSS_VAR.solar, strokeWidth: 0 }}
+                connectNulls={true}
+                isAnimationActive={false}
+              />
             </LineChart>
           </ResponsiveContainer>
         )}
@@ -1735,6 +1799,9 @@ export function BmsCellsView({
           )}
         </div>
       </section>
+
+      {/* 3段目: 24時間 16温度センサー & 外気温推移 */}
+      <BmsTempChartView data={data} liveCells={liveCells} />
     </div>
   );
 }
@@ -1756,22 +1823,6 @@ export function BmsHealthView({
         ratedCapFallback={ratedCapFallback}
         liveCells={liveCells}
       />
-    </div>
-  );
-}
-
-export function BmsGuideView({
-  data,
-  ratedCapFallback,
-  liveCells,
-}: {
-  data: BmsHealthPayload | null;
-  ratedCapFallback: number;
-  liveCells?: BmsLiveCellSnapshot | null;
-}) {
-  return (
-    <div className="bms-health-wrap bms-guide-wrap">
-      <BmsTempChartView data={data} liveCells={liveCells} />
     </div>
   );
 }
@@ -1801,14 +1852,6 @@ export function mountOrUpdateBmsHealthView(
   mountBmsRoot(
     "bms-health-root",
     <BmsCellsView
-      data={data}
-      ratedCapFallback={ratedCapFallback}
-      liveCells={liveCells}
-    />,
-  );
-  mountBmsRoot(
-    "bms-guide-root",
-    <BmsGuideView
       data={data}
       ratedCapFallback={ratedCapFallback}
       liveCells={liveCells}

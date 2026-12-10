@@ -3139,6 +3139,12 @@ button.pv-inline-code.is-link:hover {
   flex-shrink: 0;
 }
 
+.summary-legend-line.is-dashed {
+  height: 0;
+  border-top: 2px dashed currentColor;
+  border-radius: 0;
+}
+
 .summary-tooltip-total {
   margin-top: 4px;
   padding-top: 4px;
@@ -3307,6 +3313,11 @@ button.pv-inline-code.is-link:hover {
 }
 
 .bms-temp-tt-warm {
+  color: var(--color-solar);
+  font-weight: 600;
+}
+
+.bms-temp-tt-outdoor {
   color: var(--color-solar);
   font-weight: 600;
 }
@@ -5653,33 +5664,48 @@ button.pv-inline-code.is-link:hover {
   }
 
   .bms-cell-map-card {
-    padding: 9px 10px;
+    padding: 8px 6px;
   }
 
   .bms-modules-grid {
-    grid-template-columns: 1fr;
-    gap: 6px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
   }
 
   .bms-module-box {
-    padding: 6px;
-  }
-
-  .bms-module-cells {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+    padding: 4px 3px;
+    border-radius: 8px;
     gap: 3px;
   }
 
+  .bms-module-label {
+    font-size: 7.4px;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+
+  .bms-module-cells {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+  }
+
+  .bms-dev-cell {
+    border-radius: 4px;
+    padding: 3px 0;
+    gap: 1px;
+    letter-spacing: -0.03em;
+  }
+
   .bms-dev-id {
-    font-size: 7.5px;
+    font-size: 6.6px;
   }
 
   .bms-dev-mv {
-    font-size: 9px;
+    font-size: 7.4px;
   }
 
   .bms-dev-val {
-    font-size: 8px;
+    font-size: 6.8px;
   }
 
   .bms-event-table th,
@@ -5753,16 +5779,28 @@ button.pv-inline-code.is-link:hover {
     font-size: 12px;
   }
 
+  .bms-modules-grid {
+    gap: 3px;
+  }
+
+  .bms-module-label {
+    font-size: 6.8px;
+  }
+
   .bms-module-cells {
-    gap: 2px;
+    gap: 1.5px;
+  }
+
+  .bms-dev-id {
+    font-size: 6.1px;
   }
 
   .bms-dev-mv {
-    font-size: 8.5px;
+    font-size: 6.9px;
   }
 
   .bms-dev-val {
-    font-size: 7.5px;
+    font-size: 6.3px;
   }
 }
 

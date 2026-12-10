@@ -1113,6 +1113,12 @@ function renderDashboard(data: DashboardResponse): void {
   renderPvHealthSections(data.pvHealth ?? null);
   syncBmsSohPill(data.bmsHealth, cfg.batteryCapacityKwh, latest.batt_cap_kwh);
   const liveCellsMv = data.snapshot?.cells_mv ?? [];
+  const liveOutdoorTempC =
+    typeof data.weather?.tempC === "number"
+      ? data.weather.tempC
+      : typeof latest.outdoor_temp_c === "number"
+        ? latest.outdoor_temp_c
+        : null;
   const liveCellSnap: BmsLiveCellSnapshot = {
     packV: typeof latest.pack_v === "number" ? latest.pack_v : null,
     cellAvgMv: typeof latest.cell_avg_mv === "number" ? latest.cell_avg_mv : null,
@@ -1122,6 +1128,7 @@ function renderDashboard(data: DashboardResponse): void {
     avgMv: typeof latest.cell_avg_mv === "number" ? latest.cell_avg_mv : null,
     minCellIdx: liveCellsMv.length > 0 ? liveCellsMv.indexOf(Math.min(...liveCellsMv)) : -1,
     tempsC: data.snapshot?.temps_c ?? [],
+    outdoorTempC: liveOutdoorTempC,
   };
   mountOrUpdateBmsHealthView(
     data.bmsHealth ?? null,

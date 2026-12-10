@@ -72,6 +72,7 @@ export type SiteHelpTermKey =
   | "EXP"
   | "FIT"
   | "GUARANTEE_FLOOR"
+  | "LFP"
   | "MAX_DELTA_MV"
   | "MEAS"
   | "MID_DELTA_MV"
@@ -84,6 +85,7 @@ export type SiteHelpTermKey =
   | "SOH"
   | "USE"
   | "YIELD"
+  | "TEMPERATURE_TREND"
   | "WARRANTY_CURVE"
   | "CAPACITY_TREND"
   | "CELL_DEVIATION_MAP"
@@ -109,6 +111,7 @@ const SITE_HELP_TERMS: readonly SiteHelpTermKey[] = [
   "EXP",
   "FIT",
   "GUARANTEE_FLOOR",
+  "LFP",
   "MAX_DELTA_MV",
   "MEAS",
   "MID_DELTA_MV",
@@ -125,6 +128,7 @@ const SITE_HELP_TERMS: readonly SiteHelpTermKey[] = [
 
 // TERMS・CHARTS ともに表示ラベル基準のアルファベット順
 const SITE_HELP_CHARTS: readonly SiteHelpTermKey[] = [
+  "TEMPERATURE_TREND",
   "CAPACITY_TREND",
   "CELL_DEVIATION_MAP",
   "ANOMALY_LOG",
@@ -226,7 +230,9 @@ function buildSiteHelpCatalog(
       segments: [
         "蓄電池の寿命見通し（",
         { code: "SOH", target: "SOH" },
-        " 80% 到達目安）。通常は通年標準稼働目安（~10–15+ yrs）を表示し、十分な長期低下傾向が観測された段階で実測傾き外挿へ自動切替します。\n・初期目安の根拠：LFP（リン酸鉄リチウム）の一般的なサイクル寿命（約 4,000〜6,000 回・年 250〜330 cycles/yr 運用）とカレンダー経年（年 1〜2% 前後）から、10〜15年で SOH 80% 前後・実用下限 70% まで 15年以上を見込みます。\n・実測外挿の切替条件：BMS 実容量レジスタ（",
+        " 80% 到達目安）。通常は通年標準稼働目安（~10–15+ yrs）を表示し、十分な長期低下傾向が観測された段階で実測傾き外挿へ自動切替します。\n・初期目安の根拠：",
+        { code: "LFP", target: "LFP" },
+        "（リン酸鉄リチウム）の一般的なサイクル寿命（約 4,000〜6,000 回・年 250〜330 cycles/yr 運用）とカレンダー経年（年 1〜2% 前後）から、10〜15年で SOH 80% 前後・実用下限 70% まで 15年以上を見込みます。\n・実測外挿の切替条件：BMS 実容量レジスタ（",
         { code: "0x5046" },
         "）は 0.1 kWh（約 0.75% SOH）刻みで更新されるため、初期の 1 ステップ変化（例: 13.3 → 13.2 kWh）を数週間分で直線外挿すると過大予測になります。これを防ぐため、180日以上かつ 0.3 kWh 以上の減少が観測された段階で実測傾き外挿へ切り替えます。",
       ],
@@ -293,6 +299,20 @@ function buildSiteHelpCatalog(
       title: "GUARANTEE FLOOR",
       section: "pv",
       segments: ["最低保証ライン（2026年 99.0% → 年-0.4% → 2055年度 87.4%）"],
+    },
+    LFP: {
+      key: "LFP",
+      title: "LFP",
+      section: "bms",
+      segments: [
+        "リン酸鉄リチウムイオン電池（Lithium Iron Phosphate / LiFePO₄）。熱安定性が高く発火リスクが極めて低い長寿命（約 4,000〜6,000 サイクル目安）な蓄電池化学系です。\nEP CUBE は 48直列構成（定格 13.3 kWh）を採用しており、",
+        { code: "SOC", target: "SOC" },
+        " 20〜85% の平坦域では電圧変化がごく緩やかなため ",
+        { code: "MID ΔmV", target: "MID_DELTA_MV" },
+        " による劣化・偏り監視に適する一方、端域（<20% / >85%）では電圧が急変して ",
+        { code: "MAX ΔmV", target: "MAX_DELTA_MV" },
+        " が開きやすい特性があります。",
+      ],
     },
     PV_RETENTION: {
       key: "PV_RETENTION",
@@ -365,7 +385,8 @@ function buildSiteHelpCatalog(
       title: "MID ΔmV",
       section: "bms",
       segments: [
-        "LFP 平坦域（",
+        { code: "LFP", target: "LFP" },
+        " 平坦域（",
         { code: "SOC", target: "SOC" },
         " 20〜85%・低負荷 |W| ≤ 400W）におけるセル間電位差 ΔmV。端域（KNEE）の一時的な分極誤差を除き、内部抵抗の偏り・自己放電増大・バランシング追従限界を直接捉える指標です。\n・正常（HEALTHY）：平均 ≤ 15 mV（理想 ≤ 5 mV）\n・注意（WATCH）：平均 15〜30 mV が継続\n・要確認（CHECK）：平均 > 30 mV（関連：",
         { code: "MAX ΔmV", target: "MAX_DELTA_MV" },
@@ -385,6 +406,19 @@ function buildSiteHelpCatalog(
         { code: "HIGH-ΔmV LOG", target: "ANOMALY_LOG" },
         " で特定セル固定の反復が見られる場合は要注意（関連：",
         { code: "MID ΔmV", target: "MID_DELTA_MV" },
+        "）。",
+      ],
+    },
+    TEMPERATURE_TREND: {
+      key: "TEMPERATURE_TREND",
+      title: "24H TEMPERATURE TREND",
+      tabLabel: "24H TEMP TREND",
+      section: "bms",
+      segments: [
+        "過去 24 時間の蓄電池内部温度センサー（T01〜T16）の推移に、天気情報（Open-Meteo）から取得した外気温（OUTDOOR・黄破線）を重ねて表示するチャートです。\n・正常の目安：16 センサーがほぼ同一帯（差 Δ < 5°C）にまとまって推移し、充放電負荷や外気温変化に穏やかに追従している状態。\n・注意・異常：特定センサーだけ突発的に上昇する局所発熱、センサー間差 ≥ 5°C や 40°C 超の高温域への到達、および冬季 5°C 以下での低温充電制限域への低下に注意してください（関連：",
+        { code: "LFP", target: "LFP" },
+        " / ",
+        { code: "SOC", target: "SOC" },
         "）。",
       ],
     },

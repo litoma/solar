@@ -2304,7 +2304,7 @@ async function queryDashboardRows(env: Env) {
     ),
     env.DB.prepare("SELECT COUNT(*) AS cnt FROM bms_cell_events"),
     env.DB.prepare(
-      "SELECT ts, temps_json FROM bms_snapshots WHERE ts >= ? AND temps_json IS NOT NULL ORDER BY ts ASC",
+      "SELECT s.ts, s.temps_json, COALESCE(m0.outdoor_temp_c, m1.outdoor_temp_c, m2.outdoor_temp_c) AS outdoor_temp_c FROM bms_snapshots s LEFT JOIN minute_samples m0 ON m0.ts = s.ts LEFT JOIN minute_samples m1 ON m1.ts = s.ts - 60 LEFT JOIN minute_samples m2 ON m2.ts = s.ts + 60 WHERE s.ts >= ? AND s.temps_json IS NOT NULL ORDER BY s.ts ASC",
     ).bind(tempSinceTs),
   ];
   try {
@@ -3086,11 +3086,16 @@ async function buildDashboard(
     (bmsTempHistoryResult?.results || []) as Array<{
       ts: number;
       temps_json: string | null;
+      outdoor_temp_c?: number | null;
     }>
   )
     .map((r) => ({
       ts: r.ts,
       temps: safeJsonArray(r.temps_json),
+      outdoorTempC:
+        typeof r.outdoor_temp_c === "number" && Number.isFinite(r.outdoor_temp_c)
+          ? Math.round(r.outdoor_temp_c * 10) / 10
+          : null,
     }))
     .filter((p) => p.temps.length > 0);
   const bmsHealth: BmsHealthPayload = {
