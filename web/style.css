@@ -1485,6 +1485,9 @@ model-viewer.pv-roof-viewer:not(:defined) > [slot^="hotspot-"] {
 .bms-pager > .pv-page {
   padding-left: 16px;
   padding-right: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
 }
 
 .bms-pager > .pv-page:first-child {
@@ -3361,6 +3364,130 @@ button.pv-inline-code.is-link:hover {
 
 .bms-temp-tt-val {
   font-variant-numeric: tabular-nums;
+}
+
+.bms-temp-live-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bms-temp-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.bms-temp-kpi {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  padding: 5px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-family: var(--font-mono);
+  min-width: 0;
+}
+
+.bms-temp-kpi-k {
+  font-size: 8.5px;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+.bms-temp-kpi-v {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  line-height: 1.1;
+}
+
+.bms-temp-kpi-v.is-cool {
+  color: var(--color-sell);
+}
+
+.bms-temp-kpi-v.is-warm,
+.bms-temp-kpi-v.is-outdoor {
+  color: var(--color-solar);
+}
+
+.bms-temp-sensor-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.bms-temp-sensor-cell {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  padding: 5px 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-family: var(--font-mono);
+  min-width: 0;
+}
+
+.bms-temp-sensor-cell.is-cool {
+  border-color: color-mix(in srgb, var(--color-sell) 45%, transparent);
+  background-color: color-mix(in srgb, var(--color-sell) 9%, var(--bg-surface));
+}
+
+.bms-temp-sensor-cell.is-warm {
+  border-color: color-mix(in srgb, var(--color-solar) 45%, transparent);
+  background-color: color-mix(in srgb, var(--color-solar) 10%, var(--bg-surface));
+}
+
+.bms-temp-sensor-cell.is-cold {
+  border-color: color-mix(in srgb, var(--status-info) 55%, transparent);
+  background-color: color-mix(in srgb, var(--status-info) 13%, var(--bg-surface));
+}
+
+.bms-temp-sensor-cell.is-hot {
+  border-color: color-mix(in srgb, var(--status-danger) 55%, transparent);
+  background-color: color-mix(in srgb, var(--status-danger) 14%, var(--bg-surface));
+}
+
+.bms-temp-sensor-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.bms-temp-sensor-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.bms-temp-sensor-id {
+  font-size: 8.5px;
+  color: var(--text-muted);
+  line-height: 1;
+}
+
+.bms-temp-sensor-val {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.bms-temp-sensor-unit {
+  font-size: 8.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-left: 0.5px;
 }
 
 .bms-health-wrap {
@@ -5782,6 +5909,58 @@ button.pv-inline-code.is-link:hover {
     font-size: 10.5px;
     padding: 3px 9px;
   }
+
+  .bms-temp-live-card {
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .bms-temp-kpi-row {
+    gap: 4px;
+  }
+
+  .bms-temp-kpi {
+    padding: 4px 2px;
+  }
+
+  .bms-temp-kpi-k {
+    font-size: 7.5px;
+  }
+
+  .bms-temp-kpi-v {
+    font-size: 10.5px;
+  }
+
+  .bms-temp-sensor-grid {
+    gap: 3px;
+  }
+
+  .bms-temp-sensor-cell {
+    border-radius: 5px;
+    padding: 4px 1px;
+    gap: 1.5px;
+  }
+
+  .bms-temp-sensor-top {
+    gap: 2px;
+  }
+
+  .bms-temp-sensor-dot {
+    width: 4px;
+    height: 4px;
+  }
+
+  .bms-temp-sensor-id {
+    font-size: 7.4px;
+  }
+
+  .bms-temp-sensor-val {
+    font-size: 10px;
+  }
+
+  .bms-temp-sensor-unit {
+    font-size: 7px;
+  }
 }
 
 @media (max-width: 390px) {
@@ -5835,6 +6014,26 @@ button.pv-inline-code.is-link:hover {
 
   .bms-dev-val {
     font-size: 7.5px;
+  }
+
+  .bms-temp-kpi-v {
+    font-size: 9.8px;
+  }
+
+  .bms-temp-sensor-grid {
+    gap: 2px;
+  }
+
+  .bms-temp-sensor-id {
+    font-size: 6.9px;
+  }
+
+  .bms-temp-sensor-val {
+    font-size: 9.4px;
+  }
+
+  .bms-temp-sensor-unit {
+    font-size: 6.5px;
   }
 }
 

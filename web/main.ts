@@ -1680,12 +1680,14 @@ function setupControls(): void {
   const bmsPager = document.getElementById("bms-pager");
   if (bmsSohPill && bmsPager) {
     bmsSohPill.addEventListener("click", () => {
+      const pageCount = Math.max(1, bmsPager.children.length);
       const pageIdx =
         bmsPager.clientWidth > 0
           ? Math.round(bmsPager.scrollLeft / bmsPager.clientWidth)
           : 0;
+      const nextIdx = (pageIdx + 1) % pageCount;
       bmsPager.scrollTo({
-        left: pageIdx === 1 ? 0 : bmsPager.clientWidth,
+        left: nextIdx * bmsPager.clientWidth,
         behavior: "smooth",
       });
     });

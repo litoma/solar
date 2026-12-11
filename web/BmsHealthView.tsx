@@ -264,7 +264,7 @@ export function BmsTempChartView({
             過去24時間の温度スナップショットを収集中です…
           </div>
         ) : (
-          <ResponsiveContainer width="100%" height={192}>
+          <ResponsiveContainer width="100%" height={212}>
             <LineChart
               data={chartData}
               margin={{ top: 10, right: 8, left: -14, bottom: 0 }}
@@ -337,6 +337,195 @@ export function BmsTempChartView({
         )}
       </div>
     </section>
+  );
+}
+
+function formatTempVal(v: number): string {
+  return Number.isInteger(v) ? String(v) : v.toFixed(1);
+}
+
+function resolveLiveThermalStats(
+  data: BmsHealthPayload | null,
+  liveCells?: BmsLiveCellSnapshot | null,
+) {
+  const history = data?.tempHistory ?? [];
+  const lastHist = history.length > 0 ? history[history.length - 1] : null;
+  const temps =
+    liveCells?.tempsC && liveCells.tempsC.length > 0
+      ? liveCells.tempsC.slice(0, TEMP_SENSOR_COUNT)
+      : lastHist?.temps
+        ? lastHist.temps.slice(0, TEMP_SENSOR_COUNT)
+        : [];
+  const outdoorTempC =
+    typeof liveCells?.outdoorTempC === "number" && Number.isFinite(liveCells.outdoorTempC)
+      ? liveCells.outdoorTempC
+      : typeof lastHist?.outdoorTempC === "number" && Number.isFinite(lastHist.outdoorTempC)
+        ? lastHist.outdoorTempC
+        : null;
+
+  if (temps.length === 0) {
+    return {
+      temps,
+      outdoorTempC,
+      minT: null as number | null,
+      maxT: null as number | null,
+      avgT: null as number | null,
+      deltaT: null as number | null,
+      statusMeta: { label: "COLLECTING", className: "is-collecting" },
+    };
+  }
+
+  let minT = temps[0];
+  let maxT = temps[0];
+  let sum = 0;
+  for (const t of temps) {
+    if (t < minT) minT = t;
+    if (t > maxT) maxT = t;
+    sum += t;
+  }
+  const avgT = sum / temps.length;
+  const deltaT = Math.round((maxT - minT) * 10) / 10;
+
+  let statusMeta = {
+    label: `NORMAL · Δ ${formatTempVal(deltaT)}°C`,
+    className: "is-healthy",
+  };
+  if (maxT >= 40) {
+    statusMeta = { label: "HIGH ≥ 40°C", className: "is-check" };
+  } else if (deltaT >= 5) {
+    statusMeta = {
+      label: `SPREAD Δ ${formatTempVal(deltaT)}°C`,
+      className: "is-watch",
+    };
+  } else if (minT <= 5) {
+    statusMeta = { label: "LOW ≤ 5°C", className: "is-watch" };
+  }
+
+  return { temps, outdoorTempC, minT, maxT, avgT, deltaT, statusMeta };
+}
+
+export function BmsTempView({
+  data,
+  liveCells,
+}: {
+  data: BmsHealthPayload | null;
+  liveCells?: BmsLiveCellSnapshot | null;
+}) {
+  const { temps, outdoorTempC, minT, maxT, avgT, deltaT, statusMeta } = useMemo(
+    () => resolveLiveThermalStats(data, liveCells),
+    [data, liveCells],
+  );
+
+  return (
+    <div className="bms-health-wrap bms-temp-wrap">
+      <BmsTempChartView data={data} liveCells={liveCells} />
+
+      <section className="summary-graph-block" aria-label="Live Pack Temperature Sensors">
+        <div className="summary-subpage-head">
+          <span className="summary-subpage-title">LIVE PACK TEMPERATURE (T01–T16)</span>
+          <span className={`pv-health-mini-pill ${statusMeta.className}`}>
+            {statusMeta.label}
+          </span>
+        </div>
+
+        <div className="sim-summary-card bms-temp-live-card">
+          <div className="bms-temp-kpi-row">
+            <div className="bms-temp-kpi">
+              <span className="bms-temp-kpi-k">MIN</span>
+              <span className="bms-temp-kpi-v is-cool">
+                <ScrambleNum value={minT !== null ? `${formatTempVal(minT)}°C` : "--"} />
+              </span>
+            </div>
+            <div className="bms-temp-kpi">
+              <span className="bms-temp-kpi-k">AVG</span>
+              <span className="bms-temp-kpi-v">
+                <ScrambleNum value={avgT !== null ? `${avgT.toFixed(1)}°C` : "--"} />
+              </span>
+            </div>
+            <div className="bms-temp-kpi">
+              <span className="bms-temp-kpi-k">MAX</span>
+              <span className="bms-temp-kpi-v is-warm">
+                <ScrambleNum value={maxT !== null ? `${formatTempVal(maxT)}°C` : "--"} />
+              </span>
+            </div>
+            <div className="bms-temp-kpi">
+              <span className="bms-temp-kpi-k">ΔT</span>
+              <span className="bms-temp-kpi-v">
+                <ScrambleNum value={deltaT !== null ? `${formatTempVal(deltaT)}°C` : "--"} />
+              </span>
+            </div>
+            <div className="bms-temp-kpi">
+              <span className="bms-temp-kpi-k">OUTDOOR</span>
+              <span className="bms-temp-kpi-v is-outdoor">
+                <ScrambleNum
+                  value={outdoorTempC !== null ? `${outdoorTempC.toFixed(1)}°C` : "--"}
+                />
+              </span>
+            </div>
+          </div>
+
+          <div className="bms-temp-sensor-grid">
+            {Array.from({ length: TEMP_SENSOR_COUNT }, (_, idx) => {
+              const val = idx < temps.length ? temps[idx] : null;
+              const stroke = getTempSensorStroke(idx);
+              const tag = `T${String(idx + 1).padStart(2, "0")}`;
+              const isHot = val !== null && val >= 40;
+              const isCold = val !== null && val <= 5;
+              const isWarmPeak =
+                val !== null &&
+                !isHot &&
+                !isCold &&
+                deltaT !== null &&
+                deltaT > 0 &&
+                val === maxT;
+              const isCoolLow =
+                val !== null &&
+                !isHot &&
+                !isCold &&
+                deltaT !== null &&
+                deltaT > 0 &&
+                val === minT;
+              const cellCls = [
+                "bms-temp-sensor-cell",
+                isHot
+                  ? "is-hot"
+                  : isCold
+                    ? "is-cold"
+                    : isWarmPeak
+                      ? "is-warm"
+                      : isCoolLow
+                        ? "is-cool"
+                        : "",
+              ]
+                .filter(Boolean)
+                .join(" ");
+              return (
+                <div key={tag} className={cellCls}>
+                  <span className="bms-temp-sensor-top">
+                    <span
+                      className="bms-temp-sensor-dot"
+                      style={{ backgroundColor: stroke }}
+                      aria-hidden="true"
+                    />
+                    <span className="bms-temp-sensor-id">{tag}</span>
+                  </span>
+                  <span className="bms-temp-sensor-val">
+                    {val !== null ? (
+                      <>
+                        {formatTempVal(val)}
+                        <span className="bms-temp-sensor-unit">°C</span>
+                      </>
+                    ) : (
+                      "--"
+                    )}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -1830,9 +2019,6 @@ export function BmsCellsView({
           )}
         </div>
       </section>
-
-      {/* 3段目: 24時間 16温度センサー & 外気温推移 */}
-      <BmsTempChartView data={data} liveCells={liveCells} />
     </div>
   );
 }
@@ -1854,6 +2040,7 @@ export function BmsHealthView({
         ratedCapFallback={ratedCapFallback}
         liveCells={liveCells}
       />
+      <BmsTempView data={data} liveCells={liveCells} />
     </div>
   );
 }
@@ -1887,5 +2074,9 @@ export function mountOrUpdateBmsHealthView(
       ratedCapFallback={ratedCapFallback}
       liveCells={liveCells}
     />,
+  );
+  mountBmsRoot(
+    "bms-temp-root",
+    <BmsTempView data={data} liveCells={liveCells} />,
   );
 }

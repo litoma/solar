@@ -869,7 +869,7 @@
 
     <div id="payback-dots-root" class="payback-dots-slot"></div>
 
-    <!-- 5. BMS STATUS ウィジェット (1ページ目: SOH/サイクル/劣化トレンド / 2ページ目: 48セルマップ+高誤差イベント+24時間温度推移) -->
+    <!-- 5. BMS STATUS ウィジェット (1ページ目: SOH/サイクル/劣化トレンド / 2ページ目: 48セルマップ+高誤差イベント / 3ページ目: 24時間温度推移+16センサー現在温度) -->
     <section class="ef-shell ef-shell-battery" aria-label="BMS Status Monitor">
       <header class="ef-header">
         <div class="ef-header-left">
@@ -884,7 +884,7 @@
           <h2 class="ef-title ef-title-battery">BMS STATUS</h2>
         </div>
         <button type="button" class="ef-pill ef-pill-battery bms-soh-pill-btn" id="bms-soh-pill"
-          title="蓄電池 SOH / 48セル詳細ページへ切替">SOH --%</button>
+          title="BMS ページ切替 (SOH・セル・温度)">SOH --%</button>
       </header>
 
       <div class="ef-canvas ef-canvas-bms">
@@ -894,9 +894,14 @@
             <div id="bms-overview-root"></div>
           </div>
 
-          <!-- 2ページ目: 48セル現在値・生涯偏差マップ + 高誤差イベントログ + 24時間温度推移 -->
+          <!-- 2ページ目: 48セル現在値・生涯偏差マップ + 高誤差イベントログ -->
           <div class="pv-page bms-health-page">
             <div id="bms-health-root"></div>
+          </div>
+
+          <!-- 3ページ目: 24時間温度推移 + 16温度センサー現在値 -->
+          <div class="pv-page bms-temp-page">
+            <div id="bms-temp-root"></div>
           </div>
         </div>
       </div>
@@ -907,6 +912,8 @@
         data-page="0"></button>
       <button type="button" role="tab" aria-selected="false" aria-label="ページ 2" class="pv-dot"
         data-page="1"></button>
+      <button type="button" role="tab" aria-selected="false" aria-label="ページ 3" class="pv-dot"
+        data-page="2"></button>
     </div>
 
     <footer class="site-footer" aria-label="Site Footer">
