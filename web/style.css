@@ -3459,10 +3459,71 @@ button.pv-inline-code.is-link:hover {
   font-weight: 600;
 }
 
-.bms-cycle-sub {
+.bms-cycle-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.bms-cycle-flow-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(66px, auto);
+  align-items: center;
+  gap: 8px;
   font-family: var(--font-mono);
   font-size: 10.5px;
-  color: var(--text-secondary);
+  line-height: 1.15;
+}
+
+.bms-cycle-flow-k {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bms-cycle-flow-k.is-chg {
+  color: var(--color-battery);
+}
+
+.bms-cycle-flow-k.is-dis {
+  color: var(--color-use);
+}
+
+.bms-cycle-flow-track {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.bms-cycle-flow-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.bms-cycle-flow-fill.is-chg {
+  background: linear-gradient(90deg, var(--color-battery-fill-2), var(--color-battery-stroke));
+}
+
+.bms-cycle-flow-fill.is-dis {
+  background: linear-gradient(90deg, var(--color-use-stroke), var(--progress-ok-end));
+}
+
+.bms-cycle-flow-v {
+  text-align: right;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .bms-balance-split {
@@ -5664,48 +5725,33 @@ button.pv-inline-code.is-link:hover {
   }
 
   .bms-cell-map-card {
-    padding: 8px 6px;
+    padding: 9px 10px;
   }
 
   .bms-modules-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
+    grid-template-columns: 1fr;
+    gap: 6px;
   }
 
   .bms-module-box {
-    padding: 4px 3px;
-    border-radius: 8px;
-    gap: 3px;
-  }
-
-  .bms-module-label {
-    font-size: 7.4px;
-    letter-spacing: 0;
-    white-space: nowrap;
+    padding: 6px;
   }
 
   .bms-module-cells {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 2px;
-  }
-
-  .bms-dev-cell {
-    border-radius: 4px;
-    padding: 3px 0;
-    gap: 1px;
-    letter-spacing: -0.03em;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 3px;
   }
 
   .bms-dev-id {
-    font-size: 6.6px;
+    font-size: 7.5px;
   }
 
   .bms-dev-mv {
-    font-size: 7.4px;
+    font-size: 9px;
   }
 
   .bms-dev-val {
-    font-size: 6.8px;
+    font-size: 8px;
   }
 
   .bms-event-table th,
@@ -5779,28 +5825,16 @@ button.pv-inline-code.is-link:hover {
     font-size: 12px;
   }
 
-  .bms-modules-grid {
-    gap: 3px;
-  }
-
-  .bms-module-label {
-    font-size: 6.8px;
-  }
-
   .bms-module-cells {
-    gap: 1.5px;
-  }
-
-  .bms-dev-id {
-    font-size: 6.1px;
+    gap: 2px;
   }
 
   .bms-dev-mv {
-    font-size: 6.9px;
+    font-size: 8.5px;
   }
 
   .bms-dev-val {
-    font-size: 6.3px;
+    font-size: 7.5px;
   }
 }
 

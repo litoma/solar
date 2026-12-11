@@ -252,8 +252,8 @@ export function BmsTempChartView({
           </span>
           <span className="summary-legend-item">
             <span
-              className="summary-legend-line is-dashed"
-              style={{ color: CSS_VAR.solar }}
+              className="summary-legend-line"
+              style={{ backgroundColor: CSS_VAR.solar }}
             />
             <span style={{ color: CSS_VAR.solar }}>OUTDOOR</span>
           </span>
@@ -327,7 +327,6 @@ export function BmsTempChartView({
                 name="OUTDOOR"
                 stroke={CSS_VAR.solar}
                 strokeWidth={1.8}
-                strokeDasharray="4 3"
                 dot={false}
                 activeDot={{ r: 3, fill: CSS_VAR.solar, strokeWidth: 0 }}
                 connectNulls={true}
@@ -594,7 +593,8 @@ export function BmsOverviewView({
           <div className="pv-health-top-row">
             <span className="pv-health-card-kicker">CYCLES &amp; EFFICIENCY</span>
             <span className="ef-outline-badge bms-snap-badge">
-              稼働 <ScrambleNum value={String(proj.flowActiveDays)} />日
+              <ScrambleNum value={String(proj.flowActiveDays)} /> ACTIVE{" "}
+              {proj.flowActiveDays === 1 ? "DAY" : "DAYS"}
             </span>
           </div>
 
@@ -613,10 +613,41 @@ export function BmsOverviewView({
             ) : null}
           </div>
 
-          <div className="bms-cycle-sub">
-            累積 充電 <ScrambleNum value={health.totalChargeKwh.toFixed(1)} /> kWh · 放電{" "}
-            <ScrambleNum value={health.totalDischargeKwh.toFixed(1)} /> kWh
-          </div>
+          {(() => {
+            const flowMaxKwh = Math.max(health.totalChargeKwh, health.totalDischargeKwh, 0);
+            const chgBarPct =
+              flowMaxKwh > 0 ? Math.min(100, (health.totalChargeKwh / flowMaxKwh) * 100) : 0;
+            const disBarPct =
+              flowMaxKwh > 0 ? Math.min(100, (health.totalDischargeKwh / flowMaxKwh) * 100) : 0;
+            return (
+              <div className="bms-cycle-flow">
+                <div className="bms-cycle-flow-row">
+                  <span className="bms-cycle-flow-k is-chg">累積充電</span>
+                  <span className="bms-cycle-flow-track" aria-hidden="true">
+                    <span
+                      className="bms-cycle-flow-fill is-chg"
+                      style={{ width: `${chgBarPct.toFixed(1)}%` }}
+                    />
+                  </span>
+                  <span className="bms-cycle-flow-v">
+                    <ScrambleNum value={health.totalChargeKwh.toFixed(1)} /> kWh
+                  </span>
+                </div>
+                <div className="bms-cycle-flow-row">
+                  <span className="bms-cycle-flow-k is-dis">累積放電</span>
+                  <span className="bms-cycle-flow-track" aria-hidden="true">
+                    <span
+                      className="bms-cycle-flow-fill is-dis"
+                      style={{ width: `${disBarPct.toFixed(1)}%` }}
+                    />
+                  </span>
+                  <span className="bms-cycle-flow-v">
+                    <ScrambleNum value={health.totalDischargeKwh.toFixed(1)} /> kWh
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="bms-health-kv-grid">
             <div className="bms-health-kv">
