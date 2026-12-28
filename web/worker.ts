@@ -2455,6 +2455,7 @@ async function buildDashboard(
       days: number;
     }
   > = {};
+  const dailyByDate = new Map<string, DailySummaryRow>();
   const byYearMonth: Record<
     string,
     {
@@ -2471,6 +2472,7 @@ async function buildDashboard(
   const sellStartYm = cfg.sellStartDate.slice(0, 7);
   for (const d of dailyRows) {
     if (!d.jst_date) continue;
+    dailyByDate.set(d.jst_date, d);
     const ym = d.jst_date.slice(0, 7);
     const sKwh = Math.max(0, d.solar_kwh ?? 0);
     const eKwh = Math.max(0, d.sell_kwh ?? 0);
@@ -2680,6 +2682,57 @@ async function buildDashboard(
     });
   }
 
+  const dailyTotals = {
+    days: Array.from({ length: 30 }, (_, idx) => {
+      const offset = 29 - idx;
+      const dayIso = new Date((refDayStartSec - offset * 86400) * 1000)
+        .toISOString()
+        .slice(0, 10);
+      const label = dayIso.slice(5).replace("-", "/");
+      const src = dailyByDate.get(dayIso);
+      const hasData = Boolean(
+        src &&
+          ((src.samples ?? 0) > 0 ||
+            (src.solar_kwh ?? 0) > 0 ||
+            (src.load_kwh ?? 0) > 0 ||
+            (src.buy_kwh ?? 0) > 0 ||
+            (src.sell_kwh ?? 0) > 0),
+      );
+      if (!src || !hasData) {
+        return {
+          ym: dayIso,
+          detailLabel: dayIso,
+          label,
+          hasData: false,
+          solar: null,
+          use: null,
+          buy: null,
+          sell: null,
+          loss: null,
+        };
+      }
+      const sKwh = Math.max(0, src.solar_kwh ?? 0);
+      const lKwh = Math.max(0, src.load_kwh ?? 0);
+      const bKwh = Math.max(0, src.buy_kwh ?? 0);
+      const eKwh = Math.max(0, src.sell_kwh ?? 0);
+      const battChg = Math.max(0, src.batt_chg_kwh ?? 0);
+      const battDischg = Math.max(0, src.batt_dischg_kwh ?? 0);
+      return {
+        ym: dayIso,
+        detailLabel: dayIso,
+        label,
+        hasData: true,
+        solar: round2(sKwh),
+        use: round2(lKwh),
+        buy: round2(bKwh),
+        sell: round2(eKwh),
+        loss: round2(
+          Math.max(0, sKwh + battDischg + bKwh - lKwh - battChg - eKwh),
+        ),
+      };
+    }),
+  };
+
   const monthlyTotals = {
     months: rollingMonths.map(({ ym, label }) => {
       const src = rollingMap.get(ym);
@@ -2794,9 +2847,9 @@ async function buildDashboard(
     weather = await fetchWeather(cfg.latitude, cfg.longitude);
   }
 
-  const [monthlyAvgKwh, todayBuckets] = await Promise.all([
+  const [monthlyAvgKwh, recentBuckets] = await Promise.all([
     queryCheckpointMonthlyAvg(env.DB, refTs, tzSec, todayJst),
-    queryTodayFlowBuckets(
+    queryRecentFlowBuckets(
       env.DB,
       refTs,
       tzSec,
@@ -2804,6 +2857,8 @@ async function buildDashboard(
       Boolean(today && (today.samples ?? 0) > 0),
     ),
   ]);
+  const todayBuckets = recentBuckets.filter((b) => b.jst_date === todayJst);
+  const hourlyTotals = buildHourly24Totals(recentBuckets, refTs, tzSec);
 
   const solarTodayTarget = round2(
     Math.max(0, Number(latest?.solar_day_kwh ?? today?.solar_kwh ?? 0)),
@@ -3139,6 +3194,8 @@ async function buildDashboard(
     todayBatteryDischgKwh,
     todayFlows,
     monthlyAvgKwh,
+    hourlyTotals,
+    dailyTotals,
     monthlyTotals,
     monthlyActualKwh,
     monthlyActualByYear,
@@ -3176,20 +3233,122 @@ interface DailyFlowEdge {
   kwh: number;
 }
 
-async function queryTodayFlowBuckets(
+interface RecentFlowBucket extends TodayFlowBucket {
+  jst_date: string;
+}
+
+function buildHourly24Totals(
+  buckets: TodayFlowBucket[],
+  refTs: number,
+  tzSec: number,
+) {
+  const round2 = (v: number) => Math.round(v * 100) / 100;
+  const curHourIdx = Math.floor((refTs + tzSec) / 3600);
+  const startHourIdx = curHourIdx - 23;
+  const byHour = new Map<
+    number,
+    {
+      cnt: number;
+      sol: number;
+      bIn: number;
+      buy: number;
+      useW: number;
+      bOut: number;
+      sell: number;
+    }
+  >();
+
+  for (const b of buckets) {
+    const h = Math.floor(b.bkt / 4);
+    if (h < startHourIdx || h > curHourIdx) continue;
+    const acc = byHour.get(h) ?? {
+      cnt: 0,
+      sol: 0,
+      bIn: 0,
+      buy: 0,
+      useW: 0,
+      bOut: 0,
+      sell: 0,
+    };
+    acc.cnt += Math.max(0, b.cnt ?? 0);
+    acc.sol += Math.max(0, b.sol ?? 0);
+    acc.bIn += Math.max(0, b.b_in ?? 0);
+    acc.buy += Math.max(0, b.buy ?? 0);
+    acc.useW += Math.max(0, b.use_w ?? 0);
+    acc.bOut += Math.max(0, b.b_out ?? 0);
+    acc.sell += Math.max(0, b.sell ?? 0);
+    byHour.set(h, acc);
+  }
+
+  const hours = [];
+  for (let h = startHourIdx; h <= curHourIdx; h++) {
+    const d = new Date(h * 3600 * 1000);
+    const dateIso = d.toISOString().slice(0, 10);
+    const hh = String(d.getUTCHours()).padStart(2, "0");
+    const nextHh = String((d.getUTCHours() + 1) % 24).padStart(2, "0");
+    const label = `${hh}:00`;
+    const detailLabel = `${dateIso.slice(5).replace("-", "/")} ${hh}:00–${nextHh}:00`;
+    const ym = `${dateIso} ${label}`;
+    const acc = byHour.get(h);
+    if (!acc || acc.cnt <= 0) {
+      hours.push({
+        ym,
+        detailLabel,
+        label,
+        hasData: false,
+        solar: null,
+        use: null,
+        buy: null,
+        sell: null,
+        loss: null,
+      });
+      continue;
+    }
+    hours.push({
+      ym,
+      detailLabel,
+      label,
+      hasData: true,
+      solar: round2(acc.sol),
+      use: round2(acc.useW),
+      buy: round2(acc.buy),
+      sell: round2(acc.sell),
+      loss: round2(
+        Math.max(0, acc.sol + acc.bIn + acc.buy - acc.useW - acc.bOut - acc.sell),
+      ),
+    });
+  }
+  return { hours };
+}
+
+async function queryRecentFlowBuckets(
   db: D1Database,
   refTs: number,
   tzSec: number,
   todayJst: string,
   hasTodaySamples: boolean,
-): Promise<TodayFlowBucket[]> {
+): Promise<RecentFlowBucket[]> {
+  const curHourIdx = Math.floor((refTs + tzSec) / 3600);
+  const startHourIdx = curHourIdx - 23;
+  const minBkt24h = startHourIdx * 4;
+  const maxBkt24h = curHourIdx * 4 + 3;
+  const refDayStartSec = Math.floor((refTs + tzSec) / 86400) * 86400;
+  const todayBktStart = Math.floor(refDayStartSec / 900);
+  const minBkt = Math.min(minBkt24h, todayBktStart);
+  const startDateJst = new Date(startHourIdx * 3600 * 1000)
+    .toISOString()
+    .slice(0, 10);
+  const dateKeys =
+    startDateJst === todayJst ? [todayJst] : [startDateJst, todayJst];
+  const placeholders = dateKeys.map(() => "?").join(", ");
+
   try {
     const res = await db
       .prepare(
-        "SELECT bkt, cnt, sol, b_in, buy, use_w, b_out, sell FROM daily_flow_buckets WHERE jst_date = ? ORDER BY bkt",
+        `SELECT jst_date, bkt, cnt, sol, b_in, buy, use_w, b_out, sell FROM daily_flow_buckets WHERE jst_date IN (${placeholders}) AND bkt >= ? AND bkt <= ? ORDER BY bkt`,
       )
-      .bind(todayJst)
-      .all<TodayFlowBucket>();
+      .bind(...dateKeys, minBkt, maxBkt24h)
+      .all<RecentFlowBucket>();
     if (res.results && res.results.length > 0) {
       return res.results;
     }
@@ -3203,23 +3362,23 @@ async function queryTodayFlowBuckets(
   }
 
   // 初回デプロイ直後など daily_flow_buckets 未初期化時のみ minute_samples にフォールバック
-  const refDayStartSec = Math.floor((refTs + tzSec) / 86400) * 86400;
-  const startUtc = refDayStartSec - tzSec;
-  const endUtc = startUtc + 86400;
+  const startUtc = Math.min(minBkt24h * 900, refDayStartSec) - tzSec;
+  const endUtc = (maxBkt24h + 1) * 900 - tzSec;
   const sql =
-    "SELECT CAST((ts + ?) / 900 AS INTEGER) AS bkt, COUNT(*) AS cnt, " +
+    "SELECT date(ts + ?, 'unixepoch') AS jst_date, " +
+    "CAST((ts + ?) / 900 AS INTEGER) AS bkt, COUNT(*) AS cnt, " +
     "SUM(MAX(0.0, COALESCE(solar_w, 0))) / 60000.0 AS sol, " +
     "SUM(CASE WHEN COALESCE(batt_w, 0) >= 15 THEN batt_w ELSE 0.0 END) / 60000.0 AS b_in, " +
     "SUM(CASE WHEN COALESCE(grid_w, 0) > 0 THEN grid_w ELSE 0.0 END) / 60000.0 AS buy, " +
     "SUM(MAX(0.0, COALESCE(load_w, 0))) / 60000.0 AS use_w, " +
     "SUM(CASE WHEN COALESCE(batt_w, 0) <= -15 THEN -batt_w ELSE 0.0 END) / 60000.0 AS b_out, " +
     "SUM(CASE WHEN COALESCE(grid_w, 0) < 0 THEN -grid_w ELSE 0.0 END) / 60000.0 AS sell " +
-    "FROM minute_samples WHERE ts >= ? AND ts < ? GROUP BY bkt ORDER BY bkt";
+    "FROM minute_samples WHERE ts >= ? AND ts < ? GROUP BY jst_date, bkt ORDER BY bkt";
   try {
     const res = await db
       .prepare(sql)
-      .bind(tzSec, startUtc, endUtc)
-      .all<TodayFlowBucket>();
+      .bind(tzSec, tzSec, startUtc, endUtc)
+      .all<RecentFlowBucket>();
     return res.results || [];
   } catch (err) {
     if (err instanceof Error && /no such table/i.test(err.message)) {

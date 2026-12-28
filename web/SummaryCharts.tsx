@@ -34,6 +34,7 @@ export interface DailyBalanceInput {
 
 export interface MonthlyTotalPoint {
   ym: string;
+  detailLabel?: string;
   label: string;
   hasData: boolean;
   solar: number | null;
@@ -41,6 +42,14 @@ export interface MonthlyTotalPoint {
   buy: number | null;
   sell: number | null;
   loss: number | null;
+}
+
+export interface HourlyTotalsData {
+  hours: MonthlyTotalPoint[];
+}
+
+export interface DailyTotalsData {
+  days: MonthlyTotalPoint[];
 }
 
 export interface MonthlyTotalsData {
@@ -858,20 +867,28 @@ function DailySankeyChart({
   );
 }
 
+type SummaryTotalRange = "24h" | "1m" | "365d";
+
 interface MonthlyTooltipProps {
   active?: boolean;
   payload?: Array<{
     payload?: MonthlyTotalPoint;
   }>;
+  decimals?: number;
 }
 
-function CustomMonthlyTooltip({ active, payload }: MonthlyTooltipProps) {
+function CustomMonthlyTooltip({
+  active,
+  payload,
+  decimals = 1,
+}: MonthlyTooltipProps) {
   if (!active || !payload || !payload.length || !payload[0].payload) return null;
   const pt = payload[0].payload;
-  const fmt = (v: number | null) => (v !== null ? `${v.toFixed(1)} kWh` : "--");
+  const fmt = (v: number | null) =>
+    v !== null ? `${v.toFixed(decimals)} kWh` : "--";
   return (
     <div className="sim-tooltip">
-      <div className="sim-tooltip-title">{pt.ym || pt.label}</div>
+      <div className="sim-tooltip-title">{pt.detailLabel || pt.ym || pt.label}</div>
       <div className="sim-tooltip-row">
         <span className="sim-tooltip-label" style={{ color: COLOR_SOLAR_TEXT }}>
           SOLAR:
@@ -906,16 +923,45 @@ function CustomMonthlyTooltip({ active, payload }: MonthlyTooltipProps) {
   );
 }
 
+const TOTAL_RANGE_META: Record<
+  SummaryTotalRange,
+  { title: string; ariaLabel: string; buttonLabel: string; decimals: number }
+> = {
+  "24h": {
+    title: "HOURLY TOTAL (LAST 24H)",
+    ariaLabel: "Hourly Total (Last 24H)",
+    buttonLabel: "24H",
+    decimals: 2,
+  },
+  "1m": {
+    title: "DAILY TOTAL (LAST 30D)",
+    ariaLabel: "Daily Total (Last 30D)",
+    buttonLabel: "1M",
+    decimals: 1,
+  },
+  "365d": {
+    title: "MONTHLY TOTAL (LAST 365D)",
+    ariaLabel: "Monthly Total (Last 365D)",
+    buttonLabel: "365D",
+    decimals: 1,
+  },
+};
+
 function SummaryCombinedView({
   balance,
+  hourly,
+  daily,
   monthly,
   currentMonth,
 }: {
   balance: DailyBalanceInput;
+  hourly: HourlyTotalsData;
+  daily: DailyTotalsData;
   monthly: MonthlyTotalsData;
   currentMonth: number;
 }) {
   const subpageRef = useRef<HTMLDivElement | null>(null);
+  const [totalRange, setTotalRange] = useState<SummaryTotalRange>("24h");
   const initialSubpageW =
     typeof window !== "undefined"
       ? window.innerWidth <= 680
@@ -933,11 +979,19 @@ function SummaryCombinedView({
   const sankeyH = Math.round(availPlotH * 0.52);
   const areaH = availPlotH - sankeyH;
 
-  // 直近1年間 (365日) 月別総量データ (SOLAR, USE, BUY, SELL, LOSS)
-  const points = monthly.months || [];
+  // 直近24時間 / 直近1か月(30日) / 直近365日 の切替データ
+  const rangeMeta = TOTAL_RANGE_META[totalRange];
+  const points =
+    totalRange === "24h"
+      ? hourly.hours || []
+      : totalRange === "1m"
+        ? daily.days || []
+        : monthly.months || [];
   const currentLabel = MONTH_LABELS[(currentMonth ?? 1) - 1] ?? "";
   const hasCurrentMonthPoint =
-    Boolean(currentLabel) && points.some((p) => p.label === currentLabel);
+    totalRange === "365d" &&
+    Boolean(currentLabel) &&
+    points.some((p) => p.label === currentLabel);
 
   const monthlyLegendItems = [
     { label: "SOLAR", color: COLOR_SOLAR_TEXT },
@@ -960,10 +1014,30 @@ function SummaryCombinedView({
         </div>
       </section>
 
-      {/* 下段グラフ: 直近1年間(365日)の月別総量面グラフ */}
-      <section className="summary-graph-block" aria-label="Monthly Total (Last 365D)">
-        <div className="summary-subpage-head">
-          <span className="summary-subpage-title">MONTHLY TOTAL (LAST 365D)</span>
+      {/* 下段グラフ: 直近24時間 / 直近1か月 / 直近365日 総量面グラフ */}
+      <section className="summary-graph-block" aria-label={rangeMeta.ariaLabel}>
+        <div className="summary-subpage-head summary-total-head">
+          <span className="summary-subpage-title">{rangeMeta.title}</span>
+          <div
+            className="bms-filter-tabs summary-filter-tabs"
+            role="tablist"
+            aria-label="積算期間切替"
+          >
+            {(["24h", "1m", "365d"] as const).map((key) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={totalRange === key}
+                className={`bms-filter-tab summary-filter-tab${
+                  totalRange === key ? " is-active" : ""
+                }`}
+                onClick={() => setTotalRange(key)}
+              >
+                {TOTAL_RANGE_META[key].buttonLabel}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="sim-chart-box summary-chart-box">
@@ -978,163 +1052,191 @@ function SummaryCombinedView({
               </span>
             ))}
           </div>
-          <ResponsiveContainer width="100%" height={areaH}>
-            <AreaChart
-              data={points}
-              margin={{ top: 20, right: 16, left: -10, bottom: 2 }}
+          {points.length === 0 ? (
+            <div
+              className="bms-empty-note summary-chart-empty"
+              style={{ height: `${areaH}px` }}
             >
-              <defs>
-                <linearGradient id="grad-summary-solar" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={COLOR_SOLAR_TEXT} stopOpacity={0.28} />
-                  <stop offset="95%" stopColor={COLOR_SOLAR_TEXT} stopOpacity={0.02} />
-                </linearGradient>
-                <linearGradient id="grad-summary-use" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={COLOR_USE_TEXT} stopOpacity={0.25} />
-                  <stop offset="95%" stopColor={COLOR_USE_TEXT} stopOpacity={0.02} />
-                </linearGradient>
-                <linearGradient id="grad-summary-buy" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={COLOR_BUY} stopOpacity={0.26} />
-                  <stop offset="95%" stopColor={COLOR_BUY} stopOpacity={0.02} />
-                </linearGradient>
-                <linearGradient id="grad-summary-sell" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={COLOR_SELL_TEXT} stopOpacity={0.24} />
-                  <stop offset="95%" stopColor={COLOR_SELL_TEXT} stopOpacity={0.02} />
-                </linearGradient>
-                <linearGradient id="grad-summary-loss" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={COLOR_LOSS_TEXT} stopOpacity={0.20} />
-                  <stop offset="95%" stopColor={COLOR_LOSS_TEXT} stopOpacity={0.02} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid stroke={CSS_VAR.borderSubtle} strokeDasharray="3 3" vertical={false} />
-              <XAxis
-                dataKey="label"
-                interval={0}
-                tick={(tickProps: {
-                  x?: number | string;
-                  y?: number | string;
-                  payload?: { value?: string };
-                }) => {
-                  const tx = Number(tickProps.x ?? 0);
-                  const ty = Number(tickProps.y ?? 0);
-                  const val = String(tickProps.payload?.value ?? "");
-                  const isCurrent = val === currentLabel;
-                  return (
-                    <text
-                      x={tx}
-                      y={ty + 9}
-                      textAnchor="middle"
-                      fill={isCurrent ? COLOR_SOLAR_TEXT : CSS_VAR.textSecondary}
-                      fontSize={10.5}
-                      fontWeight={isCurrent ? 700 : 400}
-                      fontFamily="JetBrains Mono, monospace"
-                    >
-                      {val}
-                    </text>
-                  );
-                }}
-                axisLine={{ stroke: CSS_VAR.borderDefault }}
-                tickLine={false}
-              />
-              {hasCurrentMonthPoint ? (
-                <ReferenceLine
-                  x={currentLabel}
-                  stroke={COLOR_SOLAR_TEXT}
-                  strokeWidth={1}
-                  strokeOpacity={0.75}
+              積算データを収集中です…
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height={areaH}>
+              <AreaChart
+                key={totalRange}
+                data={points}
+                margin={{ top: 20, right: 16, left: -10, bottom: 2 }}
+              >
+                <defs>
+                  <linearGradient id="grad-summary-solar" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={COLOR_SOLAR_TEXT} stopOpacity={0.28} />
+                    <stop offset="95%" stopColor={COLOR_SOLAR_TEXT} stopOpacity={0.02} />
+                  </linearGradient>
+                  <linearGradient id="grad-summary-use" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={COLOR_USE_TEXT} stopOpacity={0.25} />
+                    <stop offset="95%" stopColor={COLOR_USE_TEXT} stopOpacity={0.02} />
+                  </linearGradient>
+                  <linearGradient id="grad-summary-buy" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={COLOR_BUY} stopOpacity={0.26} />
+                    <stop offset="95%" stopColor={COLOR_BUY} stopOpacity={0.02} />
+                  </linearGradient>
+                  <linearGradient id="grad-summary-sell" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={COLOR_SELL_TEXT} stopOpacity={0.24} />
+                    <stop offset="95%" stopColor={COLOR_SELL_TEXT} stopOpacity={0.02} />
+                  </linearGradient>
+                  <linearGradient id="grad-summary-loss" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={COLOR_LOSS_TEXT} stopOpacity={0.2} />
+                    <stop offset="95%" stopColor={COLOR_LOSS_TEXT} stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid
+                  stroke={CSS_VAR.borderSubtle}
+                  strokeDasharray="3 3"
+                  vertical={false}
                 />
-              ) : null}
-              <YAxis
-                width={44}
-                tick={{
-                  fill: CSS_VAR.textMuted,
-                  fontSize: 11,
-                  fontFamily: "JetBrains Mono, monospace",
-                }}
-                axisLine={false}
-                tickLine={false}
-                label={(props: {
-                  viewBox?: { x?: number; y?: number; width?: number };
-                }) => {
-                  const vbX = Number(props.viewBox?.x ?? 0);
-                  const vbY = Number(props.viewBox?.y ?? 20);
-                  const vbW = Number(props.viewBox?.width ?? 44);
-                  return (
-                    <text
-                      x={vbX + vbW - 8}
-                      y={vbY - 9}
-                      textAnchor="end"
-                      fill={CSS_VAR.textMuted}
-                      fontSize={10.5}
-                      fontFamily="JetBrains Mono, monospace"
-                    >
-                      kWh
-                    </text>
-                  );
-                }}
-              />
-              <Tooltip content={<CustomMonthlyTooltip />} />
-              <Area
-                type="monotone"
-                name="SOLAR"
-                dataKey="solar"
-                stroke={COLOR_SOLAR_TEXT}
-                strokeWidth={1.5}
-                fill="url(#grad-summary-solar)"
-                dot={false}
-                activeDot={{ r: 4 }}
-                connectNulls={false}
-                isAnimationActive={false}
-              />
-              <Area
-                type="monotone"
-                name="USE"
-                dataKey="use"
-                stroke={COLOR_USE_TEXT}
-                strokeWidth={1.5}
-                fill="url(#grad-summary-use)"
-                dot={false}
-                activeDot={{ r: 4 }}
-                connectNulls={false}
-                isAnimationActive={false}
-              />
-              <Area
-                type="monotone"
-                name="BUY"
-                dataKey="buy"
-                stroke={COLOR_BUY}
-                strokeWidth={1.5}
-                fill="url(#grad-summary-buy)"
-                dot={false}
-                activeDot={{ r: 4 }}
-                connectNulls={false}
-                isAnimationActive={false}
-              />
-              <Area
-                type="monotone"
-                name="SELL"
-                dataKey="sell"
-                stroke={COLOR_SELL_TEXT}
-                strokeWidth={1.5}
-                fill="url(#grad-summary-sell)"
-                dot={false}
-                activeDot={{ r: 4 }}
-                connectNulls={false}
-                isAnimationActive={false}
-              />
-              <Area
-                type="monotone"
-                name="LOSS"
-                dataKey="loss"
-                stroke={COLOR_LOSS_TEXT}
-                strokeWidth={1.5}
-                fill="url(#grad-summary-loss)"
-                dot={false}
-                activeDot={{ r: 4 }}
-                connectNulls={false}
-                isAnimationActive={false}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
+                {totalRange === "365d" ? (
+                  <XAxis
+                    dataKey="label"
+                    interval={0}
+                    tick={(tickProps: {
+                      x?: number | string;
+                      y?: number | string;
+                      payload?: { value?: string };
+                    }) => {
+                      const tx = Number(tickProps.x ?? 0);
+                      const ty = Number(tickProps.y ?? 0);
+                      const val = String(tickProps.payload?.value ?? "");
+                      const isCurrent = val === currentLabel;
+                      return (
+                        <text
+                          x={tx}
+                          y={ty + 9}
+                          textAnchor="middle"
+                          fill={isCurrent ? COLOR_SOLAR_TEXT : CSS_VAR.textSecondary}
+                          fontSize={10.5}
+                          fontWeight={isCurrent ? 700 : 400}
+                          fontFamily="JetBrains Mono, monospace"
+                        >
+                          {val}
+                        </text>
+                      );
+                    }}
+                    axisLine={{ stroke: CSS_VAR.borderDefault }}
+                    tickLine={false}
+                  />
+                ) : (
+                  <XAxis
+                    dataKey="label"
+                    minTickGap={isMobile ? 28 : 30}
+                    tick={{
+                      fill: CSS_VAR.textSecondary,
+                      fontSize: 10,
+                      fontFamily: "JetBrains Mono, monospace",
+                    }}
+                    axisLine={{ stroke: CSS_VAR.borderDefault }}
+                    tickLine={false}
+                  />
+                )}
+                {hasCurrentMonthPoint ? (
+                  <ReferenceLine
+                    x={currentLabel}
+                    stroke={COLOR_SOLAR_TEXT}
+                    strokeWidth={1}
+                    strokeOpacity={0.75}
+                  />
+                ) : null}
+                <YAxis
+                  width={44}
+                  tick={{
+                    fill: CSS_VAR.textMuted,
+                    fontSize: 11,
+                    fontFamily: "JetBrains Mono, monospace",
+                  }}
+                  axisLine={false}
+                  tickLine={false}
+                  label={(props: {
+                    viewBox?: { x?: number; y?: number; width?: number };
+                  }) => {
+                    const vbX = Number(props.viewBox?.x ?? 0);
+                    const vbY = Number(props.viewBox?.y ?? 20);
+                    const vbW = Number(props.viewBox?.width ?? 44);
+                    return (
+                      <text
+                        x={vbX + vbW - 8}
+                        y={vbY - 9}
+                        textAnchor="end"
+                        fill={CSS_VAR.textMuted}
+                        fontSize={10.5}
+                        fontFamily="JetBrains Mono, monospace"
+                      >
+                        kWh
+                      </text>
+                    );
+                  }}
+                />
+                <Tooltip content={<CustomMonthlyTooltip decimals={rangeMeta.decimals} />} />
+                <Area
+                  type="monotone"
+                  name="SOLAR"
+                  dataKey="solar"
+                  stroke={COLOR_SOLAR_TEXT}
+                  strokeWidth={1.5}
+                  fill="url(#grad-summary-solar)"
+                  dot={false}
+                  activeDot={{ r: 4 }}
+                  connectNulls={false}
+                  isAnimationActive={false}
+                />
+                <Area
+                  type="monotone"
+                  name="USE"
+                  dataKey="use"
+                  stroke={COLOR_USE_TEXT}
+                  strokeWidth={1.5}
+                  fill="url(#grad-summary-use)"
+                  dot={false}
+                  activeDot={{ r: 4 }}
+                  connectNulls={false}
+                  isAnimationActive={false}
+                />
+                <Area
+                  type="monotone"
+                  name="BUY"
+                  dataKey="buy"
+                  stroke={COLOR_BUY}
+                  strokeWidth={1.5}
+                  fill="url(#grad-summary-buy)"
+                  dot={false}
+                  activeDot={{ r: 4 }}
+                  connectNulls={false}
+                  isAnimationActive={false}
+                />
+                <Area
+                  type="monotone"
+                  name="SELL"
+                  dataKey="sell"
+                  stroke={COLOR_SELL_TEXT}
+                  strokeWidth={1.5}
+                  fill="url(#grad-summary-sell)"
+                  dot={false}
+                  activeDot={{ r: 4 }}
+                  connectNulls={false}
+                  isAnimationActive={false}
+                />
+                <Area
+                  type="monotone"
+                  name="LOSS"
+                  dataKey="loss"
+                  stroke={COLOR_LOSS_TEXT}
+                  strokeWidth={1.5}
+                  fill="url(#grad-summary-loss)"
+                  dot={false}
+                  activeDot={{ r: 4 }}
+                  connectNulls={false}
+                  isAnimationActive={false}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          )}
         </div>
       </section>
     </div>
@@ -1147,6 +1249,8 @@ export function mountOrUpdateSummaryCharts(
   balance: DailyBalanceInput,
   monthly: MonthlyTotalsData,
   currentMonth: number,
+  hourly: HourlyTotalsData = { hours: [] },
+  daily: DailyTotalsData = { days: [] },
 ): void {
   const container = document.getElementById("summary-charts-root");
   if (!container) return;
@@ -1156,6 +1260,8 @@ export function mountOrUpdateSummaryCharts(
   summaryRoot.render(
     <SummaryCombinedView
       balance={balance}
+      hourly={hourly}
+      daily={daily}
       monthly={monthly}
       currentMonth={currentMonth}
     />,

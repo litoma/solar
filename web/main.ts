@@ -21,6 +21,8 @@ import { mountOrUpdateSimulationChart } from "./SimulationChart";
 import {
   mountOrUpdateSummaryCharts,
   type DailyFlowEdge,
+  type DailyTotalsData,
+  type HourlyTotalsData,
   type MonthlyTotalsData,
 } from "./SummaryCharts";
 import { applyTheme, getActiveTheme } from "./theme";
@@ -128,6 +130,8 @@ interface DashboardResponse {
     pv3?: number | null;
     pv4?: number | null;
   };
+  hourlyTotals?: HourlyTotalsData;
+  dailyTotals?: DailyTotalsData;
   monthlyTotals?: MonthlyTotalsData;
   monthlyActualKwh?: Record<number, number>;
   monthlyActualByYear?: Record<string, Record<string, number>>;
@@ -1055,6 +1059,8 @@ function renderDashboard(data: DashboardResponse): void {
       },
       data.monthlyTotals || { months: [] },
       month,
+      data.hourlyTotals || { hours: [] },
+      data.dailyTotals || { days: [] },
     );
     const byYear = extractMonthlyActualByYear(data, year);
     const pvByYear = extractPvMonthlyByYear(data, year);
@@ -1222,6 +1228,8 @@ function renderDashboard(data: DashboardResponse): void {
     },
     data.monthlyTotals || { months: [] },
     month,
+    data.hourlyTotals || { hours: [] },
+    data.dailyTotals || { days: [] },
   );
 
   // 自給率 SELF (%) = (使用量 - 買電量) / 使用量
@@ -1751,6 +1759,8 @@ mountOrUpdateSummaryCharts(
   },
   { months: [] },
   initTime.month,
+  { hours: [] },
+  { days: [] },
 );
 renderPvGenerationForYear(initSimYear);
 mountOrUpdatePaybackChart(

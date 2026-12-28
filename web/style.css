@@ -3085,6 +3085,18 @@ button.pv-inline-code.is-link:hover {
   padding: 10px 10px 8px;
 }
 
+.summary-filter-tab.is-active {
+  border-color: var(--color-solar);
+  background-color: color-mix(in srgb, var(--color-solar) 15%, var(--bg-card));
+}
+
+.summary-chart-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
 .summary-sankey-wrap {
   position: relative;
   width: 100%;
@@ -5961,6 +5973,24 @@ button.pv-inline-code.is-link:hover {
   .bms-temp-sensor-unit {
     font-size: 7px;
   }
+
+  .summary-total-head {
+    gap: 6px;
+  }
+
+  .summary-total-head .summary-subpage-title {
+    font-size: 11.5px;
+    letter-spacing: 0.02em;
+  }
+
+  .summary-filter-tabs {
+    gap: 3px;
+  }
+
+  .summary-filter-tab {
+    font-size: 9.5px;
+    padding: 2px 6px;
+  }
 }
 
 @media (max-width: 390px) {
@@ -6034,6 +6064,16 @@ button.pv-inline-code.is-link:hover {
 
   .bms-temp-sensor-unit {
     font-size: 6.5px;
+  }
+
+  .summary-total-head .summary-subpage-title {
+    font-size: 10.5px;
+    letter-spacing: 0.01em;
+  }
+
+  .summary-filter-tab {
+    font-size: 9px;
+    padding: 1.5px 5.5px;
   }
 }
 
