@@ -928,15 +928,15 @@ const TOTAL_RANGE_META: Record<
   { title: string; ariaLabel: string; buttonLabel: string; decimals: number }
 > = {
   "24h": {
-    title: "HOURLY TOTAL (LAST 24H)",
-    ariaLabel: "Hourly Total (Last 24H)",
-    buttonLabel: "24H",
+    title: "HOURLY TOTAL (LAST 1D)",
+    ariaLabel: "Hourly Total (Last 1D)",
+    buttonLabel: "1D",
     decimals: 2,
   },
   "1m": {
     title: "DAILY TOTAL (LAST 30D)",
     ariaLabel: "Daily Total (Last 30D)",
-    buttonLabel: "1M",
+    buttonLabel: "30D",
     decimals: 1,
   },
   "365d": {
