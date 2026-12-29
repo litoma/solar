@@ -3931,6 +3931,49 @@ button.pv-inline-code.is-link:hover {
   color: var(--status-danger);
 }
 
+.bms-sev-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--text-secondary);
+  padding-top: 2px;
+}
+
+.bms-sev-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.bms-sev-item.is-muted {
+  color: var(--text-muted);
+}
+
+.bms-sev-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.bms-sev-dot.is-high {
+  background-color: var(--status-danger);
+}
+
+.bms-sev-dot.is-elevated {
+  background-color: var(--status-warn);
+}
+
+.bms-sev-dot.is-mild {
+  background-color: var(--color-battery-stroke);
+}
+
 .bms-cell-popover {
   position: absolute;
   z-index: 25;
@@ -5915,6 +5958,11 @@ button.pv-inline-code.is-link:hover {
 
   .bms-cell-map-topbar {
     gap: 6px;
+  }
+
+  .bms-sev-legend {
+    font-size: 8.5px;
+    gap: 4px 8px;
   }
 
   .bms-soh-pill-btn {

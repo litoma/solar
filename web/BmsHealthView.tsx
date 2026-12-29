@@ -529,16 +529,41 @@ export function BmsTempView({
   );
 }
 
-function getCellSeverityClass(stat: BmsCellLifetimeStat): string {
-  const absPeak = Math.abs(stat.peakDiffMv);
+type CellSeverityClass = "is-normal" | "is-mild" | "is-elevated" | "is-high";
+
+function getCellSeverityClass(
+  stat: BmsCellLifetimeStat,
+  liveDiffMv: number | null = null,
+): CellSeverityClass {
+  const absLive = liveDiffMv !== null ? Math.abs(liveDiffMv) : 0;
+  const mid = stat.midAvgAbsDevMv;
+  const absBias = Math.abs(stat.biasAvgMv);
   const hits = stat.maxHits + stat.minHits;
-  if (absPeak >= 60 || hits >= 30 || stat.midAvgAbsDevMv >= 6) {
+  const hasStats = stat.sampleCount >= 100;
+  const hitPct = hasStats ? (hits / stat.sampleCount) * 100 : 0;
+  const revPct = hasStats
+    ? (Math.min(stat.maxHits, stat.minHits) / stat.sampleCount) * 100
+    : 0;
+
+  if (
+    absLive >= 50 ||
+    mid >= 6 ||
+    absBias >= 6 ||
+    hitPct >= 15 ||
+    (hitPct >= 6 && revPct >= 1.5)
+  ) {
     return "is-high";
   }
-  if (absPeak >= 30 || hits >= 8 || stat.midAvgAbsDevMv >= 3) {
+  if (
+    absLive >= 25 ||
+    mid >= 3 ||
+    absBias >= 3 ||
+    hitPct >= 2.0 ||
+    revPct >= 0.8
+  ) {
     return "is-elevated";
   }
-  if (absPeak >= 15 || hits >= 1 || stat.midAvgAbsDevMv >= 1.5) {
+  if (absLive >= 12 || mid >= 1.5 || absBias >= 1.5 || hitPct >= 0.5) {
     return "is-mild";
   }
   return "is-normal";
@@ -1455,6 +1480,25 @@ export function BmsCellsView({
       : sorted[mid];
   }, [cellsMv]);
 
+  const cellSeverities = useMemo(() => {
+    const map = new Map<number, CellSeverityClass>();
+    const counts = { high: 0, elevated: 0, mild: 0, normal: 0 };
+    for (const s of health.cellStats) {
+      const liveMv = cellsMv.length >= s.cell ? cellsMv[s.cell - 1] : null;
+      const liveDiffMv =
+        liveMv !== null && liveMedianMv !== null
+          ? Math.round(liveMv - liveMedianMv)
+          : null;
+      const sev = getCellSeverityClass(s, liveDiffMv);
+      map.set(s.cell, sev);
+      if (sev === "is-high") counts.high += 1;
+      else if (sev === "is-elevated") counts.elevated += 1;
+      else if (sev === "is-mild") counts.mild += 1;
+      else counts.normal += 1;
+    }
+    return { map, counts };
+  }, [health.cellStats, cellsMv, liveMedianMv]);
+
   const activeLiveMv =
     activeCellStat && cellsMv.length >= activeCellStat.cell
       ? cellsMv[activeCellStat.cell - 1]
@@ -1552,7 +1596,7 @@ export function BmsCellsView({
                     {health.cellStats
                       .filter((s) => s.cell >= grp.start && s.cell <= grp.end)
                       .map((s) => {
-                        const sevCls = getCellSeverityClass(s);
+                        const sevCls = cellSeverities.map.get(s.cell) ?? "is-normal";
                         const isSel = popover?.cell === s.cell;
                         const liveMv = cellsMv.length >= s.cell ? cellsMv[s.cell - 1] : null;
                         return (
@@ -1729,7 +1773,7 @@ export function BmsCellsView({
                   {/* 48セル散布点(枠線なし) + 重ならない番号ラベル(色分け維持) */}
                   {crossLayout.dots.map((dot) => {
                     const s = dot.stat;
-                    const sevCls = getCellSeverityClass(s);
+                    const sevCls = cellSeverities.map.get(s.cell) ?? "is-normal";
                     const modColor = getModuleCssColor(s.module);
                     const isSel = popover?.cell === s.cell;
                     const numStr = String(s.cell).padStart(2, "0");
@@ -1819,6 +1863,24 @@ export function BmsCellsView({
             </div>
           )}
 
+          <div className="bms-sev-legend" aria-label="Cell check status summary">
+            <span className="bms-sev-item">
+              <i className="bms-sev-dot is-high" aria-hidden="true" />
+              CHECK {cellSeverities.counts.high}
+            </span>
+            <span className="bms-sev-item">
+              <i className="bms-sev-dot is-elevated" aria-hidden="true" />
+              WATCH {cellSeverities.counts.elevated}
+            </span>
+            <span className="bms-sev-item">
+              <i className="bms-sev-dot is-mild" aria-hidden="true" />
+              ACTIVE {cellSeverities.counts.mild}
+            </span>
+            <span className="bms-sev-item is-muted">
+              NORMAL {cellSeverities.counts.normal}
+            </span>
+          </div>
+
           {popover && activeCellStat ? (
             <div
               className={`bms-cell-popover is-${popover.placement}`}
@@ -1895,6 +1957,9 @@ export function BmsCellsView({
                   <span>最高/最低突出</span>
                   <code>
                     {activeCellStat.maxHits} / {activeCellStat.minHits}回
+                    {activeCellStat.sampleCount >= 100
+                      ? ` (${(((activeCellStat.maxHits + activeCellStat.minHits) / activeCellStat.sampleCount) * 100).toFixed(1)}%)`
+                      : ""}
                   </code>
                 </div>
               </div>
