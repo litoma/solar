@@ -30,7 +30,11 @@ import {
   type BmsCellLifetimeStat,
   type BmsDailyHealthPoint,
   type BmsHealthPayload,
+  type BmsPreheatEvent,
   type BmsTempHistoryPoint,
+  type PreheatRegBlockDump,
+  PREHEAT_REG_BLOCKS,
+  computePreheatRegDiffs,
 } from "./bmsHealth";
 
 export interface SellPriceTier {
@@ -321,6 +325,27 @@ const CREATE_TABLES_SQL = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_bms_cell_events_ts ON bms_cell_events(ts DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_bms_cell_events_delta ON bms_cell_events(delta_mv DESC, ts DESC)`,
+  `CREATE TABLE IF NOT EXISTS bms_preheat_events (
+    start_ts INTEGER PRIMARY KEY,
+    end_ts INTEGER NOT NULL,
+    jst_date TEXT NOT NULL,
+    mode INTEGER,
+    duration_min INTEGER NOT NULL,
+    avg_excess_w REAL NOT NULL,
+    avg_extra_w REAL NOT NULL,
+    peak_extra_w INTEGER NOT NULL,
+    temp_min_c INTEGER,
+    temp_max_c INTEGER,
+    pcs_temp_min_c INTEGER,
+    outdoor_temp_c REAL,
+    start_soc INTEGER,
+    end_soc INTEGER,
+    reg_dump_json TEXT,
+    reg_captured_at INTEGER,
+    note TEXT,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_bms_preheat_ts ON bms_preheat_events(start_ts DESC)`,
 ];
 
 const UPSERT_PV_HEALTH_DAILY_SQL =
@@ -485,14 +510,19 @@ const UPSERT_FLOW_BUCKET_SQL =
   `sell = excluded.sell, last_ts = excluded.last_ts`;
 
 const UPSERT_SNAPSHOT_SQL =
-  `INSERT INTO bms_snapshots (ts, cells_json, temps_json) VALUES (?, ?, ?) ` +
-  `ON CONFLICT(ts) DO UPDATE SET cells_json = excluded.cells_json, temps_json = excluded.temps_json`;
+  `INSERT INTO bms_snapshots (ts, cells_json, temps_json, pcs_temps_json) VALUES (?, ?, ?, ?) ` +
+  `ON CONFLICT(ts) DO UPDATE SET cells_json = excluded.cells_json, temps_json = excluded.temps_json, pcs_temps_json = COALESCE(excluded.pcs_temps_json, bms_snapshots.pcs_temps_json)`;
 
 let schemaInitialized = false;
 
 async function ensureSchema(db: D1Database): Promise<void> {
   if (schemaInitialized) return;
   await db.batch(CREATE_TABLES_SQL.map((sql) => db.prepare(sql)));
+  try {
+    await db.prepare("ALTER TABLE bms_snapshots ADD COLUMN pcs_temps_json TEXT").run();
+  } catch {
+    // 既存カラム時は無視
+  }
   schemaInitialized = true;
 }
 
@@ -1069,7 +1099,9 @@ interface ParsedGatewaySnapshot {
   ts: number;
   cellsJson: string;
   tempsJson: string | null;
+  pcsTempsJson: string | null;
   cellsMv: number[];
+  pcsTemps: number[];
 }
 
 function parseGatewaySnapshot(
@@ -1106,11 +1138,19 @@ function parseGatewaySnapshot(
       tempsJson = JSON.stringify(tempsC);
     }
   }
+  const pcsTemps = Array.isArray(slow.pcs_temps_c)
+    ? slow.pcs_temps_c
+        .map((v) => toInt(v))
+        .filter((v): v is number => v !== null && v >= -40 && v <= 100)
+    : [];
+  const pcsTempsJson = pcsTemps.length > 0 ? JSON.stringify(pcsTemps) : null;
   return {
     ts: snapTs,
     cellsJson: JSON.stringify(cellsMv),
     tempsJson,
+    pcsTempsJson,
     cellsMv,
+    pcsTemps,
   };
 }
 
@@ -1893,6 +1933,7 @@ async function handleScheduledIngest(
           snapshot.ts,
           snapshot.cellsJson,
           snapshot.tempsJson,
+          snapshot.pcsTempsJson,
         ),
       );
       const cellHealthStmts = await buildBmsCellStatAndEventStmts(
@@ -1950,6 +1991,18 @@ async function handleScheduledIngest(
     }
   }
 
+  try {
+    await syncPreheatEventsAndDump(
+      env,
+      parsedMinutes,
+      snapshot,
+      nowSec,
+      cfg.timezoneOffsetMinutes,
+    );
+  } catch (err) {
+    console.error("Failed to sync preheat events:", err);
+  }
+
   await evaluateGatewayAlert(
     env,
     latestMinuteTs,
@@ -1975,6 +2028,280 @@ async function handleScheduledIngest(
         console.error("Failed to write dashboard.json to R2:", err);
       }
     }
+  }
+}
+
+const PREHEAT_EPISODE_GAP_SEC = 240;
+
+interface PreheatSampleRow {
+  ts: number;
+  solar_w: number | null;
+  grid_w: number | null;
+  load_w: number | null;
+  batt_w: number | null;
+  soc: number | null;
+  mode: number | null;
+  temp_min_c: number | null;
+  temp_max_c: number | null;
+  outdoor_temp_c: number | null;
+}
+
+interface ExistingPreheatRow {
+  start_ts: number;
+  end_ts: number;
+  pcs_temp_min_c: number | null;
+  reg_dump_json: string | null;
+  reg_captured_at: number | null;
+}
+
+function hasPreheatPowerSignature(
+  m: PreheatSampleRow,
+  tzOffsetMinutes: number,
+): boolean {
+  if (
+    m.solar_w === null ||
+    m.grid_w === null ||
+    m.load_w === null ||
+    m.batt_w === null ||
+    m.mode === null
+  ) {
+    return false;
+  }
+  const d = new Date((m.ts + tzOffsetMinutes * 60) * 1000);
+  const minOfDay = d.getUTCHours() * 60 + d.getUTCMinutes();
+  const inWindow =
+    m.mode === 1
+      ? minOfDay >= 4 * 60 + 55 && minOfDay <= 7 * 60 + 5
+      : m.mode === 2 || m.mode === 3
+        ? minOfDay >= 20 * 60 || minOfDay <= 8 * 60
+        : false;
+  if (!inWindow) return false;
+  if (m.solar_w >= 50) return false;
+  const excessW = m.grid_w - m.load_w;
+  if (excessW < 300 || excessW > 850) return false;
+  if (m.batt_w <= -600 || m.batt_w > 100) return false;
+  const extraW = m.solar_w + m.grid_w + m.batt_w - m.load_w;
+  return extraW >= 150 && extraW <= 700;
+}
+
+function isColdPreheatTrigger(
+  m: PreheatSampleRow,
+  pcsTempMin: number | null,
+): boolean {
+  return (
+    (m.temp_min_c !== null && m.temp_min_c <= 4) ||
+    (pcsTempMin !== null && pcsTempMin <= 1) ||
+    (m.outdoor_temp_c !== null && m.outdoor_temp_c <= 1.5)
+  );
+}
+
+async function capturePreheatRegDump(
+  env: Env,
+  nowSec: number,
+  pcsTempsC: number[],
+): Promise<string | null> {
+  if (!env.EP_GATEWAY) return null;
+  const blocks: PreheatRegBlockDump[] = [];
+  for (const blk of PREHEAT_REG_BLOCKS) {
+    try {
+      const raw = (await fetchGatewayJson(
+        env.EP_GATEWAY,
+        `/api/regs?addr=${blk.addrHex}&count=${blk.count}`,
+        env.GW_TOKEN,
+      )) as { values?: unknown } | null;
+      if (raw && Array.isArray(raw.values)) {
+        const values = raw.values
+          .map((v) => toInt(v))
+          .filter((v): v is number => v !== null);
+        if (values.length > 0) {
+          blocks.push({ addrHex: blk.addrHex, addr: blk.addr, values });
+        }
+      }
+    } catch (err) {
+      console.error(`Failed to read reg block ${blk.addrHex}:`, err);
+    }
+  }
+  if (blocks.length === 0) return null;
+  const diffs = computePreheatRegDiffs(blocks);
+  return JSON.stringify({
+    capturedAt: nowSec,
+    pcsTempsC: pcsTempsC.length > 0 ? pcsTempsC : undefined,
+    blocks,
+    diffs,
+  });
+}
+
+async function syncPreheatEventsAndDump(
+  env: Env,
+  parsedMinutes: ParsedMinuteRow[],
+  snapshot: ParsedGatewaySnapshot | null,
+  nowSec: number,
+  tzOffsetMinutes: number,
+): Promise<void> {
+  if (parsedMinutes.length === 0) return;
+  const incomingCandidates = parsedMinutes.filter((r) =>
+    hasPreheatPowerSignature(r as unknown as PreheatSampleRow, tzOffsetMinutes),
+  );
+  if (incomingCandidates.length === 0) return;
+
+  const minInTs = incomingCandidates[0].ts;
+  const maxInTs = incomingCandidates[incomingCandidates.length - 1].ts;
+  const livePcsTemps = snapshot?.pcsTemps ?? [];
+  const livePcsMin =
+    livePcsTemps.length > 0 ? Math.min(...livePcsTemps) : null;
+
+  const activeRes = await env.DB.prepare(
+    "SELECT start_ts, end_ts, pcs_temp_min_c, reg_dump_json, reg_captured_at FROM bms_preheat_events ORDER BY start_ts DESC LIMIT 1",
+  ).first<ExistingPreheatRow>();
+
+  const queryStart =
+    activeRes && minInTs - activeRes.end_ts <= PREHEAT_EPISODE_GAP_SEC
+      ? Math.min(activeRes.start_ts, minInTs - PREHEAT_EPISODE_GAP_SEC)
+      : minInTs - PREHEAT_EPISODE_GAP_SEC;
+
+  const winRes = await env.DB.prepare(
+    "SELECT ts, solar_w, grid_w, load_w, batt_w, soc, mode, temp_min_c, temp_max_c, outdoor_temp_c FROM minute_samples WHERE ts BETWEEN ? AND ? ORDER BY ts ASC",
+  )
+    .bind(queryStart, maxInTs)
+    .all<PreheatSampleRow>();
+
+  const rows = (winRes.results || []).filter((r) =>
+    hasPreheatPowerSignature(r, tzOffsetMinutes),
+  );
+  if (rows.length === 0) return;
+
+  const clusters: PreheatSampleRow[][] = [];
+  for (const row of rows) {
+    const cur = clusters[clusters.length - 1];
+    if (!cur || row.ts - cur[cur.length - 1].ts > PREHEAT_EPISODE_GAP_SEC) {
+      clusters.push([row]);
+    } else {
+      cur.push(row);
+    }
+  }
+
+  for (const cluster of clusters) {
+    const matchesActive =
+      Boolean(activeRes) &&
+      activeRes!.start_ts <= cluster[cluster.length - 1].ts &&
+      cluster[0].ts <= activeRes!.end_ts + PREHEAT_EPISODE_GAP_SEC;
+    if (!matchesActive && cluster.length < 2) continue;
+
+    if (!matchesActive) {
+      const anyCold = cluster.some((m) =>
+        isColdPreheatTrigger(
+          m,
+          snapshot && Math.abs(m.ts - snapshot.ts) <= 240 ? livePcsMin : null,
+        ),
+      );
+      if (!anyCold) continue;
+    }
+
+    const startTs = matchesActive
+      ? Math.min(activeRes!.start_ts, cluster[0].ts)
+      : cluster[0].ts;
+    const endTs = Math.max(
+      matchesActive ? activeRes!.end_ts : 0,
+      cluster[cluster.length - 1].ts,
+    );
+    const jstDate = new Date((startTs + tzOffsetMinutes * 60) * 1000)
+      .toISOString()
+      .slice(0, 10);
+
+    let sumExcess = 0;
+    let sumExtra = 0;
+    let peakExtra = 0;
+    let tempMin: number | null = null;
+    let tempMax: number | null = null;
+    let outSum = 0;
+    let outCnt = 0;
+    for (const m of cluster) {
+      const excessW = (m.grid_w ?? 0) - (m.load_w ?? 0);
+      const extraW =
+        (m.solar_w ?? 0) + (m.grid_w ?? 0) + (m.batt_w ?? 0) - (m.load_w ?? 0);
+      sumExcess += excessW;
+      sumExtra += extraW;
+      if (extraW > peakExtra) peakExtra = Math.round(extraW);
+      if (m.temp_min_c !== null && (tempMin === null || m.temp_min_c < tempMin)) {
+        tempMin = m.temp_min_c;
+      }
+      if (m.temp_max_c !== null && (tempMax === null || m.temp_max_c > tempMax)) {
+        tempMax = m.temp_max_c;
+      }
+      if (m.outdoor_temp_c !== null) {
+        outSum += m.outdoor_temp_c;
+        outCnt++;
+      }
+    }
+
+    const avgExcessW = Math.round((sumExcess / cluster.length) * 10) / 10;
+    const avgExtraW = Math.round((sumExtra / cluster.length) * 10) / 10;
+    const durationMin = Math.max(cluster.length, Math.round((endTs - startTs) / 60) + 1);
+    const outdoorTempC =
+      outCnt > 0 ? Math.round((outSum / outCnt) * 10) / 10 : null;
+    const startSoc = cluster[0].soc;
+    const endSoc = cluster[cluster.length - 1].soc;
+    const mode = cluster[0].mode;
+    const pcsTempMinC =
+      snapshot && endTs >= snapshot.ts - 240 ? livePcsMin : null;
+
+    let regDumpJson = matchesActive ? activeRes!.reg_dump_json : null;
+    let regCapturedAt = matchesActive ? activeRes!.reg_captured_at : null;
+    if (!regDumpJson && durationMin >= 2 && endTs >= nowSec - 300) {
+      regDumpJson = await capturePreheatRegDump(env, nowSec, livePcsTemps);
+      if (regDumpJson) regCapturedAt = nowSec;
+    }
+
+    const tempNote =
+      tempMin !== null && tempMax !== null
+        ? `電池温度 ${tempMin}→${tempMax}°C`
+        : "低温充電準備作動";
+    const note = regDumpJson ? `${tempNote}（レジスタ取得済）` : tempNote;
+
+    await env.DB.prepare(
+      `INSERT INTO bms_preheat_events (
+        start_ts, end_ts, jst_date, mode, duration_min,
+        avg_excess_w, avg_extra_w, peak_extra_w,
+        temp_min_c, temp_max_c, pcs_temp_min_c, outdoor_temp_c,
+        start_soc, end_soc, reg_dump_json, reg_captured_at, note, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(start_ts) DO UPDATE SET
+        end_ts = MAX(bms_preheat_events.end_ts, excluded.end_ts),
+        duration_min = MAX(bms_preheat_events.duration_min, excluded.duration_min),
+        avg_excess_w = excluded.avg_excess_w,
+        avg_extra_w = excluded.avg_extra_w,
+        peak_extra_w = MAX(bms_preheat_events.peak_extra_w, excluded.peak_extra_w),
+        temp_min_c = COALESCE(MIN(bms_preheat_events.temp_min_c, excluded.temp_min_c), bms_preheat_events.temp_min_c, excluded.temp_min_c),
+        temp_max_c = COALESCE(MAX(bms_preheat_events.temp_max_c, excluded.temp_max_c), bms_preheat_events.temp_max_c, excluded.temp_max_c),
+        pcs_temp_min_c = COALESCE(MIN(bms_preheat_events.pcs_temp_min_c, excluded.pcs_temp_min_c), bms_preheat_events.pcs_temp_min_c, excluded.pcs_temp_min_c),
+        outdoor_temp_c = COALESCE(excluded.outdoor_temp_c, bms_preheat_events.outdoor_temp_c),
+        end_soc = COALESCE(excluded.end_soc, bms_preheat_events.end_soc),
+        reg_dump_json = COALESCE(bms_preheat_events.reg_dump_json, excluded.reg_dump_json),
+        reg_captured_at = COALESCE(bms_preheat_events.reg_captured_at, excluded.reg_captured_at),
+        note = excluded.note,
+        updated_at = excluded.updated_at`,
+    )
+      .bind(
+        startTs,
+        endTs,
+        jstDate,
+        mode,
+        durationMin,
+        avgExcessW,
+        avgExtraW,
+        peakExtra,
+        tempMin,
+        tempMax,
+        pcsTempMinC,
+        outdoorTempC,
+        startSoc,
+        endSoc,
+        regDumpJson,
+        regCapturedAt,
+        note,
+        nowSec,
+      )
+      .run();
   }
 }
 
@@ -2304,8 +2631,11 @@ async function queryDashboardRows(env: Env) {
     ),
     env.DB.prepare("SELECT COUNT(*) AS cnt FROM bms_cell_events"),
     env.DB.prepare(
-      "SELECT s.ts, s.temps_json, COALESCE(m0.outdoor_temp_c, m1.outdoor_temp_c, m2.outdoor_temp_c) AS outdoor_temp_c FROM bms_snapshots s LEFT JOIN minute_samples m0 ON m0.ts = s.ts LEFT JOIN minute_samples m1 ON m1.ts = s.ts - 60 LEFT JOIN minute_samples m2 ON m2.ts = s.ts + 60 WHERE s.ts >= ? AND s.temps_json IS NOT NULL ORDER BY s.ts ASC",
+      "SELECT s.ts, s.temps_json, s.pcs_temps_json, COALESCE(m0.outdoor_temp_c, m1.outdoor_temp_c, m2.outdoor_temp_c) AS outdoor_temp_c FROM bms_snapshots s LEFT JOIN minute_samples m0 ON m0.ts = s.ts LEFT JOIN minute_samples m1 ON m1.ts = s.ts - 60 LEFT JOIN minute_samples m2 ON m2.ts = s.ts + 60 WHERE s.ts >= ? AND s.temps_json IS NOT NULL ORDER BY s.ts ASC",
     ).bind(tempSinceTs),
+    env.DB.prepare(
+      "SELECT start_ts, end_ts, jst_date, mode, duration_min, avg_excess_w, avg_extra_w, peak_extra_w, temp_min_c, temp_max_c, pcs_temp_min_c, outdoor_temp_c, start_soc, end_soc, reg_dump_json, reg_captured_at, note FROM bms_preheat_events ORDER BY start_ts DESC LIMIT 20",
+    ),
   ];
   try {
     return await env.DB.batch<Record<string, unknown>>(stmts);
@@ -2338,13 +2668,19 @@ async function buildDashboard(
     bmsPeakEventsResult,
     bmsEventCountResult,
     bmsTempHistoryResult,
+    bmsPreheatResult,
   ] = await queryDashboardRows(env);
   const latest =
     (latestResult.results?.[0] as Record<string, number | null> | undefined) ??
     null;
   const latestSnap =
     (snapResult.results?.[0] as
-      | { ts: number; cells_json: string | null; temps_json: string | null }
+      | {
+          ts: number;
+          cells_json: string | null;
+          temps_json: string | null;
+          pcs_temps_json: string | null;
+        }
       | undefined) ?? null;
   const dailyRows = (dailyResult.results || []) as unknown as DailySummaryRow[];
   let healthRows = (healthResult?.results ||
@@ -3141,17 +3477,22 @@ async function buildDashboard(
     (bmsTempHistoryResult?.results || []) as Array<{
       ts: number;
       temps_json: string | null;
+      pcs_temps_json: string | null;
       outdoor_temp_c?: number | null;
     }>
   )
-    .map((r) => ({
-      ts: r.ts,
-      temps: safeJsonArray(r.temps_json),
-      outdoorTempC:
-        typeof r.outdoor_temp_c === "number" && Number.isFinite(r.outdoor_temp_c)
-          ? Math.round(r.outdoor_temp_c * 10) / 10
-          : null,
-    }))
+    .map((r) => {
+      const pcsTemps = safeJsonArray(r.pcs_temps_json);
+      return {
+        ts: r.ts,
+        temps: safeJsonArray(r.temps_json),
+        ...(pcsTemps.length > 0 ? { pcsTemps } : {}),
+        outdoorTempC:
+          typeof r.outdoor_temp_c === "number" && Number.isFinite(r.outdoor_temp_c)
+            ? Math.round(r.outdoor_temp_c * 10) / 10
+            : null,
+      };
+    })
     .filter((p) => p.temps.length > 0);
   const bmsHealth: BmsHealthPayload = {
     ratedCapKwh,
@@ -3174,6 +3515,52 @@ async function buildDashboard(
     cellStats,
     events,
     tempHistory,
+    preheatEvents: ((bmsPreheatResult?.results || []) as Array<{
+      start_ts: number;
+      end_ts: number;
+      jst_date: string;
+      mode: number | null;
+      duration_min: number;
+      avg_excess_w: number;
+      avg_extra_w: number;
+      peak_extra_w: number;
+      temp_min_c: number | null;
+      temp_max_c: number | null;
+      pcs_temp_min_c: number | null;
+      outdoor_temp_c: number | null;
+      start_soc: number | null;
+      end_soc: number | null;
+      reg_dump_json: string | null;
+      reg_captured_at: number | null;
+      note: string | null;
+    }>).map((r) => ({
+      startTs: Number(r.start_ts),
+      endTs: Number(r.end_ts),
+      jstDate: String(r.jst_date),
+      mode: r.mode !== null && r.mode !== undefined ? Number(r.mode) : null,
+      durationMin: Number(r.duration_min ?? 0),
+      avgExcessW: Number(r.avg_excess_w ?? 0),
+      avgExtraW: Number(r.avg_extra_w ?? 0),
+      peakExtraW: Number(r.peak_extra_w ?? 0),
+      tempMinC: r.temp_min_c !== null && r.temp_min_c !== undefined ? Number(r.temp_min_c) : null,
+      tempMaxC: r.temp_max_c !== null && r.temp_max_c !== undefined ? Number(r.temp_max_c) : null,
+      pcsTempMinC:
+        r.pcs_temp_min_c !== null && r.pcs_temp_min_c !== undefined
+          ? Number(r.pcs_temp_min_c)
+          : null,
+      outdoorTempC:
+        r.outdoor_temp_c !== null && r.outdoor_temp_c !== undefined
+          ? Number(r.outdoor_temp_c)
+          : null,
+      startSoc: r.start_soc !== null && r.start_soc !== undefined ? Number(r.start_soc) : null,
+      endSoc: r.end_soc !== null && r.end_soc !== undefined ? Number(r.end_soc) : null,
+      regDumpJson: typeof r.reg_dump_json === "string" ? r.reg_dump_json : null,
+      regCapturedAt:
+        r.reg_captured_at !== null && r.reg_captured_at !== undefined
+          ? Number(r.reg_captured_at)
+          : null,
+      note: typeof r.note === "string" ? r.note : null,
+    })),
   };
 
   const body = {
@@ -3207,6 +3594,7 @@ async function buildDashboard(
           ts: latestSnap.ts,
           cells_mv: safeJsonArray(latestSnap.cells_json),
           temps_c: safeJsonArray(latestSnap.temps_json),
+          pcs_temps_c: safeJsonArray(latestSnap.pcs_temps_json),
         }
       : null,
   };

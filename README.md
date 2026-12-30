@@ -36,14 +36,17 @@ EP CUBE ⇄ ATOMS3 Lite (192.168.0.36:80)
 ├── vite.config.ts                     # Vite + @cloudflare/vite-plugin 設定
 ├── index.html                         # EP VIEW ダッシュボード HTML
 ├── esp32s3/                           # M5Stack ATOMS3 Lite (ESP32-S3) ファームウェア
-│   ├── epcube-gw.ino                  # BLE ⇄ HTTP ゲートウェイ スケッチ (v1.4.0)
+│   ├── epcube-gw.ino                  # BLE ⇄ HTTP ゲートウェイ スケッチ (v1.5.0)
 │   ├── secrets.example.h              # Wi-Fi / API_TOKEN 設定テンプレート
-│   └── README.md                      # ゲートウェイ設計・レジスタ・運用仕様書
+│   ├── ota_upload.sh                  # LAN HTTP OTA 更新スクリプト
+│   └── README.md                      # ゲートウェイ設計・Modbus全レジスタ仕様書
 ├── web/
-│   ├── worker.ts                      # Cloudflare Worker (Cron取り込み + R2書き出し + オフライン検知メール + /api/dashboard)
+│   ├── worker.ts                      # Cloudflare Worker (Cron取り込み + 予熱検知・自動レジスタダンプ + R2書き出し + /api/dashboard)
 │   ├── main.ts                        # フロントエンド描画ロジック (R2直接取得 + ブラウザ側 ONLINE/OFFLINE 判定)
 │   ├── RoofModel3D.ts                 # PV STRINGS 1ページ目 3D屋根モデル生成 (model-viewer GLB)
-│   ├── SummaryCharts.tsx              # SUMMARY 2ページ目 (DAILY INPUT/OUTPUT サンキー・直近365日推移)
+│   ├── SummaryCharts.tsx              # SUMMARY 2ページ目 (DAILY INPUT/OUTPUT サンキー・1D/30D/365D推移)
+│   ├── BmsHealthView.tsx              # BMS STATUS 3ページ (OVERVIEW / CELLS 48セルマップ / THERMAL & PRE-HEAT)
+│   ├── bmsHealth.ts                   # BMS SOH・偏差統計・予熱レジスタ差分解析モデル
 │   ├── PvHealthView.tsx               # PV STRINGS 3ページ目 (WEATHER vs PV TELEMETRY) + 30年保証カーブ + 用語集
 │   ├── SimulationChart.tsx            # PV GENERATION 1ページ目 月別推定/実績グラフ
 │   ├── PvCharts.tsx                   # PV GENERATION 2ページ目 PV別・方位別半円グラフ
@@ -63,7 +66,10 @@ EP CUBE ⇄ ATOMS3 Lite (192.168.0.36:80)
     ├── 0008_daily_pv_checkpoints.sql  # daily_checkpoints への PV1〜4 カラム追加
     ├── 0009_backfill_estimated_pv_daily.sql # 記録開始前後の PV1〜4 日別推定値バックフィル
     ├── 0010_pv_health_daily.sql       # pv_health_daily (日別期待発電量・日射/気温履歴) テーブル
-    └── 0011_backfill_batt_cap_13_3.sql # 蓄電池定格容量 13.3 kWh バックフィル
+    ├── 0011_backfill_batt_cap_13_3.sql # 蓄電池定格容量 13.3 kWh バックフィル
+    ├── 0012_bms_health.sql            # BMS 劣化・セル統計・高ΔmVイベント記録テーブル
+    ├── 0013_d1_read_optimization.sql  # D1 増分集計カラム・15分フローバケット最適化
+    └── 0014_pcs_temps_and_preheat.sql # bms_snapshots.pcs_temps_json + bms_preheat_events (12/22予熱復元)
 ```
 
 ## 1. バインディング・環境変数 (Cloudflare Workers)
@@ -166,4 +172,21 @@ cf r2 buckets cors get epcube-solar
 - **PAYBACK PLAN (2ページ構成)**:
   - 1ページ目: `PAYBACK TOTAL (RECOVERED / TARGET)`（`Total ¥3.5M − Subsidy ¥2.4M` と進捗バー）および `CUMULATIVE PAYBACK` 面グラフ（実績=実線・計画=点線の累積回収/売電推移と年次マイルストーン）。
   - 2ページ目: 計画ペイ期間試算と3段階買電単価・売電単価スケジュール設定表示。
-- **BMS STATUS**: `PACK`（総電圧とセル平均×48の整合性）・`TEMP`（16温度センサー 2×8）・`CELL`（48セル電圧 4×12）を表示。各所の `(?)` からサイト共通の用語集ポップアップを参照できます。
+- **BMS STATUS (3ページ構成)**:
+  - **1ページ目 (OVERVIEW)**: SOH・実容量 (`0x5046`)、累積充放電・等価サイクル・充放電効率、稼働サマリー
+  - **2ページ目 (CELLS)**: `CAPACITY & IMBALANCE TREND`、`CELL LIFETIME DEVIATION MAP`（48セル `0x5050`〜 偏差ヒートマップ/分布図）、`HIGH-ΔmV ANOMALY LOG`
+  - **3ページ目 (THERMAL & PRE-HEAT)**: `24H TEMPERATURE TREND`（電池 `T01`〜`T16` + PCS `P01`〜`P05` + 外気温）、`LIVE PACK & PCS TEMPERATURE`、`PRE-HEAT MONITOR (CHARGING PREP)`（低温充電準備の自動検知履歴・Modbus 8ブロック自動ダンプ差分表示）
+  - 各所の `(?)` からサイト共通の用語集・図表解説ポップアップを参照できます。
+
+## 5. Modbus レジスタ調査結果 (`2026-12-30` 実機スキャン反映)
+
+ESP32-S3 ゲートウェイ経由（Modbus Function `0x03`・`0x0535〜0x053F` の端末シリアル/ID領域を除く）の実機スキャンで判明した主要レジスタ役割の総覧です。各ワードの詳細と確度は [esp32s3/README.md](file:///home/litoma/solar/esp32s3/README.md#L70) を参照してください。
+
+| 領域 | アドレス範囲 | 主な判明内容・役割 | 本システムでの利用 |
+|---|---|---|---|
+| **索引テーブル** | `0x0100〜0x0113` | 機器が公開する主要 6 ブロック定義テーブル (`0x0500/3000/5000/5050/2A00/2A10`, `0x0101=6`) | レジスタ空間把握 |
+| **系統・CT・フラグミラー** | `0x0400〜0x041F` | 動的系統/CT計測 (`0x0410..11, 0x0419`)、L1/L2電圧 (`0x0416..17`)、`0x051A..1D`/`0x0575..78` と連動変化するフラグ群 (`0x0412..15`) | 状態監視・クロスチェック |
+| **システム制御・運転** | `0x0500〜0x05B2` | 運転モード (`0x0513`)、SOC (`0x0515`)、蓄電池残電力量 (`0x0516`)、系統電力 (`0x051F`)、負荷/太陽光/当日積算 (`0x0542..4A`)、充電予約枠 (`0x0568..6B`)、蓄電池/PCS電力 (`0x0582, 0x0586`)、モード別SOC上下限 (`0x0590..93`)、RTC時刻 (`0x0595..9A`) | 常時10秒取得 + 予熱時ダンプ (`0x0510/0x0540/0x0580`) |
+| **定格・予定・LAN設定** | `0x0600〜0x080F`, `0x7000〜0x700F` | 上限電力等設定 (`0x0623..68`)、充電スケジュール (`0x0700..05`)、LAN IP/Mask/GW (`0x0800..0B`)、定格パラメータ候補 (`0x7000..0F`) | 設定状態把握 |
+| **PCS・インバータ** | `0x3000〜0x303F` | AC線間・L1/L2電圧 (`0x3004, 0x3025..26`)、周波数 (`0x300B`)、**PCS内部温度 5ch (`0x3018〜0x301C`)**、PCS状態/制御フラグ候補 (`0x3012..13, 0x301D..24, 0x3027..29`)、当日積算ミラー (`0x3015, 0x303A..3B`) | **v1.5.0 で `0x3018〜0x301C` を60秒周期で常時取得** + 予熱時フラグ差分取得 (`0x3010/0x3020`) |
+| **BMS・セル・電池温度** | `0x5000〜0x512F` | PV1〜4 V/A/W (`0x501B..26`)、パック電圧 (`0x5027`)、電力ミラー (`0x502B` 電池 / `0x503C` PV)、実容量 (`0x5046`)、48セル電圧 (`0x5050..7F`, `0x5080..8F`は未実装`3200mV`)、電池温度16ch (`0x50D0..DF`, `0x50E0..F7`は未実装`25°C`)、温度統計 (`0x5101/04/06`)、セルmax/min/ΔmV (`0x5110..16`) | 常時60秒取得 + 予熱時ダンプ (`0x5000/0x5020/0x5100`) |

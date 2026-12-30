@@ -141,6 +141,7 @@ interface DashboardResponse {
     ts: number;
     cells_mv: number[];
     temps_c: number[];
+    pcs_temps_c?: number[];
   } | null;
 }
 
@@ -1134,6 +1135,7 @@ function renderDashboard(data: DashboardResponse): void {
     avgMv: typeof latest.cell_avg_mv === "number" ? latest.cell_avg_mv : null,
     minCellIdx: liveCellsMv.length > 0 ? liveCellsMv.indexOf(Math.min(...liveCellsMv)) : -1,
     tempsC: data.snapshot?.temps_c ?? [],
+    pcsTempsC: data.snapshot?.pcs_temps_c ?? [],
     outdoorTempC: liveOutdoorTempC,
   };
   mountOrUpdateBmsHealthView(

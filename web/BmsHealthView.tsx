@@ -17,6 +17,7 @@ import {
   BMS_RATED_CAP_KWH_DEFAULT,
   buildEmptyBmsHealthPayload,
   computeBmsLifespanProjection,
+  parsePreheatRegDump,
   type BmsCellAnomalyEvent,
   type BmsCellLifetimeStat,
   type BmsDailyHealthPoint,
@@ -61,6 +62,12 @@ function formatClockJst(ts: number): string {
 }
 
 const TEMP_SENSOR_COUNT = 16;
+const PCS_TEMP_SENSOR_COUNT = 5;
+
+function getPcsTempStroke(idx: number): string {
+  const pct = Math.round(90 - idx * 14);
+  return `color-mix(in srgb, ${CSS_VAR.buy} ${pct}%, #fb7185)`;
+}
 
 function getTempSensorStroke(idx: number): string {
   // T01〜T16 を紫(battery)〜青(sell)〜青緑(use)の落ち着いた同系グラデーションで表現
@@ -75,12 +82,16 @@ function getTempSensorStroke(idx: number): string {
 interface TempChartDatum {
   ts: number;
   temps: number[];
+  pcsTemps: number[];
   outdoorTempC: number | null;
   minT: number;
   maxT: number;
+  minPcsT: number | null;
+  maxPcsT: number | null;
   minSensors: string;
   maxSensors: string;
   [key: `t${number}`]: number | undefined;
+  [key: `p${number}`]: number | undefined;
 }
 
 function BmsTempTooltip({
@@ -104,6 +115,11 @@ function BmsTempTooltip({
           MAX {pt.maxT}°C ({pt.maxSensors})
         </span>
         <span>Δ {diff}°C</span>
+        {pt.minPcsT !== null && pt.maxPcsT !== null ? (
+          <span className="bms-temp-tt-pcs">
+            PCS {pt.minPcsT === pt.maxPcsT ? pt.minPcsT : `${pt.minPcsT}–${pt.maxPcsT}`}°C
+          </span>
+        ) : null}
         {pt.outdoorTempC !== null ? (
           <span className="bms-temp-tt-outdoor">
             OUT {pt.outdoorTempC.toFixed(1)}°C
@@ -130,6 +146,21 @@ function BmsTempTooltip({
           );
         })}
       </div>
+      {pt.pcsTemps.length > 0 ? (
+        <div className="bms-temp-tt-pcs-grid">
+          {pt.pcsTemps.slice(0, PCS_TEMP_SENSOR_COUNT).map((val, idx) => (
+            <div key={`p-${idx}`} className="bms-temp-tt-cell">
+              <span
+                className="bms-temp-tt-dot"
+                style={{ backgroundColor: getPcsTempStroke(idx) }}
+                aria-hidden="true"
+              />
+              <span className="bms-temp-tt-id">P{String(idx + 1).padStart(2, "0")}</span>
+              <span className="bms-temp-tt-val">{val}°</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -144,7 +175,7 @@ export function BmsTempChartView({
   const activeHelpTerm = useActiveSiteHelpTerm();
   const rawHistory: BmsTempHistoryPoint[] = data?.tempHistory ?? [];
 
-  const { chartData, minTempY, maxTempY, sensorCount } = useMemo(() => {
+  const { chartData, minTempY, maxTempY, sensorCount, pcsSensorCount } = useMemo(() => {
     const src: BmsTempHistoryPoint[] =
       rawHistory.length > 0
         ? rawHistory
@@ -153,6 +184,7 @@ export function BmsTempChartView({
               {
                 ts: Math.floor(Date.now() / 1000),
                 temps: liveCells.tempsC,
+                pcsTemps: liveCells.pcsTempsC,
                 outdoorTempC: liveCells.outdoorTempC ?? null,
               },
             ]
@@ -161,6 +193,7 @@ export function BmsTempChartView({
     let lo = Infinity;
     let hi = -Infinity;
     let count = 0;
+    let pcsCount = 0;
 
     const rows: TempChartDatum[] = src.map((pt, idx) => {
       const temps = pt.temps.slice(0, TEMP_SENSOR_COUNT);
@@ -174,6 +207,23 @@ export function BmsTempChartView({
         if (v > hi) hi = v;
       }
       const isLast = idx === src.length - 1;
+      const rawPcsTemps =
+        pt.pcsTemps && pt.pcsTemps.length > 0
+          ? pt.pcsTemps
+          : isLast && liveCells?.pcsTempsC && liveCells.pcsTempsC.length > 0
+            ? liveCells.pcsTempsC
+            : [];
+      const pcsTemps = rawPcsTemps.slice(0, PCS_TEMP_SENSOR_COUNT);
+      if (pcsTemps.length > pcsCount) pcsCount = pcsTemps.length;
+      let minPcsT: number | null = null;
+      let maxPcsT: number | null = null;
+      for (const v of pcsTemps) {
+        if (minPcsT === null || v < minPcsT) minPcsT = v;
+        if (maxPcsT === null || v > maxPcsT) maxPcsT = v;
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+
       const outdoorTempC =
         typeof pt.outdoorTempC === "number" && Number.isFinite(pt.outdoorTempC)
           ? pt.outdoorTempC
@@ -200,14 +250,20 @@ export function BmsTempChartView({
       const row: TempChartDatum = {
         ts: pt.ts,
         temps,
+        pcsTemps,
         outdoorTempC,
         minT,
         maxT,
+        minPcsT,
+        maxPcsT,
         minSensors: formatIds(minIds),
         maxSensors: formatIds(maxIds),
       };
       temps.forEach((v, sIdx) => {
         row[`t${sIdx + 1}`] = v;
+      });
+      pcsTemps.forEach((v, sIdx) => {
+        row[`p${sIdx + 1}`] = v;
       });
       return row;
     });
@@ -219,14 +275,19 @@ export function BmsTempChartView({
       minTempY: minY,
       maxTempY: maxY,
       sensorCount: Math.max(count, TEMP_SENSOR_COUNT),
+      pcsSensorCount: pcsCount,
     };
-  }, [rawHistory, liveCells?.tempsC, liveCells?.outdoorTempC]);
+  }, [rawHistory, liveCells?.tempsC, liveCells?.pcsTempsC, liveCells?.outdoorTempC]);
 
   const latestRow = chartData.length > 0 ? chartData[chartData.length - 1] : null;
   const tempBadgeText = latestRow
     ? `${latestRow.minT}〜${latestRow.maxT}°C${
+        latestRow.minPcsT !== null && latestRow.maxPcsT !== null
+          ? ` · PCS ${latestRow.minPcsT}〜${latestRow.maxPcsT}°`
+          : ""
+      }${
         latestRow.outdoorTempC !== null
-          ? ` · OUT ${latestRow.outdoorTempC.toFixed(1)}°C`
+          ? ` · OUT ${latestRow.outdoorTempC.toFixed(1)}°`
           : ""
       }`
     : "T01–T16";
@@ -250,6 +311,15 @@ export function BmsTempChartView({
             />
             <span style={{ color: CSS_VAR.sell }}>T01–T{String(sensorCount).padStart(2, "0")}</span>
           </span>
+          {pcsSensorCount > 0 ? (
+            <span className="summary-legend-item">
+              <span
+                className="summary-legend-line"
+                style={{ backgroundColor: CSS_VAR.buy }}
+              />
+              <span style={{ color: CSS_VAR.buy }}>PCS (P01–P{String(pcsSensorCount).padStart(2, "0")})</span>
+            </span>
+          ) : null}
           <span className="summary-legend-item">
             <span
               className="summary-legend-line"
@@ -321,6 +391,21 @@ export function BmsTempChartView({
                   isAnimationActive={false}
                 />
               ))}
+              {Array.from({ length: pcsSensorCount }, (_, idx) => (
+                <Line
+                  key={`pcs-${idx}`}
+                  type="monotone"
+                  dataKey={`p${idx + 1}`}
+                  name={`P${String(idx + 1).padStart(2, "0")}`}
+                  stroke={getPcsTempStroke(idx)}
+                  strokeWidth={1.35}
+                  strokeOpacity={0.85}
+                  dot={false}
+                  activeDot={{ r: 2.5, strokeWidth: 0 }}
+                  connectNulls={true}
+                  isAnimationActive={false}
+                />
+              ))}
               <Line
                 type="monotone"
                 dataKey="outdoorTempC"
@@ -362,10 +447,29 @@ function resolveLiveThermalStats(
       : typeof lastHist?.outdoorTempC === "number" && Number.isFinite(lastHist.outdoorTempC)
         ? lastHist.outdoorTempC
         : null;
+  const pcsTemps =
+    liveCells?.pcsTempsC && liveCells.pcsTempsC.length > 0
+      ? liveCells.pcsTempsC.slice(0, PCS_TEMP_SENSOR_COUNT)
+      : lastHist?.pcsTemps && lastHist.pcsTemps.length > 0
+        ? lastHist.pcsTemps.slice(0, PCS_TEMP_SENSOR_COUNT)
+        : [];
+  let pcsMinT: number | null = null;
+  let pcsMaxT: number | null = null;
+  let pcsSum = 0;
+  for (const t of pcsTemps) {
+    if (pcsMinT === null || t < pcsMinT) pcsMinT = t;
+    if (pcsMaxT === null || t > pcsMaxT) pcsMaxT = t;
+    pcsSum += t;
+  }
+  const pcsAvgT = pcsTemps.length > 0 ? pcsSum / pcsTemps.length : null;
 
   if (temps.length === 0) {
     return {
       temps,
+      pcsTemps,
+      pcsMinT,
+      pcsMaxT,
+      pcsAvgT,
       outdoorTempC,
       minT: null as number | null,
       maxT: null as number | null,
@@ -401,7 +505,28 @@ function resolveLiveThermalStats(
     statusMeta = { label: "LOW ≤ 5°C", className: "is-watch" };
   }
 
-  return { temps, outdoorTempC, minT, maxT, avgT, deltaT, statusMeta };
+  return {
+    temps,
+    pcsTemps,
+    pcsMinT,
+    pcsMaxT,
+    pcsAvgT,
+    outdoorTempC,
+    minT,
+    maxT,
+    avgT,
+    deltaT,
+    statusMeta,
+  };
+}
+
+function formatPreheatRange(startTs: number, endTs: number): string {
+  const startLabel = formatEventDateTime(startTs);
+  if (endTs <= startTs) return startLabel;
+  const d = new Date((endTs + 9 * 3600) * 1000);
+  const hh = String(d.getUTCHours()).padStart(2, "0");
+  const mm = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${startLabel}–${hh}:${mm}`;
 }
 
 export function BmsTempView({
@@ -411,25 +536,48 @@ export function BmsTempView({
   data: BmsHealthPayload | null;
   liveCells?: BmsLiveCellSnapshot | null;
 }) {
-  const { temps, outdoorTempC, minT, maxT, avgT, deltaT, statusMeta } = useMemo(
-    () => resolveLiveThermalStats(data, liveCells),
-    [data, liveCells],
+  const {
+    temps,
+    pcsTemps,
+    pcsMinT,
+    pcsMaxT,
+    pcsAvgT,
+    outdoorTempC,
+    minT,
+    maxT,
+    avgT,
+    deltaT,
+    statusMeta,
+  } = useMemo(() => resolveLiveThermalStats(data, liveCells), [data, liveCells]);
+
+  const [expandedDumpTs, setExpandedDumpTs] = useState<number | null>(null);
+  const preheatEvents = data?.preheatEvents ?? [];
+  const latestPreheat = preheatEvents[0] ?? null;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const isPreheatActive = Boolean(latestPreheat && nowSec - latestPreheat.endTs <= 240);
+  const expandedEvent =
+    expandedDumpTs !== null
+      ? preheatEvents.find((ev) => ev.startTs === expandedDumpTs) ?? null
+      : null;
+  const expandedDump = useMemo(
+    () => parsePreheatRegDump(expandedEvent?.regDumpJson),
+    [expandedEvent?.regDumpJson],
   );
 
   return (
     <div className="bms-health-wrap bms-temp-wrap">
       <BmsTempChartView data={data} liveCells={liveCells} />
 
-      <section className="summary-graph-block" aria-label="Live Pack Temperature Sensors">
+      <section className="summary-graph-block" aria-label="Live Pack and PCS Temperature Sensors">
         <div className="summary-subpage-head">
-          <span className="summary-subpage-title">LIVE PACK TEMPERATURE (T01–T16)</span>
+          <span className="summary-subpage-title">LIVE PACK & PCS TEMPERATURE</span>
           <span className={`pv-health-mini-pill ${statusMeta.className}`}>
             {statusMeta.label}
           </span>
         </div>
 
         <div className="sim-summary-card bms-temp-live-card">
-          <div className="bms-temp-kpi-row">
+          <div className="bms-temp-kpi-row bms-temp-kpi-row-6">
             <div className="bms-temp-kpi">
               <span className="bms-temp-kpi-k">MIN</span>
               <span className="bms-temp-kpi-v is-cool">
@@ -452,6 +600,20 @@ export function BmsTempView({
               <span className="bms-temp-kpi-k">ΔT</span>
               <span className="bms-temp-kpi-v">
                 <ScrambleNum value={deltaT !== null ? `${formatTempVal(deltaT)}°C` : "--"} />
+              </span>
+            </div>
+            <div className="bms-temp-kpi">
+              <span className="bms-temp-kpi-k">PCS</span>
+              <span className="bms-temp-kpi-v is-pcs">
+                <ScrambleNum
+                  value={
+                    pcsMinT !== null && pcsMaxT !== null
+                      ? pcsMinT === pcsMaxT
+                        ? `${formatTempVal(pcsMinT)}°C`
+                        : `${formatTempVal(pcsMinT)}–${formatTempVal(pcsMaxT)}°`
+                      : "--"
+                  }
+                />
               </span>
             </div>
             <div className="bms-temp-kpi">
@@ -523,6 +685,202 @@ export function BmsTempView({
               );
             })}
           </div>
+
+          <div className="bms-temp-pcs-block">
+            <div className="bms-temp-pcs-head">
+              <span className="bms-temp-pcs-label">PCS INTERNAL (P01–P05 · 0x3018–0x301C)</span>
+              <span className="bms-temp-pcs-meta">
+                {pcsAvgT !== null ? `AVG ${pcsAvgT.toFixed(1)}°C` : "WAITING 1m SNAP"}
+              </span>
+            </div>
+            <div className="bms-temp-pcs-grid">
+              {Array.from({ length: PCS_TEMP_SENSOR_COUNT }, (_, idx) => {
+                const val = idx < pcsTemps.length ? pcsTemps[idx] : null;
+                const stroke = getPcsTempStroke(idx);
+                const tag = `P${String(idx + 1).padStart(2, "0")}`;
+                const isHot = val !== null && val >= 65;
+                const isCold = val !== null && val <= 0;
+                const isWarmPeak =
+                  val !== null &&
+                  !isHot &&
+                  !isCold &&
+                  pcsMinT !== null &&
+                  pcsMaxT !== null &&
+                  pcsMaxT > pcsMinT &&
+                  val === pcsMaxT;
+                const cellCls = [
+                  "bms-temp-sensor-cell",
+                  isHot ? "is-hot" : isCold ? "is-cold" : isWarmPeak ? "is-warm" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ");
+                return (
+                  <div key={tag} className={cellCls}>
+                    <span className="bms-temp-sensor-top">
+                      <span
+                        className="bms-temp-sensor-dot"
+                        style={{ backgroundColor: stroke }}
+                        aria-hidden="true"
+                      />
+                      <span className="bms-temp-sensor-id">{tag}</span>
+                    </span>
+                    <span className="bms-temp-sensor-val">
+                      {val !== null ? (
+                        <>
+                          {formatTempVal(val)}
+                          <span className="bms-temp-sensor-unit">°C</span>
+                        </>
+                      ) : (
+                        "--"
+                      )}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="summary-graph-block" aria-label="Pre-Heat Monitor Log">
+        <div className="summary-subpage-head">
+          <span className="summary-subpage-title">PRE-HEAT MONITOR (CHARGING PREP)</span>
+          <span className={`pv-health-mini-pill ${isPreheatActive ? "is-watch" : "is-healthy"}`}>
+            {isPreheatActive
+              ? "ACTIVE · HEATING"
+              : `STANDBY · ${preheatEvents.length} LOGGED`}
+          </span>
+        </div>
+
+        <div className="bms-event-log-card">
+          {preheatEvents.length === 0 ? (
+            <div className="bms-empty-note">
+              充電準備（低温早朝予熱）の作動はまだ検知されていません。
+            </div>
+          ) : (
+            <div className="bms-event-scroll bms-preheat-scroll">
+              <table className="pv-spec-table bms-event-table bms-preheat-table">
+                <thead>
+                  <tr>
+                    <th>TIME</th>
+                    <th className="is-num">DUR</th>
+                    <th className="is-num">BUY EXC</th>
+                    <th className="is-num">HEAT</th>
+                    <th className="is-num">TEMP</th>
+                    <th className="is-num">SOC</th>
+                    <th>REGS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {preheatEvents.map((ev) => {
+                    const parsedDump = parsePreheatRegDump(ev.regDumpJson);
+                    const isExpanded = expandedDumpTs === ev.startTs;
+                    const tempText =
+                      ev.tempMinC !== null && ev.tempMaxC !== null
+                        ? ev.tempMinC === ev.tempMaxC
+                          ? `${ev.tempMinC}°`
+                          : `${ev.tempMinC}→${ev.tempMaxC}°`
+                        : "--";
+                    return (
+                      <tr key={ev.startTs} title={ev.note ?? undefined}>
+                        <td className="bms-ev-time">
+                          {formatPreheatRange(ev.startTs, ev.endTs)}
+                        </td>
+                        <td className="is-num">{ev.durationMin}m</td>
+                        <td className="is-num">+{Math.round(ev.avgExcessW)}W</td>
+                        <td className="is-num">
+                          <span className="bms-preheat-heat-val">
+                            {Math.round(ev.avgExtraW)}W
+                          </span>
+                          <span className="bms-ev-diff"> ({ev.peakExtraW})</span>
+                        </td>
+                        <td className="is-num">
+                          {tempText}
+                          {ev.outdoorTempC !== null ? (
+                            <span className="bms-ev-diff">
+                              {" "}
+                              / {ev.outdoorTempC.toFixed(1)}°
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="is-num">
+                          {ev.startSoc !== null && ev.endSoc !== null
+                            ? ev.startSoc === ev.endSoc
+                              ? `${ev.startSoc}%`
+                              : `${ev.startSoc}→${ev.endSoc}%`
+                            : "--"}
+                        </td>
+                        <td>
+                          {parsedDump ? (
+                            <button
+                              type="button"
+                              className={`bms-filter-tab bms-preheat-dump-btn${isExpanded ? " is-active" : ""}`}
+                              onClick={() =>
+                                setExpandedDumpTs((prev) =>
+                                  prev === ev.startTs ? null : ev.startTs,
+                                )
+                              }
+                            >
+                              {parsedDump.diffs.length > 0
+                                ? `${parsedDump.diffs.length} DIFF`
+                                : `${parsedDump.blocks.length} BLK`}
+                            </button>
+                          ) : (
+                            <span className="bms-ev-diff">HIST</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {expandedEvent && expandedDump ? (
+            <div className="bms-preheat-dump">
+              <div className="bms-preheat-dump-head">
+                <span>
+                  MODBUS SNAPSHOT · {formatEventDateTime(expandedDump.capturedAt || expandedEvent.startTs)}
+                  {expandedDump.pcsTempsC?.length
+                    ? ` · PCS ${expandedDump.pcsTempsC.join("/")}°C`
+                    : ""}
+                </span>
+                <button
+                  type="button"
+                  className="bms-filter-tab"
+                  onClick={() => setExpandedDumpTs(null)}
+                >
+                  CLOSE
+                </button>
+              </div>
+              <div className="bms-preheat-dump-diffs">
+                {expandedDump.diffs.length > 0 ? (
+                  expandedDump.diffs.map((d) => (
+                    <span key={d.regHex} className="bms-preheat-diff-chip">
+                      <strong>{d.regHex}</strong> ({d.label}): {d.baseline} → {d.actual}
+                    </span>
+                  ))
+                ) : (
+                  <span className="bms-preheat-diff-muted">
+                    監視対象フラグは平静ベースラインと一致（全8ブロック生値を下に保持）
+                  </span>
+                )}
+              </div>
+              <div className="bms-preheat-dump-blocks">
+                {expandedDump.blocks.map((blk) => (
+                  <div key={blk.addrHex} className="bms-preheat-dump-row">
+                    <code>{blk.addrHex}</code>
+                    <code>
+                      {blk.values
+                        .map((v, i) => `${(blk.addr + i).toString(16).padStart(4, "0")}:${v}`)
+                        .join(" ")}
+                    </code>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </div>
       </section>
     </div>

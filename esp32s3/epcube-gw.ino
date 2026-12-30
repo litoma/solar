@@ -10,7 +10,7 @@
 #include <BLE.h>
 #include <Update.h>
 
-#define FW_VERSION "1.4.0"
+#define FW_VERSION "1.5.0"
 
 // ---------- 設定 (Wi-Fi 認証情報は secrets.example.h を secrets.h にコピーして設定) ----------
 #if __has_include("secrets.h")
@@ -54,9 +54,11 @@ static const uint16_t REG_SYS3     = 0x0580;  // 16個: [2]=蓄電池電力(W, �
 static const uint16_t REG_PACK_V   = 0x5027;  // 1個: パック電圧(0.1V)
 static const uint16_t REG_BATT_CAP = 0x5046;  // 1個: 蓄電池実容量(0.1kWh)
 static const uint16_t REG_CELLS    = 0x5050;  // 48個(16個x3): セル電圧(mV)
-static const uint16_t REG_TEMPS    = 0x50D0;  // 16個: 温度(℃, 符号付き)
+static const uint16_t REG_TEMPS     = 0x50D0;  // 16個: 温度(℃, 符号付き)
+static const uint16_t REG_PCS_TEMPS = 0x3018;  // 5個: PCS温度(℃, 符号付き)
 static const int N_CELLS = 48;
 static const int N_TEMPS = 16;
+static const int N_PCS_TEMPS = 5;
 
 // ---------- データ構造 ----------
 struct FastSample {
@@ -76,6 +78,8 @@ struct SlowSample {
   float battCapKwh;
   uint16_t cell[N_CELLS];
   int16_t temp[N_TEMPS];
+  bool pcsTempOk;
+  int16_t pcsTemp[N_PCS_TEMPS];
   uint16_t cellMax, cellMin, cellAvg;
   int16_t tMax, tMin;
   float tAvg;
@@ -650,6 +654,19 @@ static void runSlow() {
   s.tMin = tmin;
   s.tAvg = (float)tsum / (float)tn;
 
+  // PCS 温度 (0x3018〜0x301C, 5ch) を蓄電池温度と同一周期で取得する。
+  // 失敗しても蓄電池スローデータ全体の成功扱いは壊さない。
+  uint16_t pt[N_PCS_TEMPS] = {0};
+  if (readRegs(REG_PCS_TEMPS, N_PCS_TEMPS, pt, nullptr, 0)) {
+    int ptn = 0;
+    for (int i = 0; i < N_PCS_TEMPS; i++) {
+      int16_t v = (int16_t)pt[i];
+      s.pcsTemp[i] = v;
+      if (v >= -40 && v <= 100) ptn++;
+    }
+    s.pcsTempOk = (ptn >= N_PCS_TEMPS);
+  }
+
   if (xSemaphoreTake(dataMutex, portMAX_DELAY) == pdTRUE) {
     gSlow = s;
     gHaveSlow = true;
@@ -658,7 +675,14 @@ static void runSlow() {
     if (consecFail == 0) lastError[0] = '\0';
     xSemaphoreGive(dataMutex);
   }
-  logPrintf("[slow] パック %.1f V  セル %u〜%u mV  温度 %d〜%d C\n", s.packV, s.cellMin, s.cellMax, s.tMin, s.tMax);
+  if (s.pcsTempOk) {
+    logPrintf("[slow] パック %.1f V  セル %u〜%u mV  温度 %d〜%d C  PCS %d/%d/%d/%d/%d C\n",
+              s.packV, s.cellMin, s.cellMax, s.tMin, s.tMax,
+              s.pcsTemp[0], s.pcsTemp[1], s.pcsTemp[2], s.pcsTemp[3], s.pcsTemp[4]);
+  } else {
+    logPrintf("[slow] パック %.1f V  セル %u〜%u mV  温度 %d〜%d C\n",
+              s.packV, s.cellMin, s.cellMax, s.tMin, s.tMax);
+  }
 }
 
 // ---------- HTTP ----------
@@ -867,6 +891,13 @@ static void handleLatest() {
         appendFmt(latestBuf, sizeof(latestBuf), pos, "%s%d", i ? "," : "", sCopy.temp[i]);
       }
       appendFmt(latestBuf, sizeof(latestBuf), pos, "]");
+      if (sCopy.pcsTempOk) {
+        appendFmt(latestBuf, sizeof(latestBuf), pos, ",\"pcs_temps_c\":[");
+        for (int i = 0; i < N_PCS_TEMPS; i++) {
+          appendFmt(latestBuf, sizeof(latestBuf), pos, "%s%d", i ? "," : "", sCopy.pcsTemp[i]);
+        }
+        appendFmt(latestBuf, sizeof(latestBuf), pos, "]");
+      }
     }
     appendFmt(latestBuf, sizeof(latestBuf), pos, "}");
   } else {

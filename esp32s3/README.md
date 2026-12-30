@@ -103,11 +103,60 @@ EP CUBE ⇄ BLE ⇄ ATOMS3 Lite (192.168.0.36:80)
 - `0x50D0`〜`0x50DF`: 温度センサー16個(℃、符号付き)
 - 検証: 48セルの合計がパック電圧と一致した。自機でも、セル電圧3265〜3270mV×48≒156.9Vに対し、パック電圧は156.6〜156.8Vだった。
 
-### 参考(今回は未使用)
+### 参考・調査判明済みレジスタ (`0x03` 読み取り確認済み)
 
-- `0x0595`〜`0x059A`: 機器の時計(年、月、日、時、分、秒)
-- `0x0535`〜`0x053F`: 機器の識別情報と思われる文字列(記録も公開もしない)
-- `0x3004`: 系統AC電圧(0.1V単位)、`0x300B`: 周波数(0.01Hz単位)、`0x3018`〜`0x301C`: PCS温度
+> 2026-12-30 に実機 `/api/regs` 全領域スキャンを実施（個人情報保護のため **`0x0535〜0x053F` の端末シリアル/ID 領域は除外**）。
+
+#### レジスタブロック索引テーブル (`0x0100〜0x0113`)
+- `0x0101 = 6`: 機器が公開する主要 6 ブロック定義
+  1. `0x0500` × 100 (`0x0500〜0x0563`)
+  2. `0x3000` × 100 (`0x3000〜0x3063`)
+  3. `0x5000` × 300 (`0x5000〜0x512B`)
+  4. `0x5050` × 160 (`0x5050〜0x50EF`)
+  5. `0x2A00` × 15 (`0x2A00〜0x2A0E`)
+  6. `0x2A10` × 103 (`0x2A10〜0x2A76`、通常時は全 `0`)
+
+#### PCS・インバータ領域 (`0x3000〜0x303F`)
+| アドレス | 内容 | スケール・実測値・確度 |
+|---|---|---|
+| `0x3004` | AC 系統線間電圧 | `0.1 V`（確認済み・実測 `2045` = `204.5 V`） |
+| `0x300B` | AC 系統周波数 | `0.01 Hz`（確認済み・実測 `5002` = `50.02 Hz`） |
+| `0x3012〜0x3013` | PCS 状態フラグ候補 | 平静時 `[1, 1]`（推定・予熱ダンプ比較対象） |
+| `0x3015` | 当日積算電力量ミラー | `0.001 kWh`（実測 `5540`、`0x303B` と一致） |
+| **`0x3018〜0x301C`** | **PCS 内部温度センサー 5ch** | **1 ℃ 符号付き整数（確認済み・実測 `[19,25,19,24,22]` → 負荷追従変化、v1.5.0 より常時記録）** |
+| `0x301D〜0x3024` | PCS 運転/制御フラグ候補群 | 平静時 `[0,1,1,1,0,1,0,0]`（推定・予熱ダンプ比較対象） |
+| `0x3025〜0x3026` | AC L1 / L2 相電圧 | `0.1 V`（確認済み・実測 `102.5〜102.9 V` / `101.7〜102.0 V`） |
+| `0x3027〜0x3029` | PCS 状態フラグ候補群 | 平静時 `[2, 1, 2]`（推定・予熱ダンプ比較対象） |
+| `0x303A〜0x303B` | 当日積算電力量ミラー | `0.001 kWh`（確認済み・`0x058B/0x058C` 系に対応） |
+
+#### システム・スケジュール・設定領域 (`0x0400〜0x080F`, `0x7000〜0x700F`)
+| アドレス | 内容 | 実測値・確度 |
+|---|---|---|
+| `0x0400`, `0x0404` | バージョン/設定識別値候補 | `519`, `524`（推定） |
+| `0x0410〜0x0411`, `0x0419` | 動的系統/CT 計測値 | 負荷変動に追従変化（確認済み・例: `41`, `89`, `21→17→24`） |
+| `0x0412〜0x0415` | 運転状態フラグミラー | `0x0575〜0x0578`・`0x051A〜0x051D` と同期変化（確認済み・例: `[2,1,2,2]`/`[2,2,2,1]`） |
+| `0x0416〜0x0417` | AC L1 / L2 相電圧 | `0.1 V` 相当（確認済み） |
+| `0x0500〜0x0508`, `0x050D` | FW/SW リビジョン識別子候補 | `[792,791,804,519,560,528,8230,4131,283]`, `791`（推定） |
+| `0x0510〜0x0512`, `0x0514` | システム構成・状態値 | `0x0510=4` (モジュール数系), `1`, `1`, `83` |
+| `0x051A〜0x051E` | 動的システム状態・フラグ | `0x051A〜0x051D=[2,2,2,1↔2]` 等 |
+| `0x0535〜0x053F` | 機器識別情報 (シリアル等) | **取得・記録・公開ともに永久除外** |
+| `0x0568〜0x056B`, `0x0700〜0x0705` | 充電時間帯スケジュール設定 | `0x0700=1` (有効), `11:30〜12:30` 等（確認済み） |
+| `0x0590〜0x0593` | モード別 SOC 下限 / 上限 | `[10, 10, 10, 90]` (`10% / 90%`、確認済み) |
+| `0x0595〜0x059A` | 本体 RTC 時刻 (JST) | `[YYYY, MM, DD, HH, MM, SS]`（確認済み） |
+| `0x0600〜0x066F` | 上限電力・系統設定パラメータ | `0x0623=100`, `0x0624=10`, `0x0626=2400`, `0x0668=5600` 等（推定） |
+| `0x0800〜0x080B` | ネットワーク設定 (IP / Mask / GW) | IPv4 各オクテット 4ワード表現（確認済み） |
+| `0x7000〜0x700F` | PCS/システム定格値候補 | `7600`, `6840`, `3300`, `900` 等（推定） |
+
+#### BMS 詳細領域 (`0x5000〜0x512F`)
+| アドレス | 内容 | 実測値・確度 |
+|---|---|---|
+| `0x5000〜0x5004` | BMS 識別・構成値 | `[522, 4, 2, 251, 11]` |
+| `0x502B` | BMS 側蓄電池電力ミラー | `W` 符号付き（確認済み・`0x0582` と一致、例: `-46`） |
+| `0x503C` | BMS 側 PV 合計電力ミラー | `W` 相当（確認済み・例: `1462`） |
+| `0x5080〜0x508F` | セル電圧未実装スロット 16ch | 3モジュール(48セル)時は固定ダミー `3200 mV`（確認済み） |
+| `0x50E0〜0x50F7` | 温度センサー未実装スロット 24ch | 16ch 以降（40ch 枠）は固定ダミー `25 °C`（確認済み） |
+| `0x5101`, `0x5104`, `0x5106` | パック温度統計ミラー | `temp_max_c`, `temp_min_c`, `temp_avg_c`（確認済み・例: `7, 6, 6`） |
+| `0x5110〜0x5116` | セル・パック電圧サマリー | `[maxIdx, maxMv, packV(0.1V), minIdx, minMv, deltaMv, avgMv]`（確認済み） |
 
 ## 7. 取得スケジュール
 
@@ -118,7 +167,7 @@ EP CUBE ⇄ BLE ⇄ ATOMS3 Lite (192.168.0.36:80)
 
 ### 低速(60秒周期)
 
-- 6回の読み出し: `0x5027`×1、`0x5050`×16、`0x5060`×16、`0x5070`×16、`0x50D0`×16、`0x5046`×1 (`REG_BATT_CAP` は失敗時も直近値を維持)
+- 最大7回の読み出し: `0x5027`×1、`0x5050`×16、`0x5060`×16、`0x5070`×16、`0x50D0`×16、`0x5046`×1 (`REG_BATT_CAP` は失敗時も直近値を維持)、`0x3018`×5 (`REG_PCS_TEMPS`、失敗しても蓄電池スローデータ全体の成功扱いは維持)
 - `runFast()` と毎分衝突しないよう、接続時は5秒オフセット (`SLOW_START_OFFSET_MS = 5000`) して開始する（Worker側の鮮度上限 `SNAPSHOT_MAX_AGE_SEC = 120` に対応するため60秒周期を維持）。
 - 妥当性検査: セルは2000〜4500mVの値が40個以上、温度は−40〜100℃の値が8個以上。満たさない場合は破棄し、エラーを統計と `last_error` に記録する。
 
@@ -152,9 +201,9 @@ EP CUBE ⇄ BLE ⇄ ATOMS3 Lite (192.168.0.36:80)
 
 ### `GET /api/latest?cells=1`
 
-- 転送方式: 一括送信 (`server.send`)。`cells=1` 指定時も約1.0〜1.1KB を1回で返却する。
-- 内容: 直近の生値と動作統計。`fast`(PV等の最新値)、`slow`(BMSの最新値。`cells=1` で `cells_mv` の48個と `temps_c` の16個を含む)、`stats`(成功・失敗数、再接続数、タイムアウト数)、`last_error`(JSONエスケープ済み。対応するサンプリングの正常復帰時に自動クリア)、`ble_connected`、`wifi_rssi`、`free_heap`、`min_free_heap`、`max_alloc_heap`、`ring_count`、`ring_cap`、`uptime_s`、`time_valid`
-- 用途: 死活監視、10分ごとの全セル電圧スナップショット取得、デバッグ。
+- 転送方式: 一括送信 (`server.send`)。`cells=1` 指定時も約1.1〜1.3KB を1回で返却する。
+- 内容: 直近の生値と動作統計。`fast`(PV等の最新値)、`slow`(BMSの最新値。`cells=1` で `cells_mv` の48個、`temps_c` の16個、取得成功時に `pcs_temps_c` の5個を含む)、`stats`(成功・失敗数、再接続数、タイムアウト数)、`last_error`(JSONエスケープ済み。対応するサンプリングの正常復帰時に自動クリア)、`ble_connected`、`wifi_rssi`、`free_heap`、`min_free_heap`、`max_alloc_heap`、`ring_count`、`ring_cap`、`uptime_s`、`time_valid`
+- 用途: 死活監視、10分ごとの全セル電圧・PCS温度スナップショット取得、デバッグ。
 
 ### `GET /api/regs?addr=HEX&count=N`
 
@@ -194,7 +243,9 @@ EP CUBE ⇄ BLE ⇄ ATOMS3 Lite (192.168.0.36:80)
   - `pack_v REAL`, `cell_max_mv INTEGER`, `cell_min_mv INTEGER`, `cell_avg_mv INTEGER`, `temp_max_c INTEGER`, `temp_min_c INTEGER`, `temp_avg_c REAL`, `batt_cap_kwh REAL` (BMSの欠測はNULL)
   - `weather_code INTEGER`, `outdoor_temp_c REAL`
 - `bms_snapshots` (10分ごと)
-  - `ts INTEGER PRIMARY KEY`, `cells_json TEXT`, `temps_json TEXT`
+  - `ts INTEGER PRIMARY KEY`, `cells_json TEXT`, `temps_json TEXT`, `pcs_temps_json TEXT` (`0x3018〜0x301C` の PCS 5ch 温度配列)
+- `bms_preheat_events` (低温時の充電準備・予熱エピソード記録)
+  - `start_ts INTEGER PRIMARY KEY`, `end_ts INTEGER`, `jst_date TEXT`, `mode INTEGER`, `duration_min INTEGER`, `avg_excess_w REAL`, `avg_extra_w REAL`, `peak_extra_w INTEGER`, `temp_min_c INTEGER`, `temp_max_c INTEGER`, `pcs_temp_min_c INTEGER`, `outdoor_temp_c REAL`, `start_soc INTEGER`, `end_soc INTEGER`, `reg_dump_json TEXT` (作動 2 分到達時に `/api/regs` から自動採取する 8 ブロック生値 + 平静時差分), `reg_captured_at INTEGER`, `note TEXT`, `updated_at INTEGER`
 - `daily_summary` (日別サマリー・1日1行)
   - `jst_date TEXT PRIMARY KEY`, `solar_kwh REAL`, `sell_kwh REAL`, `buy_kwh REAL`, `load_kwh REAL`, `pv1_kwh REAL`, `pv2_kwh REAL`, `pv3_kwh REAL`, `pv4_kwh REAL`, `samples INTEGER`, `last_ts INTEGER`
 
@@ -221,7 +272,7 @@ EP CUBE ⇄ BLE ⇄ ATOMS3 Lite (192.168.0.36:80)
 
 1. `esp32s3/secrets.example.h` を同じフォルダに `secrets.h` としてコピーし、`WIFI_SSID` / `WIFI_PASS`(必要なら `API_TOKEN`)を設定する。Arduino IDE（または `arduino-cli`）でボードに `M5AtomS3`（`Partition Scheme` は `8M with spiffs (3MB APP/1.5MB SPIFFS)` 等、`USB CDC On Boot: Enabled`、`USB Mode: Hardware CDC and JTAG`）を選択して書き込む。調査用スケッチやスマホアプリのBLEは止めておく。
 2. シリアルモニタ(115200bps)で、Wi-FiのIP、「EP CUBEに接続しました」、`[fast]` と `[slow]` の行が出ることを確認する。
-3. `http://192.168.0.36/api/latest?cells=1` を開き、`fw` が `1.4.0` であること、`fast` のPV電力と `batt_kwh` がログと一致すること、`slow.batt_cap_kwh` やセルが48個あること、`cell_avg_mv×48÷1000` が `pack_v` に近いことを確認する。
+3. `http://192.168.0.36/api/latest?cells=1` を開き、`fw` が `1.5.0` であること、`fast` のPV電力と `batt_kwh` がログと一致すること、`slow.batt_cap_kwh`・`cells_mv` 48個・`temps_c` 16個・`pcs_temps_c` 5個があること、`cell_avg_mv×48÷1000` が `pack_v` に近いことを確認する。
 4. （初回 USB 書き込み後、次回以降の更新時は）[esp32s3/ota_upload.sh](file:///home/litoma/solar/esp32s3/ota_upload.sh) から LAN 経由で OTA 更新できる。
 4. 3分後に `/api/minutes` に確定分が約3件あり、`n` が約6であることを確認する。
 5. Cloudflare D1 (`minute_samples` / `bms_snapshots` / `daily_summary`) にデータが入ること、公開サイト (`/api/dashboard`) が `gatewayOnline: true` になることを確認する。
@@ -246,6 +297,7 @@ EP CUBE ⇄ BLE ⇄ ATOMS3 Lite (192.168.0.36:80)
 
 ## 15. 変更履歴
 
+- 1.6(2026-12-30): `epcube-gw.ino` v1.5.0 (`0x3018〜0x301C` PCS 5ch 温度 `pcs_temps_c` を60秒周期で常時取得・OTA適用)、実機全領域スキャンで判明した Modbus レジスタ役割の追記、および Worker 側の充電準備（予熱）検知・8ブロック自動ダンプ (`bms_preheat_events`) 対応。
 - 1.5(2026-11-22): `epcube-gw.ino` v1.4.0 (`0x0516` `batt_kwh` 蓄電池残電力量、`0x5046` `batt_cap_kwh` 蓄電池実容量の取得対応、および `POST /api/ota` による LAN 内 HTTP OTA 更新・`ota_upload.sh` 追加) へ更新。
 - 1.4(2026-11-21): `epcube-gw.ino` v1.3.0 (Arduino-ESP32 `4.0.0` BLE API (`<BLE.h>`) 対応、スキャン時間・間隔のms単位化、`std::atomic` / 値ハンドル化) へ更新。
 - 1.3(2026-11-20): `epcube-gw.ino` v1.2.0〜v1.2.1(FreeRTOSタスク分離、HTTP一括/まとめ送信、`TCP_NODELAY`、USB CDC非ブロッキングログ、`secrets.h`分離、Wi-Fi切断フェイルセーフ)および Cloudflare Worker 直接取り込み構成 (Workers VPC + D1 + 5秒リトライ + 300秒オンライン判定) へ全面改訂。夜間8時間超の稼働実績を追記。

@@ -85,7 +85,48 @@ export interface BmsCellAnomalyEvent {
 export interface BmsTempHistoryPoint {
   ts: number;
   temps: number[];
+  pcsTemps?: number[];
   outdoorTempC?: number | null;
+}
+
+export interface PreheatRegBlockDump {
+  addrHex: string;
+  addr: number;
+  values: number[];
+}
+
+export interface PreheatRegDiffEntry {
+  regHex: string;
+  label: string;
+  baseline: number;
+  actual: number;
+}
+
+export interface PreheatRegDumpPayload {
+  capturedAt: number;
+  pcsTempsC?: number[];
+  blocks: PreheatRegBlockDump[];
+  diffs: PreheatRegDiffEntry[];
+}
+
+export interface BmsPreheatEvent {
+  startTs: number;
+  endTs: number;
+  jstDate: string;
+  mode: number | null;
+  durationMin: number;
+  avgExcessW: number;
+  avgExtraW: number;
+  peakExtraW: number;
+  tempMinC: number | null;
+  tempMaxC: number | null;
+  pcsTempMinC: number | null;
+  outdoorTempC: number | null;
+  startSoc: number | null;
+  endSoc: number | null;
+  regDumpJson: string | null;
+  regCapturedAt: number | null;
+  note: string | null;
 }
 
 export interface BmsHealthPayload {
@@ -109,6 +150,7 @@ export interface BmsHealthPayload {
   cellStats: BmsCellLifetimeStat[];
   events: BmsCellAnomalyEvent[];
   tempHistory?: BmsTempHistoryPoint[];
+  preheatEvents?: BmsPreheatEvent[];
 }
 
 export interface BmsLiveCellSnapshot {
@@ -120,6 +162,7 @@ export interface BmsLiveCellSnapshot {
   avgMv: number | null;
   minCellIdx: number;
   tempsC?: number[];
+  pcsTempsC?: number[];
   outdoorTempC?: number | null;
 }
 
@@ -426,5 +469,109 @@ export function buildEmptyBmsHealthPayload(
     })),
     events: [],
     tempHistory: [],
+    preheatEvents: [],
   };
+}
+
+/** 充電準備機能（予熱・加温）作動時に取得する Modbus 生レジスタ8ブロック */
+export const PREHEAT_REG_BLOCKS: ReadonlyArray<{
+  addr: number;
+  addrHex: string;
+  count: number;
+  label: string;
+}> = [
+  { addr: 0x0510, addrHex: "0x0510", count: 16, label: "System 1 (Mode/SOC/Flags)" },
+  { addr: 0x0540, addrHex: "0x0540", count: 16, label: "System 2 (Load/Solar/Daily)" },
+  { addr: 0x0580, addrHex: "0x0580", count: 16, label: "System 3 (Batt/PCS Power)" },
+  { addr: 0x3010, addrHex: "0x3010", count: 16, label: "PCS Status & Temps (0x3018-1C)" },
+  { addr: 0x3020, addrHex: "0x3020", count: 16, label: "PCS Flags & AC L1/L2" },
+  { addr: 0x5000, addrHex: "0x5000", count: 16, label: "BMS Control Flags" },
+  { addr: 0x5020, addrHex: "0x5020", count: 16, label: "BMS Pack V & Batt W" },
+  { addr: 0x5100, addrHex: "0x5100", count: 16, label: "BMS Temp Summary & Flags" },
+];
+
+/** 通常運転時 (2026-12-30 日中スキャン確認) の静的ベースライン値 */
+export const CALM_REG_BASELINE: ReadonlyArray<{
+  addr: number;
+  regHex: string;
+  label: string;
+  baseline: number;
+}> = [
+  { addr: 0x0510, regHex: "0x0510", label: "Sys modules", baseline: 4 },
+  { addr: 0x0511, regHex: "0x0511", label: "Sys 0511", baseline: 1 },
+  { addr: 0x0512, regHex: "0x0512", label: "Sys 0512", baseline: 1 },
+  { addr: 0x0514, regHex: "0x0514", label: "Sys 0514", baseline: 83 },
+  { addr: 0x051a, regHex: "0x051A", label: "Sys flag 051A", baseline: 2 },
+  { addr: 0x051b, regHex: "0x051B", label: "Sys flag 051B", baseline: 2 },
+  { addr: 0x051c, regHex: "0x051C", label: "Sys flag 051C", baseline: 2 },
+  { addr: 0x3012, regHex: "0x3012", label: "PCS flag 3012", baseline: 1 },
+  { addr: 0x3013, regHex: "0x3013", label: "PCS flag 3013", baseline: 1 },
+  { addr: 0x301d, regHex: "0x301D", label: "PCS flag 301D", baseline: 0 },
+  { addr: 0x301e, regHex: "0x301E", label: "PCS flag 301E", baseline: 1 },
+  { addr: 0x301f, regHex: "0x301F", label: "PCS flag 301F", baseline: 1 },
+  { addr: 0x3020, regHex: "0x3020", label: "PCS flag 3020", baseline: 1 },
+  { addr: 0x3021, regHex: "0x3021", label: "PCS flag 3021", baseline: 0 },
+  { addr: 0x3022, regHex: "0x3022", label: "PCS flag 3022", baseline: 1 },
+  { addr: 0x3023, regHex: "0x3023", label: "PCS flag 3023", baseline: 0 },
+  { addr: 0x3024, regHex: "0x3024", label: "PCS flag 3024", baseline: 0 },
+  { addr: 0x3027, regHex: "0x3027", label: "PCS flag 3027", baseline: 2 },
+  { addr: 0x3028, regHex: "0x3028", label: "PCS flag 3028", baseline: 1 },
+  { addr: 0x3029, regHex: "0x3029", label: "PCS flag 3029", baseline: 2 },
+  { addr: 0x5000, regHex: "0x5000", label: "BMS info 5000", baseline: 522 },
+  { addr: 0x5001, regHex: "0x5001", label: "BMS flag 5001", baseline: 4 },
+  { addr: 0x5002, regHex: "0x5002", label: "BMS flag 5002", baseline: 2 },
+  { addr: 0x5003, regHex: "0x5003", label: "BMS flag 5003", baseline: 251 },
+  { addr: 0x5004, regHex: "0x5004", label: "BMS flag 5004", baseline: 11 },
+];
+
+export function computePreheatRegDiffs(
+  blocks: ReadonlyArray<PreheatRegBlockDump>,
+): PreheatRegDiffEntry[] {
+  const byAddr = new Map<number, number>();
+  for (const blk of blocks) {
+    if (!blk || !Array.isArray(blk.values)) continue;
+    for (let i = 0; i < blk.values.length; i++) {
+      byAddr.set(blk.addr + i, blk.values[i]);
+    }
+  }
+  const diffs: PreheatRegDiffEntry[] = [];
+  for (const ref of CALM_REG_BASELINE) {
+    const actual = byAddr.get(ref.addr);
+    if (typeof actual === "number" && actual !== ref.baseline) {
+      diffs.push({
+        regHex: ref.regHex,
+        label: ref.label,
+        baseline: ref.baseline,
+        actual,
+      });
+    }
+  }
+  return diffs;
+}
+
+export function parsePreheatRegDump(
+  raw: string | null | undefined,
+): PreheatRegDumpPayload | null {
+  if (!raw) return null;
+  try {
+    const obj = JSON.parse(raw) as Partial<PreheatRegDumpPayload>;
+    if (!obj || typeof obj !== "object" || !Array.isArray(obj.blocks)) return null;
+    const blocks = obj.blocks.filter(
+      (b): b is PreheatRegBlockDump =>
+        Boolean(b && typeof b.addr === "number" && Array.isArray(b.values)),
+    );
+    const diffs = Array.isArray(obj.diffs)
+      ? obj.diffs
+      : computePreheatRegDiffs(blocks);
+    return {
+      capturedAt: typeof obj.capturedAt === "number" ? obj.capturedAt : 0,
+      pcsTempsC: Array.isArray(obj.pcsTempsC)
+        ? obj.pcsTempsC.filter((v): v is number => typeof v === "number")
+        : undefined,
+      blocks,
+      diffs,
+    };
+  } catch {
+    return null;
+  }
 }
