@@ -109,7 +109,7 @@ function BmsTempTooltip({
       <div className="sim-tooltip-title">{formatEventDateTime(pt.ts)}</div>
       <div className="bms-temp-tt-summary">
         <span className="bms-temp-tt-cold">
-          MIN {pt.minT}°C ({pt.minSensors})
+          BATT MIN {pt.minT}°C ({pt.minSensors})
         </span>
         <span className="bms-temp-tt-warm">
           MAX {pt.maxT}°C ({pt.maxSensors})
@@ -281,7 +281,7 @@ export function BmsTempChartView({
 
   const latestRow = chartData.length > 0 ? chartData[chartData.length - 1] : null;
   const tempBadgeText = latestRow
-    ? `${latestRow.minT}〜${latestRow.maxT}°C${
+    ? `BATT ${latestRow.minT}〜${latestRow.maxT}°${
         latestRow.minPcsT !== null && latestRow.maxPcsT !== null
           ? ` · PCS ${latestRow.minPcsT}〜${latestRow.maxPcsT}°`
           : ""
@@ -290,7 +290,7 @@ export function BmsTempChartView({
           ? ` · OUT ${latestRow.outdoorTempC.toFixed(1)}°`
           : ""
       }`
-    : "T01–T16";
+    : "BATTERY (T01–T16)";
 
   return (
     <section className="summary-graph-block" aria-label="24-Hour Temperature Trend">
@@ -309,7 +309,7 @@ export function BmsTempChartView({
               className="summary-legend-line"
               style={{ backgroundColor: CSS_VAR.sell }}
             />
-            <span style={{ color: CSS_VAR.sell }}>T01–T{String(sensorCount).padStart(2, "0")}</span>
+            <span style={{ color: CSS_VAR.sell }}>BATTERY (T01–T{String(sensorCount).padStart(2, "0")})</span>
           </span>
           {pcsSensorCount > 0 ? (
             <span className="summary-legend-item">
@@ -542,7 +542,6 @@ export function BmsTempView({
     pcsMinT,
     pcsMaxT,
     pcsAvgT,
-    outdoorTempC,
     minT,
     maxT,
     avgT,
@@ -577,113 +576,72 @@ export function BmsTempView({
         </div>
 
         <div className="sim-summary-card bms-temp-live-card">
-          <div className="bms-temp-kpi-row bms-temp-kpi-row-6">
-            <div className="bms-temp-kpi">
-              <span className="bms-temp-kpi-k">MIN</span>
-              <span className="bms-temp-kpi-v is-cool">
-                <ScrambleNum value={minT !== null ? `${formatTempVal(minT)}°C` : "--"} />
+          <div className="bms-temp-pack-block">
+            <div className="bms-temp-pcs-head">
+              <span className="bms-temp-pcs-label">BATTERY PACK (T01–T16 · 0x50D0–0x50DF)</span>
+              <span className="bms-temp-pcs-meta is-batt">
+                {avgT !== null ? `AVG ${avgT.toFixed(1)}°C` : "COLLECTING"}
               </span>
             </div>
-            <div className="bms-temp-kpi">
-              <span className="bms-temp-kpi-k">AVG</span>
-              <span className="bms-temp-kpi-v">
-                <ScrambleNum value={avgT !== null ? `${avgT.toFixed(1)}°C` : "--"} />
-              </span>
+            <div className="bms-temp-sensor-grid">
+              {Array.from({ length: TEMP_SENSOR_COUNT }, (_, idx) => {
+                const val = idx < temps.length ? temps[idx] : null;
+                const stroke = getTempSensorStroke(idx);
+                const tag = `T${String(idx + 1).padStart(2, "0")}`;
+                const isHot = val !== null && val >= 40;
+                const isCold = val !== null && val <= 5;
+                const isWarmPeak =
+                  val !== null &&
+                  !isHot &&
+                  !isCold &&
+                  deltaT !== null &&
+                  deltaT > 0 &&
+                  val === maxT;
+                const isCoolLow =
+                  val !== null &&
+                  !isHot &&
+                  !isCold &&
+                  deltaT !== null &&
+                  deltaT > 0 &&
+                  val === minT;
+                const cellCls = [
+                  "bms-temp-sensor-cell",
+                  isHot
+                    ? "is-hot"
+                    : isCold
+                      ? "is-cold"
+                      : isWarmPeak
+                        ? "is-warm"
+                        : isCoolLow
+                          ? "is-cool"
+                          : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ");
+                return (
+                  <div key={tag} className={cellCls}>
+                    <span className="bms-temp-sensor-top">
+                      <span
+                        className="bms-temp-sensor-dot"
+                        style={{ backgroundColor: stroke }}
+                        aria-hidden="true"
+                      />
+                      <span className="bms-temp-sensor-id">{tag}</span>
+                    </span>
+                    <span className="bms-temp-sensor-val">
+                      {val !== null ? (
+                        <>
+                          {formatTempVal(val)}
+                          <span className="bms-temp-sensor-unit">°C</span>
+                        </>
+                      ) : (
+                        "--"
+                      )}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
-            <div className="bms-temp-kpi">
-              <span className="bms-temp-kpi-k">MAX</span>
-              <span className="bms-temp-kpi-v is-warm">
-                <ScrambleNum value={maxT !== null ? `${formatTempVal(maxT)}°C` : "--"} />
-              </span>
-            </div>
-            <div className="bms-temp-kpi">
-              <span className="bms-temp-kpi-k">ΔT</span>
-              <span className="bms-temp-kpi-v">
-                <ScrambleNum value={deltaT !== null ? `${formatTempVal(deltaT)}°C` : "--"} />
-              </span>
-            </div>
-            <div className="bms-temp-kpi">
-              <span className="bms-temp-kpi-k">PCS</span>
-              <span className="bms-temp-kpi-v is-pcs">
-                <ScrambleNum
-                  value={
-                    pcsMinT !== null && pcsMaxT !== null
-                      ? pcsMinT === pcsMaxT
-                        ? `${formatTempVal(pcsMinT)}°C`
-                        : `${formatTempVal(pcsMinT)}–${formatTempVal(pcsMaxT)}°`
-                      : "--"
-                  }
-                />
-              </span>
-            </div>
-            <div className="bms-temp-kpi">
-              <span className="bms-temp-kpi-k">OUTDOOR</span>
-              <span className="bms-temp-kpi-v is-outdoor">
-                <ScrambleNum
-                  value={outdoorTempC !== null ? `${outdoorTempC.toFixed(1)}°C` : "--"}
-                />
-              </span>
-            </div>
-          </div>
-
-          <div className="bms-temp-sensor-grid">
-            {Array.from({ length: TEMP_SENSOR_COUNT }, (_, idx) => {
-              const val = idx < temps.length ? temps[idx] : null;
-              const stroke = getTempSensorStroke(idx);
-              const tag = `T${String(idx + 1).padStart(2, "0")}`;
-              const isHot = val !== null && val >= 40;
-              const isCold = val !== null && val <= 5;
-              const isWarmPeak =
-                val !== null &&
-                !isHot &&
-                !isCold &&
-                deltaT !== null &&
-                deltaT > 0 &&
-                val === maxT;
-              const isCoolLow =
-                val !== null &&
-                !isHot &&
-                !isCold &&
-                deltaT !== null &&
-                deltaT > 0 &&
-                val === minT;
-              const cellCls = [
-                "bms-temp-sensor-cell",
-                isHot
-                  ? "is-hot"
-                  : isCold
-                    ? "is-cold"
-                    : isWarmPeak
-                      ? "is-warm"
-                      : isCoolLow
-                        ? "is-cool"
-                        : "",
-              ]
-                .filter(Boolean)
-                .join(" ");
-              return (
-                <div key={tag} className={cellCls}>
-                  <span className="bms-temp-sensor-top">
-                    <span
-                      className="bms-temp-sensor-dot"
-                      style={{ backgroundColor: stroke }}
-                      aria-hidden="true"
-                    />
-                    <span className="bms-temp-sensor-id">{tag}</span>
-                  </span>
-                  <span className="bms-temp-sensor-val">
-                    {val !== null ? (
-                      <>
-                        {formatTempVal(val)}
-                        <span className="bms-temp-sensor-unit">°C</span>
-                      </>
-                    ) : (
-                      "--"
-                    )}
-                  </span>
-                </div>
-              );
-            })}
           </div>
 
           <div className="bms-temp-pcs-block">
@@ -746,9 +704,7 @@ export function BmsTempView({
         <div className="summary-subpage-head">
           <span className="summary-subpage-title">PRE-HEAT MONITOR (CHARGING PREP)</span>
           <span className={`pv-health-mini-pill ${isPreheatActive ? "is-watch" : "is-healthy"}`}>
-            {isPreheatActive
-              ? "ACTIVE · HEATING"
-              : `STANDBY · ${preheatEvents.length} LOGGED`}
+            {isPreheatActive ? "ACTIVE · HEATING" : "STANDBY"}
           </span>
         </div>
 
@@ -826,7 +782,7 @@ export function BmsTempView({
                                 : `${parsedDump.blocks.length} BLK`}
                             </button>
                           ) : (
-                            <span className="bms-ev-diff">HIST</span>
+                            <span className="bms-preheat-hist">HIST</span>
                           )}
                         </td>
                       </tr>

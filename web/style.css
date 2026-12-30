@@ -3384,48 +3384,10 @@ button.pv-inline-code.is-link:hover {
   gap: 8px;
 }
 
-.bms-temp-kpi-row {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.bms-temp-kpi {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 7px;
-  padding: 5px 6px;
+.bms-temp-pack-block {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  font-family: var(--font-mono);
-  min-width: 0;
-}
-
-.bms-temp-kpi-k {
-  font-size: 8.5px;
-  color: var(--text-muted);
-  letter-spacing: 0.04em;
-  line-height: 1;
-}
-
-.bms-temp-kpi-v {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-strong);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  line-height: 1.1;
-}
-
-.bms-temp-kpi-v.is-cool {
-  color: var(--color-sell);
-}
-
-.bms-temp-kpi-v.is-warm,
-.bms-temp-kpi-v.is-outdoor {
-  color: var(--color-solar);
+  gap: 5px;
 }
 
 .bms-temp-sensor-grid {
@@ -3516,14 +3478,6 @@ button.pv-inline-code.is-link:hover {
   gap: 3px;
 }
 
-.bms-temp-kpi-row-6 {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-
-.bms-temp-kpi-v.is-pcs {
-  color: var(--color-buy);
-}
-
 .bms-temp-pcs-block {
   margin-top: 2px;
   padding-top: 8px;
@@ -3554,6 +3508,10 @@ button.pv-inline-code.is-link:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.bms-temp-pcs-meta.is-batt {
+  color: var(--color-sell);
+}
+
 .bms-temp-pcs-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -3572,6 +3530,11 @@ button.pv-inline-code.is-link:hover {
 .bms-preheat-heat-val {
   color: var(--color-solar);
   font-weight: 600;
+}
+
+.bms-preheat-hist {
+  font-size: 9.5px;
+  color: var(--text-muted);
 }
 
 .bms-preheat-dump-btn {
@@ -3645,8 +3608,9 @@ button.pv-inline-code.is-link:hover {
 }
 
 @media (max-width: 680px) {
-  .bms-temp-kpi-row-6 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .bms-temp-box .summary-chart-legend {
+    gap: 4px 8px;
+    font-size: 10px;
   }
 
   .bms-temp-pcs-grid {
@@ -6141,22 +6105,6 @@ button.pv-inline-code.is-link:hover {
     gap: 6px;
   }
 
-  .bms-temp-kpi-row {
-    gap: 4px;
-  }
-
-  .bms-temp-kpi {
-    padding: 4px 2px;
-  }
-
-  .bms-temp-kpi-k {
-    font-size: 7.5px;
-  }
-
-  .bms-temp-kpi-v {
-    font-size: 10.5px;
-  }
-
   .bms-temp-sensor-grid {
     gap: 3px;
   }
@@ -6258,10 +6206,6 @@ button.pv-inline-code.is-link:hover {
 
   .bms-dev-val {
     font-size: 7.5px;
-  }
-
-  .bms-temp-kpi-v {
-    font-size: 9.8px;
   }
 
   .bms-temp-sensor-grid {
