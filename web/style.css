@@ -3740,7 +3740,7 @@ button.pv-inline-code.is-link:hover {
 
 .bms-cycle-flow-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(66px, auto);
+  grid-template-columns: 62px minmax(0, 1fr) minmax(66px, auto);
   align-items: center;
   gap: 8px;
   font-family: var(--font-mono);

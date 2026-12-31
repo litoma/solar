@@ -279,19 +279,6 @@ export function BmsTempChartView({
     };
   }, [rawHistory, liveCells?.tempsC, liveCells?.pcsTempsC, liveCells?.outdoorTempC]);
 
-  const latestRow = chartData.length > 0 ? chartData[chartData.length - 1] : null;
-  const tempBadgeText = latestRow
-    ? `BATT ${latestRow.minT}〜${latestRow.maxT}°${
-        latestRow.minPcsT !== null && latestRow.maxPcsT !== null
-          ? ` · PCS ${latestRow.minPcsT}〜${latestRow.maxPcsT}°`
-          : ""
-      }${
-        latestRow.outdoorTempC !== null
-          ? ` · OUT ${latestRow.outdoorTempC.toFixed(1)}°`
-          : ""
-      }`
-    : "BATTERY (T01–T16)";
-
   return (
     <section className="summary-graph-block" aria-label="24-Hour Temperature Trend">
       <div className="summary-subpage-head">
@@ -299,7 +286,6 @@ export function BmsTempChartView({
           <span>24H TEMPERATURE TREND</span>
           <SiteHelpButton term="TEMPERATURE_TREND" activeTerm={activeHelpTerm} />
         </span>
-        <span className="ef-outline-badge bms-snap-badge">{tempBadgeText}</span>
       </div>
 
       <div className="sim-chart-box bms-temp-box">
@@ -1136,7 +1122,7 @@ export function BmsOverviewView({
             </span>
             {health.roundTripEffPct !== null ? (
               <span className="bms-cycle-eff">
-                DC効率 <ScrambleNum value={`${health.roundTripEffPct.toFixed(1)}%`} />
+                DC EFF <ScrambleNum value={`${health.roundTripEffPct.toFixed(1)}%`} />
               </span>
             ) : null}
           </div>
@@ -1150,7 +1136,7 @@ export function BmsOverviewView({
             return (
               <div className="bms-cycle-flow">
                 <div className="bms-cycle-flow-row">
-                  <span className="bms-cycle-flow-k is-chg">累積充電</span>
+                  <span className="bms-cycle-flow-k is-chg">CHARGE</span>
                   <span className="bms-cycle-flow-track" aria-hidden="true">
                     <span
                       className="bms-cycle-flow-fill is-chg"
@@ -1162,7 +1148,7 @@ export function BmsOverviewView({
                   </span>
                 </div>
                 <div className="bms-cycle-flow-row">
-                  <span className="bms-cycle-flow-k is-dis">累積放電</span>
+                  <span className="bms-cycle-flow-k is-dis">DISCHARGE</span>
                   <span className="bms-cycle-flow-track" aria-hidden="true">
                     <span
                       className="bms-cycle-flow-fill is-dis"
